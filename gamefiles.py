@@ -17,15 +17,24 @@ BASE_ARCHIVES = ["Skyrim - Meshes0.bsa", "Skyrim - Meshes1.bsa"]
 
 
 class GameFiles:
-    def __init__(self, *, mo2=None, profile=None, data=None, exclude_mods=(), base_archives=False):
+    def __init__(self, *, mo2=None, profile=None, data=None, exclude_mods=(), base_archives=False, roots=None,
+                 plugin_names=()):
+        """`roots` (with `plugin_names`) is a fixed set of folders, highest priority first, and the plugins they hold
+        in load order: the resource pack builds from stock installs this way, with no MO2 or game folder."""
         self.base_archives = base_archives
         self._bsa_cache = {}
-        if mo2:
+        if roots:
+            self.mods_dir = None
+            self.roots = [(name, Path(p)) for name, p in roots]
+            self.enabled_roots = self.roots
+            self.game_data = self.roots[-1][1]
+            self.plugins = [(n, self.find_top(n)) for n in plugin_names if self.find_top(n)]
+        elif mo2:
             self._init_mo2(Path(mo2), profile, exclude_mods)
         elif data:
             self._init_data(Path(data))
         else:
-            raise ValueError("give --mo2 or --data")
+            raise ValueError("give --mo2, --data or roots")
         self.bsas = self._find_bsas()
 
     # ------------------------------------------------------------------ setup
@@ -179,6 +188,27 @@ class GameFiles:
 
     def read_archived(self, bsa_path, key):
         return self.bsa(bsa_path).read(key)
+
+    def find_archived(self, rel):
+        """The latest-loaded BSA holding `rel`, or None (loose files not considered)."""
+        key = norm(rel)
+        for b in reversed(self.bsas):
+            if key in self.bsa(b).files:
+                return b
+        return None
+
+    def read_any(self, rel):
+        """Bytes of the copy of `rel` the game uses: the winning loose file, else the latest-loaded BSA's; or None."""
+        p = self.find(rel)
+        if p:
+            return p.read_bytes()
+        b = self.find_archived(rel)
+        return self.read_archived(b, norm(rel)) if b else None
+
+    def read_text(self, rel):
+        """read_any decoded as UTF-8 (bad bytes replaced), or "" when the game has no copy."""
+        raw = self.read_any(rel)
+        return raw.decode("utf-8", errors="replace") if raw is not None else ""
 
 
 class BSA:

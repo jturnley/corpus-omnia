@@ -48,6 +48,9 @@ def build_parser():
     ap.add_argument("--vanilla", action="store_true",
                     help=tr("With --facegen, also convert NPCs on the game's own male head, through small NPC "
                             "override plugins."))
+    ap.add_argument("--full", action="store_true",
+                    help=tr("With --facegen, rebuild every head. By default, heads whose files haven't changed since "
+                            "the last run are kept as they are."))
     return ap
 
 
@@ -88,7 +91,7 @@ def _facegen(a, mo2, out, res):
     from . import facegen
     fr = facegen.convert_all(mo2, a.profile, out, res, workers=a.workers, only=a.only, dry_run=a.dry_run,
                              exclude=a.exclude, pynifly=a.pynifly, use_smp=a.smp, vanilla=a.vanilla,
-                             progress=print, data=a.data)
+                             progress=print, data=a.data, full=a.full)
     if a.dry_run:
         print(trn("{n} male FaceGen head would be converted to the male HPH+ head.",
                   "{n} male FaceGen heads would be converted to the male HPH+ head.", fr.converted)
@@ -141,6 +144,9 @@ def main(argv=None):
     finally:
         # List what this side wrote into the shared output, also after a failure, so the next run removes it.
         res = run.get("res")
+        if run.get("held"):
+            import incremental
+            incremental.release(run["held"], "men")
         if res is not None and res.claimed is not None:
             from . import shared_output
             shared_output().record(run["out"], "men", res.claimed)
@@ -170,8 +176,11 @@ def _main(argv, run):
         return 2
     out = Path(a.out) if a.out else sources.mods_folder(mo2, a.profile) / OUTPUT_MOD
     import progress                     # the tool's shared progress lines
+    import incremental
     t0 = time.time()
     print(tr("Reading the load order…"))
+    if a.facegen and not a.dry_run and not a.full and incremental.hold(out, "men"):
+        run["held"] = out           # last run's heads, moved aside before generate() clears this side's files
     try:
         res = build.generate(mo2, a.profile, out, dry_run=a.dry_run, pynifly=a.pynifly, exclude=a.exclude,
                              data=a.data, progress=print)

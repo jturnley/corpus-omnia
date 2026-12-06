@@ -179,9 +179,46 @@ def welded_normals(verts, tris):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
+# HPH+ around the eyes, where its UVs are put back on HPH's (eye_uv_weights): each eye's zone in model space (|x| and
+# z centre, half-sizes), over which the correction fades out beyond it, how close to HPH's surface a vertex must be,
+# and the largest UV difference corrected (from there up it is another UV island, such as a seam copy).
+EYE_UV_ZONE = ((2.6, 123.6), (2.0, 1.1))
+EYE_UV_FADE = 1.0
+EYE_UV_ON_SURFACE = 0.01
+EYE_UV_MAX_FIX = 0.01
+
+
+def _uv_area(uvs, tris):
+    """Signed UV area of each triangle (times two)."""
+    a, b, c = uvs[tris[:, 0]], uvs[tris[:, 1]], uvs[tris[:, 2]]
+    return (b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]
+
+
+def eye_uv_weights(verts, uvs, ref_uvs, dist):
+    """How much of the way to HPH's UV (`ref_uvs`, at the HPH point each vertex lies on, `dist` away) each vertex
+    goes: (n,) in 0..1.
+
+    HPH+ keeps HPH's eyes and UVs, except around its left eye, whose UVs are shifted by up to 0.009 (about 35 pixels
+    on a 4K texture) while the shape is HPH's; its right eye matches HPH's to 0.003. Skin textures and FaceGen tints
+    are painted for HPH's UVs, so the left tear duct's shading landed beside it. The shift fades out gradually
+    around the eye, so the correction is full in each eye's zone and fades to nothing over EYE_UV_FADE beyond it
+    (no step in the UVs). Only vertices on HPH's surface and a little off are corrected."""
+    v = np.asarray(verts, dtype=float)
+    (cx, cz), (hx, hz) = EYE_UV_ZONE
+    dx = np.maximum(np.abs(np.abs(v[:, 0]) - cx) - hx, 0.0)
+    dz = np.maximum(np.abs(v[:, 2] - cz) - hz, 0.0)
+    w = np.clip(1.0 - np.hypot(dx, dz) / EYE_UV_FADE, 0.0, 1.0) * (v[:, 1] > 4.0)
+    d = np.linalg.norm(np.asarray(uvs, dtype=float) - np.asarray(ref_uvs, dtype=float), axis=1)
+    return w * ((np.asarray(dist) < EYE_UV_ON_SURFACE) & (d < EYE_UV_MAX_FIX))
+
+
 class HPHPlus:
     """High Poly Head+ fitted to the HPH layout: each HPH+ vertex follows the closest
-    point on the HPH surface, for both the NPC's sculpt and the SMP weights."""
+    point on the HPH surface, for both the NPC's sculpt and the SMP weights.
+
+    `uvs` are HPH+'s UVs with the eyes put back on HPH's layout (eye_uv_weights; `uv_fixed` counts the verts
+    that moved);
+    `authored_uvs` are HPH+'s own."""
 
     def __init__(self, hphp_nif, hph: Topology):
         self._nif = pynifly.NifFile(str(hphp_nif))
@@ -200,6 +237,24 @@ class HPHPlus:
         tri, self.bary, self.dist = closest_on_mesh(self.P, hph.verts, T,
                                                     side=side_points(self.P, np.asarray(self.tris)))
         self.corner = T[tri]
+        self.authored_uvs = np.asarray(s.uvs, dtype=float)
+        self.uv_fixed = 0
+        if hph.uvs is not None:
+            ref = (np.asarray(hph.uvs, dtype=float)[self.corner] * self.bary[..., None]).sum(axis=1)
+            w = eye_uv_weights(self.P, self.authored_uvs, ref, self.dist)
+            T3 = np.asarray(self.tris)
+            a0 = _uv_area(self.authored_uvs, T3)
+            for _ in range(30):
+                u = self.authored_uvs + w[:, None] * (ref - self.authored_uvs)
+                # deep in the eye pocket HPH+ splits HPH's coarse triangles into slivers, and the exact UVs can turn
+                # one over; there the correction backs off (nobody sees it behind the eyeball)
+                turned = (np.abs(a0) > 1e-12) & (np.sign(_uv_area(u, T3)) != np.sign(a0))
+                if not turned.any():
+                    break
+                w[np.unique(T3[turned])] *= 0.5
+            moved = np.linalg.norm(u - self.authored_uvs, axis=1) > 5e-4
+            if moved.any():
+                self.uvs, self.uv_fixed = [tuple(x) for x in u], int(moved.sum())
         # SMP weights interpolated from the HPH reference; where no helper bone reaches,
         # keep HPH+'s own Head/Spine2 weights.
         bones = hph.bones
@@ -560,6 +615,25 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
         pynifly.NiStringExtraData.New(dst, name=SMP_NAME, string_value=hp.hph.smp_string, parent=dst.rootNode)
     dst.save()
     return rename or head.name
+
+
+def write_hphp_head(hp: HPHPlus, dst_path):
+    """HPH+'s own head NIF, rebuilt with `hp.uvs` (the eyes on HPH's layout) and nothing else changed."""
+    src = hp._nif
+    dst = pynifly.NifFile()
+    dst.initialize("SKYRIMSE", str(dst_path), root_type=type(src.rootNode).__name__, root_name=src.rootNode.name)
+    dst.rootNode.flags = src.rootNode.flags
+    made = {src.rootNode.name: dst.rootNode}
+    for nid, n in sorted(src.node_ids.items()):
+        if nid and type(n) is pynifly.NiNode:
+            made[n.name] = dst.add_node(n.name, n.transform, made[n.parent.name])
+    for s in src.shapes:
+        copy_shape(dst, s, made[s.parent.name], uvs=hp.uvs if s.name == hp.frame.name else None)
+    for ed in src.rootNode.extra_data():
+        if type(ed) is not pynifly.NiStringExtraData:
+            raise ValueError(f"root has {type(ed).__name__} extra data; not rebuilt")
+        pynifly.NiStringExtraData.New(dst, name=ed.name, string_value=ed.string_data, parent=dst.rootNode)
+    dst.save()
 
 
 def verify(path, topo: Topology, smp: bool):

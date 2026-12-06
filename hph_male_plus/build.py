@@ -92,10 +92,11 @@ def packs_order(packs):
 
 
 def generate(mo2, profile, out, *, dry_run=False, pynifly=None, exclude=(), settings=None, data=None,
-             progress=None) -> Result:
-    """`progress` gets a translated line as each step starts."""
+             progress=None, roots=None, plugin_names=()) -> Result:
+    """`progress` gets a translated line as each step starts. `roots` and `plugin_names` read a fixed set of folders
+    instead of a load order (sources.game_files)."""
     say = progress or (lambda line: None)
-    g = sources.game_files(mo2, profile, exclude, data=data)
+    g = sources.game_files(mo2, profile, exclude, data=data, roots=roots, plugin_names=plugin_names)
     say(trn("The load order has {n} active plugin.", "The load order has {n} active plugins.", len(g.plugins))
         .format(n=len(g.plugins)))
     H = sources.load_all(g, pynifly)

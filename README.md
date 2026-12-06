@@ -125,7 +125,17 @@ Every FaceGen head is listed in `hph_smp_report.csv` with its action and a reaso
 
 Both sides read every FaceGen head in your load order, then rebuild each head they convert: the sculpt is carried over vertex by vertex and the head is checked after writing. That last step takes most of the time, about a tenth of a second to a few tenths per head across all worker processes (**Worker processes** under Advanced; more is faster if you have the cores).
 
+**Only what changed is redone.** After the first run, each side keeps the heads it made last time whose FaceGen file hasn't changed (same mod or archive, same size and date) and that would be built the same way (same head part, same options). It reads and converts only new or changed heads, so a run after adding a few NPC mods takes a fraction of the time. Everything is redone when the tool is updated, when you change a side's options, or when High Poly Head, High Poly Head+ or [Predator]'s head changes. Head part files, `morphs.ini`, the SMP config and the NPC plugins are always rebuilt, as they're quick. Turn on **Rebuild every head** on the Run page (`--full` on the command line) to redo every head anyway. If a run stops partway, the next one redoes everything. Each side keeps its notes in the output (`hph_smp_tool_cache.json`, `hph_male_plus_cache.json`).
+
 The men's side usually takes longer than the women's, but not because a man's head is slower: building the male HPH+ head takes only seconds. Most load orders simply have more male NPCs. On a load order with about 12,000 FaceGen files, the women's side converted about 3,600 heads in 10 minutes and the men's side about 6,400 in 15 minutes, nearly twice as many, mostly from **Include NPCs on the game's own male head**: there are many more vanilla men (guards, bandits, soldiers) than vanilla women.
+
+## HPH+ Male Head (separate download)
+
+`HPH+ Male Head <version>.zip` holds the male HPH+ head ready-made: the head, its expression, character-creation and race TRIs, its eight expression packs, `HPHP Male.esp` and its `morphs.ini`, built from stock High Poly Head 1.4 and High Poly Head+. Install it with your mod manager instead of running the men's side when you only want the head, for your character or for NPCs you make in the Creation Kit or RaceMenu. Its installer asks the same questions as High Poly Head's: choose the face morphs (Vanilla, No Sunken Vampire Face, Expressive Facegen Morphs) and facial animations (Vanilla, Expressive Facial Animation Male) you chose there. It also offers HPH+'s female head with the UVs around the eyes of the High Poly Head layout you use (Default or Symmetrical Eyes (Female)); place it below High Poly Head+.
+
+To convert existing NPC heads, use the tool: it builds its own copy of the head from your load order. Don't install both copies of `HPHP Male.esp`.
+
+Maintainers build it with `python resource_pack.py --hph-zip "High Poly Head v1.4 (SE).zip" --hphp "<High Poly Head+ mod folder>"`. It builds the head once for each combination of High Poly Head's options, puts files that are the same in all of them in the core folder, and writes the FOMOD.
 
 ## Men's heads
 

@@ -28,6 +28,14 @@ class _G:
     def find(self, rel):
         return self.files.get(rel.lower())
 
+    def read_any(self, rel):
+        p = self.find(rel)
+        return p.read_bytes() if p else None
+
+    def read_text(self, rel):
+        raw = self.read_any(rel)
+        return raw.decode("utf-8") if raw is not None else ""
+
 
 def _fake_tool(kids=(), orphans=()):
     headparts = types.SimpleNamespace(mesh_path=_mesh_path)
@@ -103,7 +111,9 @@ def test_morphs_ini_merge_keeps_existing_lines():
             (head / rel).parent.mkdir(parents=True, exist_ok=True)
             (head / rel).write_bytes(b"x")
         existing = d / "existing_morphs.ini"
-        existing.write_text("extension = Other\\Thing.tri, Other\\Pack.tri\r\n", encoding="utf-8")
+        existing.write_text("extension = Other\\Thing.tri, Other\\Pack.tri\r\n"
+                            "extension = KL\\High Poly Head\\maleheadcustomizations.tri, KL\\malehead_cme.tri\r\n",
+                            encoding="utf-8")
         rel = rf"{facegen.FACEGENMORPHS}\High Poly Head.esm\morphs.ini"
         plan = facegen.Plan({}, groups={e: ("g" if e != "00klh_maleheadargonian" else "h") for e in RECS})
         old = facegen._tool
@@ -117,6 +127,9 @@ def test_morphs_ini_merge_keeps_existing_lines():
         assert "extension = Other\\Thing.tri, Other\\Pack.tri" in text
         assert "extension = KL\\High Poly Head\\MaleHeadCustomizations.tri, HPHP\\malehead_cme.tri" in text
         assert not (head / "meshes" / r"KL\High Poly Head\MaleHeadArgonian.nif").exists()
+        # HPH's own line for the same chargen TRI (packs for HPH's 3598-vertex mesh) is commented out
+        assert ("# Replaced by HPH Male Plus: extension = KL\\High Poly Head\\maleheadcustomizations.tri, "
+                "KL\\malehead_cme.tri") in text.splitlines()
 
 
 def test_vanilla_heads_leave_the_hph_plan():

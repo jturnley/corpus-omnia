@@ -154,6 +154,31 @@ def test_male_uvs_follow_the_target_without_folding():
     assert np.abs(uvs[centre, 0] - p.uvs[centre, 0] - 0.018).max() < 0.004   # the shift is followed
 
 
+def test_male_uvs_let_hidden_triangles_turn_so_the_rest_follows_exactly():
+    p, xs, zs = grid(nx=33)                                          # u spacing 0.025
+    u = (p.verts[:, 0] - xs[0]) / (xs[-1] - xs[0]) * 0.8 + 0.1
+    v = (p.verts[:, 2] - zs[0]) / (zs[-1] - zs[0]) * 0.8 + 0.1
+    p.uvs = np.c_[u, v]
+    m = fit.Mesh(p.verts.copy(), p.tris, p.uvs.copy())
+    fold = np.abs(m.verts[:, 0] - 2.5) < 0.3
+    m.uvs[fold, 0] -= 0.045                                          # folds the strip at x = 2.5 over
+    b = fit.bind_to_mesh(p, m)
+    cen = p.verts[p.tris].mean(axis=1)
+    hidden = np.abs(cen[:, 0] - 2.5) < 0.8                           # the strip's triangles: nobody sees them
+    eased, _ = fit.male_uvs(p, m, b)
+    uvs, stats = fit.male_uvs(p, m, b, hidden=hidden)
+    assert stats["UV triangles turned over"] == 0
+    assert stats["UV triangles turned over, hidden in the eye pockets"] > 0
+    near = (np.abs(p.verts[:, 0] - 2.5) < 0.3) & (np.abs(p.verts[:, 2] - 118.5) < 2)
+    assert np.abs(uvs[near] - m.uvs[near]).max() < 1e-9               # the target is followed exactly
+    assert np.abs(eased[near] - m.uvs[near]).max() > 0.01             # without the mask it is eased off
+
+
+def test_inside_polygon():
+    sq = np.array([(0, 0), (2, 0), (2, 2), (0, 2)], float)
+    assert fit._inside_polygon(np.array([(1, 1), (3, 1), (1, -0.5)], float), sq).tolist() == [True, False, False]
+
+
 def test_hits_along_y_finds_every_layer():
     front, back = grid(y=5.0)[0], grid(y=2.0)[0]
     verts = np.r_[front.verts, back.verts]
@@ -171,6 +196,17 @@ def test_onto_surface_lifts_sunk_targets_only_when_near():
     D[0, 1] = 0.0                                                  # 1.0 short: too far, left alone
     out = fit._onto_surface(f, m, D, h.welded_normals(f.verts, f.tris), h)
     assert np.allclose(out[1:, 1], 1.0) and out[0, 1] == 0.0
+
+
+def test_lower_nose_is_the_nose_below_the_tip_not_the_lip():
+    tip = np.asarray(fit.NOSE_TIP)
+    pts = tip + np.array([[0.0, 0.0, 0.0],      # the tip
+                          [0.6, -1.2, -0.5],    # a nostril
+                          [0.0, -1.0, 2.0],     # the bridge, above the region
+                          [0.0, -2.0, -2.2],    # the upper lip, below it
+                          [3.5, -1.0, -0.5]])   # the cheek, outside it
+    f = fit.Mesh(pts, np.array([[0, 1, 2]]), np.zeros((5, 2)))
+    assert fit.lower_nose(f).tolist() == [True, True, False, False, False]
 
 
 if __name__ == "__main__":          # runnable without pytest

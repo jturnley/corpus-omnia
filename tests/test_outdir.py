@@ -76,6 +76,25 @@ def test_load_order_lines_kept():
         assert text.index("extension = w") < text.index("extension = male")
 
 
+def test_load_order_lines_for_a_rebuilt_tri_are_replaced_and_put_back():
+    base = "extension = KL\\FemaleChargen.tri, KL\\f_cme.tri\r\nextension = KL\\MaleChargen.tri, KL\\m_cme.tri\r\n"
+    female = "extension = kl\\femalechargen.tri, HPHP\\f_cme.tri"          # case differs from the load order's
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)
+        _run(out, "women", [], [female], base_ini=base)
+        _run(out, "men", [], ["extension = KL\\MaleChargen.tri, HPHP\\m_cme.tri"], base_ini=base)
+        lines = (out / INI).read_bytes().decode("utf-8").splitlines()
+        assert lines[:2] == ["# Replaced by hph_smp_tool.py: extension = KL\\FemaleChargen.tri, KL\\f_cme.tri",
+                             "# Replaced by HPH Male Plus: extension = KL\\MaleChargen.tri, KL\\m_cme.tri"]
+        assert female in lines
+        _run(out, "women", [], [female], base_ini=base)                  # a re-run marks the line once, not twice
+        assert (out / INI).read_bytes().decode("utf-8").count("Replaced by hph_smp_tool.py") == 1
+        _run(out, "men", [])                                             # the men's block goes: their line is back
+        lines = (out / INI).read_bytes().decode("utf-8").splitlines()
+        assert "extension = KL\\MaleChargen.tri, KL\\m_cme.tri" in lines and female in lines
+        assert not any("Replaced by HPH Male Plus" in l for l in lines)
+
+
 def test_refuses_other_folders():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d)

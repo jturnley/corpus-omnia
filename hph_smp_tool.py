@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gamefiles
 import headparts
 import heads
+import incremental
 import npcs
 import outdir
 import progress
@@ -119,6 +120,8 @@ def _process(task):
 
 # ---------------------------------------------------------------- main side
 
+KEPT = "unchanged since the last run, kept"     # the report's detail for a head reused by incremental.Reuse
+
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=tr("Upgrades women's NPC FaceGen heads built on High Poly Head. It reads "
                                                 "your load order, never changes an existing file, and writes an "
@@ -148,6 +151,9 @@ def parse_args(argv=None):
                             "instead of giving the female ones physics on their own mesh."))
     ap.add_argument("--dry-run", action="store_true", help=tr("Sort the heads and write the report only; no "
                                                               "meshes are written."))
+    ap.add_argument("--full", action="store_true",
+                    help=tr("Rebuild every head. By default, heads whose files haven't changed since the last run "
+                            "are kept as they are."))
     ap.add_argument("--morphs-only", action="store_true",
                     help=tr("Only update an existing output's morph extensions (MuFacialExpressionExtended files, "
                             "such as DeepFit's or PPA's mouth morphs, installed after the last run). No head is "
@@ -337,6 +343,9 @@ def main(argv=None):
         print(tr("Warning: {mod} isn't active. High Poly Head+'s expression morphs are built for it (and for "
                  "Expressive Facial Animation); get it from {url}").format(mod=EFM[0], url=EFM[1]))
     print(progress.plugins_line(len(g.plugins)))
+    if not a.dry_run and not a.full:
+        prepare_out(out, True)              # refuse a folder that isn't ours before moving anything in it
+        incremental.hold(out, "women")
     before = prepare_out(out, a.dry_run)
 
     # ---- gather FaceGen heads (loose files win over archives)
@@ -346,14 +355,16 @@ def main(argv=None):
         loose = {k: v for k, v in loose.items() if a.only.lower() in k}
         archived = {k: v for k, v in archived.items() if a.only.lower() in k}
     stage = g.stage = Path(tempfile.mkdtemp(prefix="hph_smp_"))
-    source, origin = {}, {}
+    source, origin, stamps = {}, {}, {}
     for k, p in loose.items():
         source[k], origin[k] = p, g.origin(p)
+        stamps[k] = incremental.loose_stamp(p, origin[k])
     for k, (bsa, _) in archived.items():
         p = stage / k
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(g.read_archived(bsa, k))
         source[k], origin[k] = p, f"{Path(bsa).name} (archive)"
+        stamps[k] = incremental.archive_stamp(bsa, k)
     print(progress.found_line(len(loose) + len(archived)))
     vanilla_nif = None
     if a.vanilla:
@@ -367,11 +378,19 @@ def main(argv=None):
 
     cotr = {} if a.no_cotr or a.mode == "hphp" else find_cotr_layouts(g, stage, predator, hphp_nif)
 
+    # What every head is built with; when any of it changes, every head is redone.
+    settings = incremental.digest(
+        incremental.code_fingerprint(), a.mode, incremental.file_digest(predator), incremental.file_digest(hphp_nif),
+        incremental.file_digest(vanilla_nif),
+        sorted((k, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"])) for k, v in cotr.items()))
+    reuse = incremental.Reuse(out, "women", settings, enabled=not a.full, write=not a.dry_run)
     try:
-        run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif, cotr)
+        run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif, cotr,
+            stamps=stamps, reuse=reuse)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
         if before is not None:
+            incremental.release(out, "women")
             outdir.record(out, "women", before)
 
 
@@ -502,16 +521,30 @@ def find_cotr_layouts(g, stage, predator, hphp_nif):
     return out
 
 
-def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif=None, cotr=None):
+def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif=None, cotr=None,
+        stamps=None, reuse=None):
+    """`reuse` (incremental.Reuse) keeps last run's classification and heads where their inputs are unchanged;
+    `stamps` are the FaceGen files' incremental stamps."""
     heads_mode = a.mode != "smp"
     cotr = cotr or {}
+    stamps = stamps or {}
     init = (pyn_dir, str(predator), str(hphp_nif) if hphp_nif else None, str(vanilla_nif) if vanilla_nif else None,
             tuple((k, v["base"]) for k, v in cotr.items()))
     with ProcessPoolExecutor(a.workers, initializer=_init, initargs=init) as ex:
         tick = progress.Ticker(len(source), progress.checked_line)
-        info = {}
-        for r in ex.map(_classify, sorted(source.items()), chunksize=32):
+        info, todo = {}, []
+        for k, p in sorted(source.items()):
+            r = reuse.info(k, stamps.get(k)) if reuse else None
+            if r is None:
+                todo.append((k, p))
+                continue
+            info[k] = r
+            reuse.note_info(k, stamps[k], r)
+            tick.step()
+        for r in ex.map(_classify, todo, chunksize=32):
             info[r["key"]] = r
+            if reuse and "error" not in r and r["key"] in stamps:
+                reuse.note_info(r["key"], stamps[r["key"]], r)
             tick.step()
 
         _init(*init)   # for the main process
@@ -596,22 +629,44 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             vanilla &= set(van)
 
         # ---- process, then fall back any head part group with a failure
-        results = {}
+        results, fps = {}, {}
         pending = [k for k, v in action.items() if v]
-        if pending and not a.dry_run:
-            print(progress.converting_line(len(pending)))
+        first = True
         while pending and not a.dry_run:
             tasks = [(k, action[k], str(source[k]), str(out / k),
                       van[k]["base"] if k in van else base.get(info[k]["head"].lower()),
                       {"rename": van[k]["rename"], "conform": van[k]["conform"]} if k in van else None)
                      for k in pending]
+            # a head made from the same inputs last run is put back instead of being converted again
+            kept, tasks_run = [], []
+            for t in tasks:
+                k = t[0]
+                fps[k] = incremental.task_fingerprint(stamps.get(k), t[1], t[4], t[5])
+                if reuse and k in stamps and reuse.take(k, fps[k]):
+                    kept.append((k, "ok", KEPT))
+                else:
+                    tasks_run.append(t)
+            if first:
+                if kept:
+                    print(trn("{n} head hasn't changed since the last run, so it's kept as it is.",
+                              "{n} heads haven't changed since the last run, so they're kept as they are.",
+                              len(kept)).format(n=len(kept)))
+                if tasks_run:
+                    print(progress.converting_line(len(tasks_run)))
+                first = False
             failed_groups = set()
-            tick = progress.Ticker(len(tasks), progress.converted_line)
-            for k, status, detail in ex.map(_process, tasks, chunksize=8):
+            tick = progress.Ticker(len(tasks_run), progress.converted_line)
+
+            def outcomes():
+                yield from kept
+                for item in ex.map(_process, tasks_run, chunksize=8):
+                    tick.step()
+                    yield item
+
+            for k, status, detail in outcomes():
                 results[k] = (status, detail)
                 if status != "ok" and action[k].startswith("hphp") and k not in van:
                     failed_groups.add(groups[info[k]["head"].lower()])
-                tick.step()
             pending = []
             if failed_groups:
                 pending = fall_back(failed_groups, groups, info, action, reason, results, out, a.mode, smp_action)
@@ -620,6 +675,10 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                           "stay on High Poly Head. Redoing {n} heads with physics only…", len(pending))
                       .format(n=len(pending)) if pending else
                       tr("A head failed, so the heads sharing its head part files stay on High Poly Head."))
+        if reuse:
+            for k, fp in fps.items():
+                if action.get(k) and results.get(k, ("",))[0] == "ok" and (out / k).is_file():
+                    reuse.note_done(k, fp)
         converted = {info[k]["head"].lower() for k, v in action.items()
                      if v and v.startswith("hphp") and k not in van and results.get(k, ("ok",))[0] == "ok"}
 
@@ -628,9 +687,11 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         for line in lines:
             print(line)
 
+    if heads_mode and not a.dry_run:
+        say(write_hphp_base(out, W["hp"]))
     if heads_mode and not a.dry_run and converted:
         print(tr("Switching the converted heads' head parts to HPH+…"))
-        say(write_head_parts(g, out, converted, groups, hp_recs))
+        say(write_head_parts(g, out, converted, groups, hp_recs, W["hp"]))
     smp_names = sorted({van[k]["rename"] if k in van else info[k]["head"] for k, v in action.items()
                         if v in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok"})
     if van:
@@ -666,6 +727,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    if reuse:
+        reuse.save()
     for d, _, files in os.walk(out, topdown=False):
         if not files and not os.listdir(d):
             os.rmdir(d)
@@ -1012,9 +1075,24 @@ def write_mfee(g, out, tri_paths):
     return notes
 
 
-def write_head_parts(g, out, converted, groups, recs):
+def write_hphp_base(out, hp):
+    """HPH+'s own head with its eye UVs put back on HPH's layout (heads.eye_uv_weights), at HPH+'s path, so the
+    player's head in RaceMenu gets them too. Nothing is written when HPH+'s UVs need no correction."""
+    if not hp or not hp.uv_fixed:
+        return []
+    dst = out / heads.HPHP_NIF_REL
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    heads.write_hphp_head(hp, dst)
+    return [trn("HPH+'s head: {n} vertex around the eyes got High Poly Head's UVs back, so the skin texture's "
+                "eye corners line up on both sides.",
+                "HPH+'s head: {n} vertices around the eyes got High Poly Head's UVs back, so the skin texture's "
+                "eye corners line up on both sides.", hp.uv_fixed).format(n=hp.uv_fixed)]
+
+
+def write_head_parts(g, out, converted, groups, recs, hp=None):
     """HPH+ model and TRIs at every converted head part's paths, plus RaceMenu morphs.ini
-    extensions so HPH+'s expression morphs (EFM/EFA) apply to them."""
+    extensions so HPH+'s expression morphs (EFM/EFA) apply to them. The model is HPH+'s head with its eye UVs
+    corrected (write_hphp_base) when `hp` has corrections."""
     gids = {groups[e] for e in converted}
     eds = sorted(e for e in recs if groups[e] in gids)   # every head part sharing files with a converted one
     src = {"model": g.find(heads.HPHP_NIF_REL), **{t: g.find(p) for t, p in heads.HPHP_TRIS_REL.items()}}
@@ -1027,7 +1105,10 @@ def write_head_parts(g, out, converted, groups, recs):
             dst = out / "meshes" / headparts.mesh_path(p)
             if str(dst).lower() not in written:
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(src[kind], dst)
+                if kind == "model" and hp is not None and hp.uv_fixed:
+                    heads.write_hphp_head(hp, dst)
+                else:
+                    shutil.copyfile(src[kind], dst)
                 written.add(str(dst).lower())
     notes = [trn("{n} head part was switched to HPH+.", "{n} head parts were switched to HPH+.", len(eds))
              .format(n=len(eds))]
@@ -1054,15 +1135,12 @@ def write_head_parts(g, out, converted, groups, recs):
                 by_plugin[r["plugin"]].append(f"extension = {spelling}, {', '.join(extras)}")
     for plugin, lines in by_plugin.items():
         rel = rf"{FACEGENMORPHS}\{plugin}\morphs.ini"
-        existing = g.find(rel)
-        text = existing.read_text(encoding="utf-8", errors="replace") if existing else ""
-        have = {l.split("=", 1)[1].split(",")[0].strip().lower() for l in text.splitlines()
-                if l.strip().lower().startswith("extension") and "=" in l}
-        new = [l for l in dict.fromkeys(lines) if l.split("=", 1)[1].split(",")[0].strip().lower() not in have]
-        if not new:
-            continue
+        # The load order's copy, loose or in a BSA (High Poly Head.esm's is in High Poly Head.bsa); its lines for the
+        # same chargen TRIs (packs for the old mesh) are commented out by write_block.
+        text = g.read_text(rel)
         outdir.write_block(out, rel, text, "women",
-                           outdir.HEADERS["women"] + ": HPH+ expression morphs for head parts switched to HPH+", new)
+                           outdir.HEADERS["women"] + ": HPH+ expression morphs for head parts switched to HPH+",
+                           list(dict.fromkeys(lines)))
     notes.append(trn("RaceMenu's morphs.ini got HPH+'s expression morphs for {n} plugin's head parts.",
                      "RaceMenu's morphs.ini got HPH+'s expression morphs for {n} plugins' head parts.",
                      len(by_plugin)).format(n=len(by_plugin)))
