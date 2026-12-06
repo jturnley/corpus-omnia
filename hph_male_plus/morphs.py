@@ -225,31 +225,40 @@ def read_hphp_tri(g, rel, p_mesh):
 
 
 def read_male_tri(g, kind, rel, m_head):
-    """A TRI on HPH male's vertex order (Source), preferring the copy in the same mod as the HPH male NIF in use."""
+    """A TRI on HPH male's vertex order (Source), preferring the copy in the same mod as the HPH male NIF in use,
+    then the winning loose copy, then the one in a BSA (HPH ships most of its RaceMenu packs only in its BSA)."""
     path = None
     for name, root in g.roots:
         if name == m_head.mod and (root / rel).is_file():
             path = root / rel
     path = path or g.find(rel)
-    if not path:
-        raise TriMismatch("missing", rel, "")
-    tri = _trifile().read(path)
+    if path:
+        tri, origin = _trifile().read(path), g.origin(path)
+    else:
+        bsa = g.find_archived(rel)
+        if not bsa:
+            raise TriMismatch("missing", rel, "")
+        path, origin = rel, PurePath(bsa).name
+        tri = _trifile().loads(g.read_archived(bsa, rel.replace("/", "\\").lower()), rel)
     if len(tri.verts) != len(m_head.mesh.verts):
         raise TriMismatch("verts", rel, f"{len(tri.verts)} verts, expected {len(m_head.mesh.verts)}")
     r, _, res = rigid_frame(tri.verts, m_head.mesh.verts)
     if res > MAX_FRAME_RESIDUAL:
         raise TriMismatch("frame", rel, f"base is {res:.2f} units from the NIF after a rigid fit")
-    return Source(kind, path, g.origin(path), tri, r, res)
+    return Source(kind, path, origin, tri, r, res)
 
 
 # Expression packs: which HPH male TRI (if any) supplies male versions of a pack's morphs, by name.
 #   expr: KL's male expression pack; only SkinnyMorph is taken from it (MALE_ONLY), like the base TRI.
 #   race: KL's male race shapes, all taken.
 #   extra: HPH+'s "RM_<name>" sliders are RaceMenu's chargen sliders; HPH male's chargen TRI has them as "<name>".
+#   nuska: HPH+'s pack lacks NSK_JawShapeUpper, the upper half of RaceMenu's Nuska "Jaw Shape" slider (sliders\human.ini
+#          in RaceMenu.bsa); HPH male's pack has it, so that one morph is taken (the rest stay HPH+'s).
 MALE_PACK_SOURCES = {
     "expr": (r"meshes\Actors\Character\facegenmorphs\morphs\KL\malehead_expr.tri", "EXPR_", MALE_ONLY),
     "race": (r"meshes\Actors\Character\facegenmorphs\morphs\KL\malehead_race.tri", "", None),
     "extra": (MALE_SOURCES["chargen"], "RM_", None),
+    "nuska": (r"meshes\Actors\Character\facegenmorphs\morphs\KL\malehead_nuska.tri", "", ("NSK_JawShapeUpper",)),
 }
 
 

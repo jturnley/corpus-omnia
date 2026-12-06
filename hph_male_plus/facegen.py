@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from . import build, hph_tool_path, morphs, plugin, pynifly_path, shared_output, smp, sources
-from .i18n import tr
+from .i18n import tr, trn
 
 FACEGEOM = r"meshes\actors\character\facegendata\facegeom"
 FACEGENMORPHS = r"meshes\actors\character\facegenmorphs"
@@ -47,6 +47,7 @@ SKIP_TEMPLATE = "looks come from a template"
 SKIP_NOT_MALE = "the NPC isn't male"
 SKIP_NO_NPC = "no NPC record"
 KIND_HPH, KIND_VANILLA = "HPH male", "vanilla"
+KEPT = "unchanged since the last run, kept"     # the report's detail for a head reused by incremental.Reuse
 VANILLA_NIF_REL = r"meshes\actors\character\character assets\malehead.nif"
 CONFORM_TYPES = {"hair", "facialhair", "scar", "eyebrows"}     # head part types that sit on the skin
 
@@ -430,16 +431,13 @@ def write_head_parts(g_all, out, converted_groups, plan, recs, pack_files):
     inis = []
     for plugin_name, lines in sorted(by_plugin.items()):
         rel = rf"{FACEGENMORPHS}\{plugin_name}\morphs.ini"
-        existing = g_all.find(rel)
-        text = existing.read_text(encoding="utf-8", errors="replace") if existing else ""
-        have = {ln.split("=", 1)[1].split(",")[0].strip().lower() for ln in text.splitlines()
-                if ln.strip().lower().startswith("extension") and "=" in ln}
-        new = [ln for ln in dict.fromkeys(lines) if ln.split("=", 1)[1].split(",")[0].strip().lower() not in have]
-        if not new:
-            continue
+        # The load order's copy, loose or in a BSA (High Poly Head.esm's is in High Poly Head.bsa); its lines for the
+        # same chargen TRIs (packs for the old mesh) are commented out by write_block.
+        text = g_all.read_text(rel)
         od = shared_output()        # the women's side may have its own block in the same file
         od.write_block(out, rel, text, "men",
-                       od.HEADERS["men"] + ": male HPH+ expression packs for head parts switched to it", new)
+                       od.HEADERS["men"] + ": male HPH+ expression packs for head parts switched to it",
+                       list(dict.fromkeys(lines)))
         inis.append(rel)
     return {"files": len(written), "head parts": len(eds), "ini": inis}
 
@@ -450,12 +448,7 @@ MFEE_SUFFIX = "_HPHPMale"
 
 def _read_any(g, rel):
     """Bytes of the winning copy of `rel` (loose, else from a plugin BSA), or None."""
-    gamefiles, _, _, _ = _tool()
-    p = g.find(rel)
-    if p:
-        return p.read_bytes()
-    hit = g.walk_archives(os.path.dirname(rel)).get(gamefiles.norm(rel))
-    return g.read_archived(hit[0], gamefiles.norm(rel)) if hit else None
+    return g.read_any(rel)
 
 
 def write_mfee(g_all, out, stage, tri_paths, hp, base_tri):
@@ -543,13 +536,14 @@ class MissingVanillaHead(Exception):
 
 
 def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=False, exclude=(), pynifly=None,
-                use_smp=False, vanilla=False, progress=print, data=None):
+                use_smp=False, vanilla=False, progress=print, data=None, full=False):
     """Convert the load order's male HPH FaceGen heads (and, with `vanilla`, vanilla male heads) into `out`, which
     must already hold the generated head. With `use_smp` the converted heads also get HP_Head SMP (phase 5).
     `res` is build.generate's Result (it carries the fit). `progress` gets translated status lines for the log as
-    the run goes."""
+    the run goes. Heads whose inputs haven't changed since the last run are kept (incremental.py), unless `full`."""
     gamefiles, headparts, heads, hst = _tool()
     import progress as prog                  # the tool's shared progress lines
+    import incremental
     out = Path(out)
     head_nif = out / build.MALE_NIF
     if dry_run and getattr(res, "dry_head", None):
@@ -597,43 +591,82 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
         if only:
             loose = {k: v for k, v in loose.items() if only.lower() in k}
             archived = {k: v for k, v in archived.items() if only.lower() in k}
-        source, origin = {}, {}
+        source, origin, stamps = {}, {}, {}
         for k, p in loose.items():
             source[k], origin[k] = p, g.origin(p)
+            stamps[k] = incremental.loose_stamp(p, origin[k])
         for k, (bsa, _) in archived.items():
             p = stage / k
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(g.read_archived(bsa, k))
             source[k], origin[k] = p, f"{Path(bsa).name} (archive)"
+            stamps[k] = incremental.archive_stamp(bsa, k)
         progress(prog.found_line(len(source)))
+        # What every head is built with; when any of it changes, every head is redone.
+        settings = incremental.digest(
+            incremental.code_fingerprint(), use_smp, incremental.npz_digest(npz), incremental.file_digest(head_nif),
+            incremental.npz_digest(smp_npz), incremental.file_digest(vanilla_nif))
+        reuse = incremental.Reuse(out, "men", settings, enabled=not full, write=not dry_run)
         init = (pyn_dir, str(npz), str(head_nif), str(smp_npz) if smp_npz else None,
                 str(vanilla_nif) if vanilla_nif else None)
         with ProcessPoolExecutor(workers, initializer=_init, initargs=init) as ex:
             tick = prog.Ticker(len(source), prog.checked_line, out=progress)
-            info = {}
-            for r in ex.map(_classify, sorted(source.items()), chunksize=32):
+            info, todo = {}, []
+            for k, p in sorted(source.items()):
+                r = reuse.info(k, stamps[k])
+                if r is None:
+                    todo.append((k, p))
+                    continue
+                info[k] = r
+                reuse.note_info(k, stamps[k], r)
+                tick.step()
+            for r in ex.map(_classify, todo, chunksize=32):
                 info[r["key"]] = r
+                if "error" not in r:
+                    reuse.note_info(r["key"], stamps[r["key"]], r)
                 tick.step()
             _init(*init)
             recs = headparts.load_head_parts(g.plugins)
             plan = plan_heads(g, info, recs, m_head, W["hp"].hph.matches)
             if vanilla:
                 plan_vanilla(g, plan, recs, W["vfit"].topology)
-            results = {}
+            results, fps = {}, {}
             pending = [k for k, v in plan.action.items() if v]
-            if pending and not dry_run:
-                progress(prog.converting_line(len(pending)))
+            first = True
             while pending and not dry_run:
                 tasks = [(k, str(source[k]), str(out / k),
                           plan.van[k]["base"] if k in plan.van else plan.base[info[k]["head"].lower()], use_smp,
                           {"rename": plan.van[k]["rename"], "conform": plan.van[k]["conform"]} if k in plan.van
                           else None)
                          for k in pending]
+                # a head made from the same inputs last run is put back instead of being converted again
+                kept, tasks_run = [], []
+                for t in tasks:
+                    k = t[0]
+                    fps[k] = incremental.task_fingerprint(stamps[k], "convert", t[3], t[5])
+                    if reuse.take(k, fps[k]):
+                        kept.append((k, "ok", KEPT))
+                    else:
+                        tasks_run.append(t)
+                if first:
+                    if kept:
+                        progress(trn("{n} head hasn't changed since the last run, so it's kept as it is.",
+                                     "{n} heads haven't changed since the last run, so they're kept as they are.",
+                                     len(kept)).format(n=len(kept)))
+                    if tasks_run:
+                        progress(prog.converting_line(len(tasks_run)))
+                    first = False
                 failed = set()
-                tick = prog.Ticker(len(tasks), prog.converted_line, out=progress)
-                for k, status, detail in ex.map(_process, tasks, chunksize=8):
+                tick = prog.Ticker(len(tasks_run), prog.converted_line, out=progress)
+
+                def outcomes():
+                    yield from kept
+                    for item in ex.map(_process, tasks_run, chunksize=8):
+                        tick.step()
+                        yield item
+
+                for k, status, detail in outcomes():
                     results[k] = (status, detail)
-                    tick.step()
                     if status != "ok":
                         if k in plan.van:                             # a vanilla head fails on its own
                             _skip(plan, k, "error", detail)
@@ -648,6 +681,9 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                               detail or "another head in its head part group failed")
                         plan.bad[plan.groups[info[k]["head"].lower()]] = "a head in the group failed to convert"
         done = [k for k, v in plan.action.items() if v]
+        for k in done:
+            if k in fps and results.get(k, ("",))[0] == "ok" and (out / k).is_file():
+                reuse.note_done(k, fps[k])
         van_done = [k for k in done if k in plan.van]
         converted_groups = {plan.groups[info[k]["head"].lower()] for k in done if k not in plan.van}
         hp_info = {"files": 0, "head parts": 0, "ini": []}
@@ -689,6 +725,7 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                                               "detail"])
             w.writeheader()
             w.writerows(rows)
+        reuse.save()
         counts = Counter((r["action"] or "-", r["status"] if r["action"] else r["reason"]) for r in rows)
         members = defaultdict(list)
         for e, gid in plan.groups.items():

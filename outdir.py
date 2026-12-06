@@ -17,8 +17,12 @@ LEGACY_NAMES = ("HPH_SMP_Head_Output", "HPH_Male_Plus_Output")     # the two out
 MARKERS = {"women": "hph_smp_tool.stamp", "men": "hph_male_plus_output.txt"}
 MANIFESTS = {"women": "hph_smp_tool_files.txt", "men": "hph_male_plus_files.txt"}
 HEADERS = {"women": "# Added by hph_smp_tool.py", "men": "# Added by HPH Male Plus"}
+REPLACED = {"women": "# Replaced by hph_smp_tool.py: ", "men": "# Replaced by HPH Male Plus: "}   # see write_block
 ORDER = ("women", "men")
-_KEEP = {n.lower() for n in (*MARKERS.values(), *MANIFESTS.values(), "hph_tool_shared.json")}
+# Never listed in a manifest: the markers, the manifests, the shared edits, and the caches of incremental.py (each side
+# writes its own after its run and removes it when the next one starts)
+_KEEP = {n.lower() for n in (*MARKERS.values(), *MANIFESTS.values(), "hph_tool_shared.json",
+                             "hph_smp_tool_cache.json", "hph_male_plus_cache.json")}
 
 
 class NotOurFolder(Exception):
@@ -84,14 +88,39 @@ def is_shared(out, rel):
         return False
 
 
+def extension_source(line):
+    """The source TRI of a morphs.ini `extension = <source>, <extra>, ...` line (lower case, backslashes), or None."""
+    s = line.strip()
+    if not s.lower().startswith("extension") or "=" not in s:
+        return None
+    key, val = s.split("=", 1)
+    if key.strip().lower() != "extension":
+        return None
+    return val.split(",")[0].strip().replace("/", "\\").lower() or None
+
+
+def _restore(base, side):
+    """The load order's lines `side` commented out, put back."""
+    mark = REPLACED[side]
+    return "\r\n".join(l[len(mark):] if l.startswith(mark) else l for l in base.splitlines())
+
+
 def write_block(out, rel, base_text, side, header, lines):
     """Put `side`'s block (`header` comment, then `lines`) into out\\rel, keeping the other side's block. A new file
-    starts from `base_text`, the load order's own copy."""
+    starts from `base_text`, the load order's own copy.
+
+    RaceMenu adds up every `extension` line for a source TRI, from every plugin's morphs.ini. The side's lines give
+    the TRIs it rebuilt their own packs, so the load order's lines for the same sources (packs made for the old
+    mesh, which would still apply to the first vertices of the new one) are commented out with REPLACED[side], and
+    put back when the side's block is removed."""
     p = Path(out) / rel
     if p.is_file():
         base, blocks = split_ini(p.read_text(encoding="utf-8", errors="replace"))
     else:
         base, blocks = (base_text or "").rstrip("\r\n"), {}
+    base = _restore(base, side)
+    mine = {extension_source(l) for l in lines} - {None}
+    base = "\r\n".join(REPLACED[side] + l if extension_source(l) in mine else l for l in base.splitlines())
     blocks[side] = [header, *lines]
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(join_ini(base, blocks), encoding="utf-8", newline="")
@@ -164,7 +193,7 @@ def _strip_side(out, side):
             continue
         del blocks[side]
         if blocks:
-            p.write_text(join_ini(base, blocks), encoding="utf-8", newline="")
+            p.write_text(join_ini(_restore(base, side), blocks), encoding="utf-8", newline="")
         else:
             p.unlink()
 

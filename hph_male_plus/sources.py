@@ -36,16 +36,20 @@ class Head:
 PGPATCHER_MARKERS = ["ParallaxGen_Diff.json", "PGPatcher_UpdateCache.bin", "PGPatcher.esp", "ParallaxGen.esp"]
 
 
-def game_files(mo2, profile, exclude=(), base_archives=False, data=None):
+def game_files(mo2, profile, exclude=(), base_archives=False, data=None, roots=None, plugin_names=()):
     """The load order as MO2 builds it, minus our own and the HPH SMP Head Tool's output, and minus PGPatcher's
     generated output: nothing is ever built on generated files (the originals underneath are read instead; re-run
     PGPatcher afterwards). `.generated` lists the generated-output mods left out. `base_archives` adds the base
     game's mesh archives (vanilla NPC FaceGen heads and the vanilla head mesh). `data` is a plain Skyrim Data folder
-    (Vortex or a manual install) read instead of MO2."""
+    (Vortex or a manual install) read instead of MO2; `roots` and `plugin_names` a fixed set of folders and their
+    plugins (gamefiles.GameFiles), for the resource pack."""
     hph_tool_path()
     import gamefiles
     excl = list(EXCLUDE_DEFAULT) + list(exclude)
-    src = {"data": str(data)} if data else {"mo2": str(mo2), "profile": profile}
+    if roots:
+        src = {"roots": roots, "plugin_names": plugin_names}
+    else:
+        src = {"data": str(data)} if data else {"mo2": str(mo2), "profile": profile}
     generated = gamefiles.GameFiles(**src, exclude_mods=excl).generated_outputs(PGPATCHER_MARKERS)
     g = gamefiles.GameFiles(**src, exclude_mods=excl + generated, base_archives=base_archives)
     g.generated = generated

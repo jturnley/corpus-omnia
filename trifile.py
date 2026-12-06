@@ -19,12 +19,16 @@ class Tri:
 
 
 def read(path):
-    data = open(path, "rb").read()
+    return loads(open(path, "rb").read(), path)
+
+
+def loads(data, name="TRI"):
+    """A TRI from its bytes (a file in a BSA, say); `name` labels errors."""
     if data[:8] != SIG:
-        raise ValueError(f"{path}: not a FRTRI003 file")
+        raise ValueError(f"{name}: not a FRTRI003 file")
     nv, nf, _, _, _, nuv, _, nm, nmod, naddv = struct.unpack_from("<10I", data, 8)
     if nmod or naddv:
-        raise ValueError(f"{path}: has stat morphs, which aren't supported")
+        raise ValueError(f"{name}: has stat morphs, which aren't supported")
     pos = 0x40
     verts = np.frombuffer(data, "<f4", nv * 3, pos).reshape(nv, 3)
     pos += nv * 12

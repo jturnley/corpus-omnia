@@ -264,6 +264,10 @@ class Window(QMainWindow):
         self.summary_card = p.add(Card(tr("This run")))
         self.summary = self.summary_card.add(label(""))
         self.dry = self.summary_card.add(OptionRow(tr("Dry run"), tr("Only report what would change; write nothing.")))
+        self.full = self.summary_card.add(OptionRow(
+            tr("Rebuild every head"),
+            tr("Normally, heads whose files haven't changed since the last run are kept, and only new or changed "
+               "heads are converted.")))
         bar = QHBoxLayout()
         self.run_btn = QPushButton(tr("Start"))
         self.run_btn.setObjectName("primary")
@@ -483,6 +487,8 @@ class Window(QMainWindow):
                 a.append("--vanilla")
             if dry:
                 a.append("--dry-run")
+            if self.full.isChecked():
+                a.append("--full")
             jobs.append(("women", a))
         if men:
             a = [*src, "--out", self.out_dir.text(), *common]
@@ -492,6 +498,8 @@ class Window(QMainWindow):
                     a.append("--vanilla")
                 if self.m_smp.isChecked():
                     a.append("--smp")
+                if self.full.isChecked():
+                    a.append("--full")
             if dry:
                 a.append("--dry-run")
             jobs.append(("men", a))

@@ -8,11 +8,14 @@ How it works (each step was chosen after the simpler ones failed; NOTES.md, "Fit
        landmarks and the result are averaged with their mirror images (symmetrize): F's and M's UV layouts mirror
        about different centre lines, and without this the whole face slides about 0.4 units sideways. The eye windows
        use eye_targets instead (the UVs widen the male eye and keep the female slant), and the averaged landmarks are
-       put back on M's surface (_onto_surface), as the sideways slide also sank them into the round nose tip.
+       put back on M's surface (_onto_surface), as the sideways slide also sank them into the round nose tip. The
+       lower nose (lower_nose) takes no landmarks: there the UVs squeeze HPH+'s nostrils towards the centre line.
     3. transplant_mouth: F's own closed mouth, moved by one similarity transform, replaces the registered one.
     4. fit_male: every P vertex moves with the F point it is bound to (heads.closest_on_mesh, as heads.HPHPlus binds
        HPH+ to HPH), so HPH+'s refinement rides along; then snap_neck seals the neck to M's neck boundary.
-    5. male_uvs: HPH+'s UVs moved onto M's layout, so M's textures line up on the (now centred) new head.
+    5. male_uvs: HPH+'s UVs moved onto M's layout, so M's textures line up on the (now centred) new head. Inside the
+       eye pockets (eye_pocket_tris, hidden behind the eyeball or the lids) UV triangles may turn over, so the
+       visible lids take M's UVs exactly.
     6. male_weights: Head/Spine2 skin weights from M, through a binding of the new mesh to M.
 
 Arrays are numpy: verts (n, 3) float, tris (f, 3) int, uvs (n, 2) float per vertex (NIF layout).
@@ -474,6 +477,19 @@ def eye_targets(f: Mesh, m: Mesh, D0):
     return mask, targets
 
 
+# The lower nose of HPH female (tip at NOSE_TIP): within NOSE_FREE[0] of the tip, from NOSE_FREE[2] to NOSE_FREE[1]
+# above it (the alae and the underside, not the upper lip). Neither HPH head has nostrils, and there the UV
+# correspondence pulls the underside about 25% in towards the centre line, so HPH+'s nostrils came out small and close
+# together. This part takes no UV landmarks and follows HPH male's surface (closest points and smoothness) instead.
+NOSE_TIP = (0.0, 9.59, 120.97)
+NOSE_FREE = (3.0, 0.6, -1.8)
+
+
+def lower_nose(f: Mesh):
+    r = f.verts - np.asarray(NOSE_TIP)
+    return (np.linalg.norm(r, axis=1) < NOSE_FREE[0]) & (r[:, 2] < NOSE_FREE[1]) & (r[:, 2] > NOSE_FREE[2])
+
+
 ONTO_SURFACE_MAX = 0.5    # _onto_surface: farther than this from M, a target is left where it is
 
 
@@ -514,7 +530,7 @@ def register_female(f: Mesh, m: Mesh, s: Settings = None):
     # averaged targets sink up to 0.25 into M. Put them back on M's surface where it is near and faces the same way.
     D0 = _onto_surface(f, m, D0, nF, h)
     _, _, interior, _ = mouth_regions(f, face)
-    lm = W.any(face) * s.landmark_weight
+    lm = W.any(face & ~lower_nose(f)) * s.landmark_weight
     targets = W.reduce(f.verts + D0)
     X0 = W.reduce(f.verts)
     LtL = (W.L.T @ W.L).tocsr()
@@ -641,7 +657,7 @@ def fit_male(p: Mesh, f: Mesh, m: Mesh, s: Settings = None) -> FitResult:
     mb = bind_to_mesh(new, m)
     stats.update(quality(p, new, mb))      # distances from the plain closest-point binding
     mb = split_mouth_binding(new, m, mb)
-    uvs, uv_stats = male_uvs(p, m, mb)
+    uvs, uv_stats = male_uvs(p, m, mb, hidden=eye_pocket_tris(new))
     stats.update(uv_stats)
     return FitResult(verts, mb, stats, uvs)
 
@@ -650,7 +666,45 @@ UV_FACE_Y = 2.0          # male_uvs: the affine part is fitted on the front of t
 UV_RIM_FADE = 0.1        # male_uvs: the correction fades to nothing this close to the UV rim (in UV units)
 
 
-def male_uvs(p: Mesh, m: Mesh, m_binding: Binding, max_offset=0.05, smoothing=10):
+EYE_POCKET_ZONE = ((2.5, 124.1), (1.7, 0.9))   # eye_pocket_tris: |x|, z centre and half-sizes of each eye's zone
+EYE_POCKET_DEPTH = 0.03                       # eye_pocket_tris: a surface this far in front hides a triangle
+
+
+def _inside_polygon(pts, poly):
+    """Even-odd test of 2D points against a closed polygon (its vertices in order)."""
+    x, y = pts[:, 0], pts[:, 1]
+    inside = np.zeros(len(pts), bool)
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+        if y1 == y2:
+            continue
+        inside ^= ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / (y2 - y1) + x1)
+    return inside
+
+
+def eye_pocket_tris(new: Mesh):
+    """Triangles of the fitted male head hidden in the eye pockets: (f,) bool.
+
+    Seen from the front, a triangle is hidden when its centre is inside the male eye opening (the game's eyeball
+    covers it) or when another part of the head lies in front of it (the lid hangs over it). HPH+'s lids fold back
+    into the head, and HPH male's UVs there turn some of these triangles over; nobody sees them, so male_uvs lets them
+    turn rather than easing the visible lid off HPH male's texture (which painted a second crease across the lid)."""
+    o = _eye_outline("M")
+    opening = np.r_[o[:9], o[9:][::-1]]           # upper lid inner -> outer, then the lower lid outer -> inner
+    (cx, cz), (hx, hz) = EYE_POCKET_ZONE
+    cen = new.verts[new.tris].mean(axis=1)
+    hidden = np.zeros(len(cen), bool)
+    for side in (1.0, -1.0):
+        xz = cen[:, [0, 2]] * (side, 1.0)
+        idx = np.nonzero((np.abs(xz[:, 0] - cx) < hx) & (np.abs(xz[:, 1] - cz) < hz) & (cen[:, 1] > 4.0))[0]
+        inside = _inside_polygon(xz[idx], opening)
+        hits = _hits_along_y(cen[idx][:, [0, 2]], new.verts, new.tris)
+        covered = np.array([(h > cen[k, 1] + EYE_POCKET_DEPTH).any() for h, k in zip(hits, idx)], bool)
+        hidden[idx[inside | covered]] = True
+    return hidden
+
+
+def male_uvs(p: Mesh, m: Mesh, m_binding: Binding, max_offset=0.05, smoothing=0, hidden=None):
     """HPH+'s UVs moved onto HPH male's layout, so HPH male's textures (and FaceGen tints) line up on the new head.
 
     The fit is symmetric, so the new head no longer follows HPH female's off-centre layout (u mirrors about 0.484
@@ -658,10 +712,12 @@ def male_uvs(p: Mesh, m: Mesh, m_binding: Binding, max_offset=0.05, smoothing=10
     exactly: in front of the ears HPH male's texture has a seam where HPH+'s doesn't, and the exact map folds there.
     So the correction is built so nothing turns over:
       1. one affine map (shift + near-identity scale), fitted on the front of the face; it can't fold anything;
-      2. plus the smoothed per-vertex rest of the way, eased down smoothly (no steps) wherever it would turn a UV
-         triangle over;
+      2. plus the per-vertex rest of the way (smoothed `smoothing` times; none by default, so fine detail such as
+         the lid crease lands where HPH male's texture paints it), eased down smoothly (no steps) wherever it would
+         turn a UV triangle over;
       3. both faded out near the UV rim, the back seam, which is the same on both layouts.
     Targets over `max_offset` from HPH+'s UV (a vertex bound across one of HPH male's seams) are left out.
+    `hidden` (f,) bool marks triangles nobody sees (eye_pocket_tris): they may turn over, and don't ease the rest.
     Returns (uvs, stats)."""
     target = m_binding.interpolate(m.tris, m.uvs)
     bad = (np.abs(target - p.uvs) > max_offset).any(axis=1)
@@ -677,10 +733,12 @@ def male_uvs(p: Mesh, m: Mesh, m_binding: Binding, max_offset=0.05, smoothing=10
     tris = np.asarray(p.tris)
     a0 = _uv_area(p.uvs, tris)
     real = np.abs(a0) > 1e-9                          # HPH+'s inner mouth has zero-area UV triangles
+    hidden = np.zeros(len(tris), bool) if hidden is None else np.asarray(hidden, bool)
     w = np.ones(len(p.uvs))
     for _ in range(100):
         uvs = p.uvs + affine + rest * w[:, None]
-        flipped = real & (np.sign(_uv_area(uvs, tris)) != np.sign(a0))
+        turned = real & (np.sign(_uv_area(uvs, tris)) != np.sign(a0))
+        flipped = turned & ~hidden
         if not flipped.any():
             break
         w[np.unique(tris[flipped])] *= 0.5
@@ -692,7 +750,8 @@ def male_uvs(p: Mesh, m: Mesh, m_binding: Binding, max_offset=0.05, smoothing=10
              "UV misalignment on the face median": float(np.median(miss)),
              "UV misalignment on the face 95th": float(np.percentile(miss, 95)),
              "UV corrections eased": int((w < 0.9).sum()),
-             "UV triangles turned over": int(flipped.sum())}
+             "UV triangles turned over": int(flipped.sum()),
+             "UV triangles turned over, hidden in the eye pockets": int((turned & hidden).sum())}
     return uvs, stats
 
 
