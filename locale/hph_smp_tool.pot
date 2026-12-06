@@ -11,19 +11,19 @@ msgstr ""
 msgid "Reading the load order…"
 msgstr ""
 
-#: hph_smp_tool.py:769
+#: hph_smp_tool.py:770
 msgid "{n} FaceGen head was left alone; the report says why."
 msgid_plural "{n} FaceGen heads were left alone; the report says why for each."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:885
+#: hph_smp_tool.py:886
 msgid "{n} NPC on the game's own female head would get HPH+'s head part through override plugins."
 msgid_plural "{n} NPCs on the game's own female head would get HPH+'s head part through override plugins."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:889
+#: hph_smp_tool.py:890
 msgid "{n} NPC on the game's own female head gets HPH+'s head part through override plugins."
 msgid_plural "{n} NPCs on the game's own female head get HPH+'s head part through override plugins."
 msgstr[0] ""
@@ -105,35 +105,35 @@ msgstr ""
 msgid "The output has no HPH+ head parts, so there are no morph extensions to carry over."
 msgstr ""
 
-#: hph_smp_tool.py:693
+#: hph_smp_tool.py:694
 msgid "Switching the converted heads' head parts to HPH+…"
 msgstr ""
 
-#: hph_smp_tool.py:756
+#: hph_smp_tool.py:757
 msgid "{n} head would be changed. This was a dry run, so nothing was written."
 msgid_plural "{n} heads would be changed. This was a dry run, so nothing was written."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:760
+#: hph_smp_tool.py:761
 msgid "{n} head was converted to HPH+ with physics."
 msgid_plural "{n} heads were converted to HPH+ with physics."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:762
+#: hph_smp_tool.py:763
 msgid "{n} head was converted to HPH+."
 msgid_plural "{n} heads were converted to HPH+."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:764
+#: hph_smp_tool.py:765
 msgid "{n} head got physics on its own mesh."
 msgid_plural "{n} heads got physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:766
+#: hph_smp_tool.py:767
 msgid "{n} head couldn't be converted; the report has the error."
 msgid_plural "{n} heads couldn't be converted; the report has the error for each."
 msgstr[0] ""
@@ -159,41 +159,41 @@ msgstr ""
 msgid "Morph extensions updated for {count} HPH+ head part files."
 msgstr ""
 
-#: hph_smp_tool.py:708
+#: hph_smp_tool.py:709
 msgid "HP_Head.xml: the lips stop at the teeth; physics can't swing them into the mouth."
 msgstr ""
 
-#: hph_smp_tool.py:738
+#: hph_smp_tool.py:739
 msgid "The list of every FaceGen head and what happened to it is in {report}."
 msgstr ""
 
-#: hph_smp_tool.py:739
+#: hph_smp_tool.py:740
 msgid "Finished in {time}."
 msgstr ""
 
-#: hph_smp_tool.py:892
+#: hph_smp_tool.py:893
 msgid "{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin."
 msgid_plural "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other plugin."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:1086
+#: hph_smp_tool.py:1087
 msgid "HPH+'s head: {n} vertex around the eyes got High Poly Head's UVs back, so the skin texture's eye corners line up on both sides."
 msgid_plural "HPH+'s head: {n} vertices around the eyes got High Poly Head's UVs back, so the skin texture's eye corners line up on both sides."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:1113
+#: hph_smp_tool.py:1114
 msgid "{n} head part was switched to HPH+."
 msgid_plural "{n} head parts were switched to HPH+."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:1127
+#: hph_smp_tool.py:1128
 msgid "HPH+'s morphs.ini wasn't found, so the switched head parts don't get its expression morphs."
 msgstr ""
 
-#: hph_smp_tool.py:1144
+#: hph_smp_tool.py:1145
 msgid "RaceMenu's morphs.ini got HPH+'s expression morphs for {n} plugin's head parts."
 msgid_plural "RaceMenu's morphs.ini got HPH+'s expression morphs for {n} plugins' head parts."
 msgstr[0] ""
@@ -223,19 +223,19 @@ msgstr ""
 msgid "--morphs-only needs an output this tool made, and {folder} isn't one. Run the tool once without it first."
 msgstr ""
 
-#: hph_smp_tool.py:518
+#: hph_smp_tool.py:519
 msgid "Found {n} other head mesh with female head parts (such as COtR); those heads get physics on their own mesh."
 msgid_plural "Found {n} other head meshes with female head parts (such as COtR); those heads get physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:705
+#: hph_smp_tool.py:706
 msgid "HP_Head.xml: {n} head shape name was added for physics."
 msgid_plural "HP_Head.xml: {n} head shape names were added for physics."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:741
+#: hph_smp_tool.py:742
 msgid "In MO2: refresh (F5), enable '{mod}' and keep it below the mods whose heads it replaces. Run the tool again after changing NPC or head mods."
 msgstr ""
 
@@ -255,47 +255,47 @@ msgstr ""
 msgid "--vanilla needs the game's female head mesh, but {path} wasn't found in the game's archives."
 msgstr ""
 
-#: hph_smp_tool.py:615
+#: hph_smp_tool.py:616
 msgid "{n} child's head is left alone."
 msgid_plural "{n} children's heads are left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:618
+#: hph_smp_tool.py:619
 msgid "{n} FaceGen file has no NPC record behind it and is left alone."
 msgid_plural "{n} FaceGen files have no NPC record behind them and are left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:677
+#: hph_smp_tool.py:678
 msgid "A head failed, so the heads sharing its head part files stay on High Poly Head."
 msgstr ""
 
-#: hph_smp_tool.py:712
+#: hph_smp_tool.py:713
 msgid "HP_Head.xml: {count} mouth bones are moved by DeepFit, not by physics ({bones})."
 msgstr ""
 
-#: hph_smp_tool.py:1074
+#: hph_smp_tool.py:1075
 msgid "MFEE: {file} now points at HPH+ copies of its morphs."
 msgstr ""
 
-#: hph_smp_tool.py:651
+#: hph_smp_tool.py:652
 msgid "{n} head hasn't changed since the last run, so it's kept as it is."
 msgid_plural "{n} heads haven't changed since the last run, so they're kept as they are."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:673
+#: hph_smp_tool.py:674
 msgid "A head failed, so the heads sharing its head part files stay on High Poly Head. Redoing {n} head with physics only…"
 msgid_plural "A head failed, so the heads sharing its head part files stay on High Poly Head. Redoing {n} heads with physics only…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_smp_tool.py:1043
+#: hph_smp_tool.py:1044
 msgid "MFEE: {path} wasn't found, so the HPH+ head parts don't get this morph extension."
 msgstr ""
 
-#: hph_smp_tool.py:1063
+#: hph_smp_tool.py:1064
 msgid "MFEE: {path} isn't built on High Poly Head ({count} vertices), so the HPH+ head parts don't get this morph extension."
 msgstr ""
 

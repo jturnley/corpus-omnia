@@ -40,6 +40,30 @@ def test_uv_area_sign_shows_a_turned_triangle():
     assert heads._uv_area(uvs[[0, 2, 1]], tris)[0] < 0
 
 
+
+def _grid(n=12, y=0.0):
+    xs = np.linspace(-3, 3, n)
+    verts = np.array([(x, y, z) for z in xs for x in xs], float)
+    tris = []
+    for i in range(n - 1):
+        for j in range(n - 1):
+            a = i * n + j
+            tris += [(a, a + 1, a + n), (a + 1, a + n + 1, a + n)]
+    return verts, tris
+
+
+def test_cotr_fit_limits_decide_how_far_a_layout_may_lie():
+    verts, tris = _grid()
+    lip = [(v, 1.0) for v in range(len(verts)) if abs(verts[v, 0]) < 1.5 and abs(verts[v, 2]) < 1.5]
+    head = [(v, 1.0) for v in range(len(verts)) if v not in {i for i, _ in lip}]
+    ref = heads.Topology("ref", verts, tris, None, {"NPC Head [Head]": head, "Upper Lip Center": lip}, {}, [], "x.xml")
+    other, _ = _grid(y=0.25)                    # the same face, a quarter unit in front
+    assert not heads.CotrFit("women", other, tris, ref).ok
+    fit = heads.CotrFit("men", other, tris, ref, limits=(0.35, 0.8))
+    assert fit.ok and abs(fit.median - 0.25) < 1e-6
+    assert fit.W[:, fit.bones.index("Upper Lip Center")].sum() == len(lip)
+
+
 if __name__ == "__main__":          # runnable without pytest
     for name, f in list(globals().items()):
         if name.startswith("test_") and callable(f):

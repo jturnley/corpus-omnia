@@ -46,6 +46,8 @@ SKIP_VANILLA = "vanilla head"                  # a vanilla head, without --vanil
 SKIP_TEMPLATE = "looks come from a template"
 SKIP_NOT_MALE = "the NPC isn't male"
 SKIP_NO_NPC = "no NPC record"
+SKIP_WOMAN_LAYOUT = "a woman's head on another head mesh"     # the women's side gives those physics
+SKIP_GAP = "too far from its head mesh's base"
 KIND_HPH, KIND_VANILLA = "HPH male", "vanilla"
 KEPT = "unchanged since the last run, kept"     # the report's detail for a head reused by incremental.Reuse
 VANILLA_NIF_REL = r"meshes\actors\character\character assets\malehead.nif"
@@ -129,14 +131,29 @@ def male_vanilla_fit(vanilla_nif, hp):
 
 
 W = {}
+# How closely another head mesh must follow the male HPH+ head where the physics bones act (median, 95th percentile,
+# game units). Looser than the women's limit against [Predator]'s head (heads.CotrFit): a male head mesh is its own
+# sculpt, not a fit of HPH's, and Dark Brotherhood DF Edition's male head lies 0.25 / 0.53 off, evenly over the lips,
+# nose and throat; beast heads don't line up at all.
+MALE_FIT_LIMITS = (0.35, 0.8)
 
 
-def _init(pynifly_dir, stage_npz, head_nif, smp_npz=None, vanilla_nif=None):
+def _init(pynifly_dir, stage_npz, head_nif, smp_npz=None, vanilla_nif=None, cotr=()):
     _, _, heads, _ = _tool()
     heads.load_pynifly(pynifly_dir)
     W["hp"] = MaleHPHPlus(stage_npz, head_nif, smp_npz)
     W["vfit"] = male_vanilla_fit(vanilla_nif, W["hp"]) if vanilla_nif else None
     W["topos"] = [W["hp"].hph] + ([W["vfit"].topology] if W["vfit"] else [])
+    # Male heads on other head meshes (COtR and the like) take the male HPH+ head's SMP weights on their own mesh,
+    # as the women's side gives female ones [Predator]'s (heads.CotrFit): `cotr` is [(layout name, base .npz)].
+    W["cotr"] = []
+    if W["hp"].smp_weights:
+        for name, base in cotr:
+            d = np.load(base)
+            fit = heads.CotrFit(name, d["verts"], d["faces"], W["hp"].topology, limits=MALE_FIT_LIMITS)
+            W["cotr"].append(fit)
+            if fit.ok:
+                W["topos"].append(fit.topology)
 
 
 def _classify(item):
@@ -148,19 +165,35 @@ def _classify(item):
         r = {"key": key, "shapes": [s.name for s in nif.shapes], "head": None, "kind": None,
              "smp": heads.smp_strings(nif), "odd_bones": []}
         if head is not None:
-            r.update(head=head.name, kind=KIND_VANILLA if topo.name == "vanilla" else KIND_HPH,
+            fit = getattr(topo, "fit", None)
+            r.update(head=head.name, kind=topo.name if fit else KIND_VANILLA if topo.name == "vanilla" else KIND_HPH,
                      odd_bones=sorted(set(head.bone_names) - STOCK_BONES))
+            if fit:
+                r["gap"] = fit.head_gap(head)
         return r
     except Exception as e:                       # a file PyNifly can't read is reported, not fatal
         return {"key": key, "error": f"{type(e).__name__}: {e}", "shapes": [], "head": None, "kind": None}
 
 
 def _process(task):
-    key, src, dst, base, use_smp, van = task
+    key, src, dst, base, use_smp, van, layout = task
     _, _, heads, _ = _tool()
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
+        if layout:                      # another head mesh: physics on its own mesh, nothing else changes
+            nif = heads.pynifly.NifFile(str(src))
+            head, topo = heads.find_head(nif, W["topos"])
+            if topo is None or topo.name != layout:
+                raise ValueError(f"head isn't on {layout}")
+            topo = topo.fit.topology_for(head)
+            heads.add_smp(nif, head, topo)
+            nif.filepath = str(dst)
+            nif.save()
+            probs = heads.verify(dst, topo, smp=True)
+            if probs:
+                raise ValueError("verify: " + "; ".join(probs))
+            return key, "ok", ""
         if van:
             heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp, vfit=W["vfit"], rename=van["rename"],
                                   conform=van["conform"])
@@ -188,21 +221,36 @@ class Plan:
     base: dict = field(default_factory=dict)         # head part edid lower -> base verts
     base_note: dict = field(default_factory=dict)    # head part edid lower -> "model" / "stock HPH male"
     van: dict = field(default_factory=dict)          # vanilla FaceGen key -> its plan (see plan_vanilla)
+    cotr: dict = field(default_factory=dict)         # FaceGen key on another head mesh -> layout name (physics only)
 
 
 def _skip(plan, k, code, detail=""):
     plan.action[k], plan.reason[k], plan.detail[k] = False, code, detail
 
 
-def plan_heads(g, info, recs, m_head, hp_topology_matches):
-    """Decide what converts (see the module docstring). `hp_topology_matches(shape) -> None or reason`."""
+def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None):
+    """Decide what converts (see the module docstring). `hp_topology_matches(shape) -> None or reason`. `layouts`:
+    other head meshes whose male heads get physics on their own mesh ({name: {"female": {edid}, "male": {edid}}})."""
     _, headparts, heads, hst = _tool()
+    layouts = layouts or {}
     plan = Plan(info)
     for k, r in info.items():
         if "error" in r:
             _skip(plan, k, "error", r["error"])
         elif not r["head"]:
             _skip(plan, k, SKIP_NOT_HPH)
+        elif r.get("kind") in layouts:
+            L = layouts[r["kind"]]
+            if r["head"].lower() in L["female"] or r["head"].lower() not in L["male"]:
+                _skip(plan, k, SKIP_WOMAN_LAYOUT, r["kind"])
+            elif r.get("gap", 0) > heads.CotrFit.MAX_HEAD_GAP:
+                _skip(plan, k, SKIP_GAP, f"{r['kind']}: {r['gap']:.2f} units")
+            elif r["odd_bones"]:
+                _skip(plan, k, SKIP_BONES, ", ".join(r["odd_bones"][:3]))
+            elif r["smp"]:
+                _skip(plan, k, SKIP_SMP, r["smp"][0])
+            else:
+                plan.action[k], plan.cotr[k] = True, r["kind"]
         elif r.get("kind") == KIND_VANILLA:
             _skip(plan, k, SKIP_VANILLA)             # plan_vanilla decides these
         elif r["odd_bones"]:
@@ -216,6 +264,9 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches):
         _skip(plan, k, SKIP_CHILD, why)
     for k, why in orphans.items():
         _skip(plan, k, SKIP_ORPHAN, why)
+    for k in list(plan.cotr):
+        if not plan.action.get(k):
+            del plan.cotr[k]
 
     # head parts sharing any file form one group
     parent = {}
@@ -243,7 +294,7 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches):
     members = defaultdict(list)
     for e in recs:
         members[find(e)].append(e)
-    cand = {info[k]["head"].lower() for k, v in plan.action.items() if v}
+    cand = {info[k]["head"].lower() for k, v in plan.action.items() if v and k not in plan.cotr}
     for e in cand:
         rec = recs.get(e)
         if not rec or not rec["model"] or "tri" not in rec["tris"]:
@@ -261,7 +312,7 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches):
                 break
     plan.groups = {e: find(e) for e in set(recs) | cand}
     for k, v in list(plan.action.items()):
-        if v:
+        if v and k not in plan.cotr:
             gid = plan.groups[info[k]["head"].lower()]
             if gid in plan.bad:
                 _skip(plan, k, SKIP_GROUP, plan.bad[gid])
@@ -525,6 +576,7 @@ class FaceGenResult:
     vanilla: int = 0                # vanilla heads converted (or planned)
     npc_plugins: list = field(default_factory=list)   # NPC override plugins written for them
     smp: dict = field(default_factory=dict)            # {"xml": rel path, "deepfit": [bones]} when SMP was added
+    own_mesh: int = 0               # heads on other head meshes given physics on their own mesh (or planned)
 
 
 class MissingSMPReference(Exception):
@@ -602,13 +654,19 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             source[k], origin[k] = p, f"{Path(bsa).name} (archive)"
             stamps[k] = incremental.archive_stamp(bsa, k)
         progress(prog.found_line(len(source)))
+        layouts = {}
+        if use_smp:
+            layouts = hst.find_cotr_layouts(g, stage, predator, g.find(heads.HPHP_NIF_REL), sex="male",
+                                            known_extra=(len(m_head.mesh.verts),), announce=False)
         # What every head is built with; when any of it changes, every head is redone.
         settings = incremental.digest(
             incremental.code_fingerprint(), use_smp, incremental.npz_digest(npz), incremental.file_digest(head_nif),
-            incremental.npz_digest(smp_npz), incremental.file_digest(vanilla_nif))
+            incremental.npz_digest(smp_npz), incremental.file_digest(vanilla_nif),
+            sorted((n, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"]))
+                   for n, v in layouts.items()))
         reuse = incremental.Reuse(out, "men", settings, enabled=not full, write=not dry_run)
         init = (pyn_dir, str(npz), str(head_nif), str(smp_npz) if smp_npz else None,
-                str(vanilla_nif) if vanilla_nif else None)
+                str(vanilla_nif) if vanilla_nif else None, tuple((n, v["base"]) for n, v in layouts.items()))
         with ProcessPoolExecutor(workers, initializer=_init, initargs=init) as ex:
             tick = prog.Ticker(len(source), prog.checked_line, out=progress)
             info, todo = {}, []
@@ -627,7 +685,13 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                 tick.step()
             _init(*init)
             recs = headparts.load_head_parts(g.plugins)
-            plan = plan_heads(g, info, recs, m_head, W["hp"].hph.matches)
+            fitted = {f.topology.name for f in W["cotr"] if f.ok}
+            if fitted:
+                progress(trn("Found {n} other head mesh with male head parts (such as COtR); those heads get physics "
+                             "on their own mesh.", "Found {n} other head meshes with male head parts (such as COtR); "
+                             "those heads get physics on their own mesh.", len(fitted)).format(n=len(fitted)))
+            plan = plan_heads(g, info, recs, m_head, W["hp"].hph.matches,
+                              {n: v for n, v in layouts.items() if n in fitted})
             if vanilla:
                 plan_vanilla(g, plan, recs, W["vfit"].topology)
             results, fps = {}, {}
@@ -635,15 +699,16 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             first = True
             while pending and not dry_run:
                 tasks = [(k, str(source[k]), str(out / k),
+                          None if k in plan.cotr else
                           plan.van[k]["base"] if k in plan.van else plan.base[info[k]["head"].lower()], use_smp,
                           {"rename": plan.van[k]["rename"], "conform": plan.van[k]["conform"]} if k in plan.van
-                          else None)
+                          else None, plan.cotr.get(k))
                          for k in pending]
                 # a head made from the same inputs last run is put back instead of being converted again
                 kept, tasks_run = [], []
                 for t in tasks:
                     k = t[0]
-                    fps[k] = incremental.task_fingerprint(stamps[k], "convert", t[3], t[5])
+                    fps[k] = incremental.task_fingerprint(stamps[k], "convert", t[3], (t[5], t[6]))
                     if reuse.take(k, fps[k]):
                         kept.append((k, "ok", KEPT))
                     else:
@@ -668,13 +733,13 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                 for k, status, detail in outcomes():
                     results[k] = (status, detail)
                     if status != "ok":
-                        if k in plan.van:                             # a vanilla head fails on its own
+                        if k in plan.van or k in plan.cotr:           # these fail on their own
                             _skip(plan, k, "error", detail)
                         else:
                             failed.add(plan.groups[info[k]["head"].lower()])
                 pending = []
                 for k, v in list(plan.action.items()):            # a failure takes its whole group back
-                    if v and k not in plan.van and plan.groups[info[k]["head"].lower()] in failed:
+                    if v and k not in plan.van and k not in plan.cotr and plan.groups[info[k]["head"].lower()] in failed:
                         (out / k).unlink(missing_ok=True)
                         status, detail = results.pop(k, ("ok", ""))
                         _skip(plan, k, SKIP_GROUP if status == "ok" else "error",
@@ -685,7 +750,7 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             if k in fps and results.get(k, ("",))[0] == "ok" and (out / k).is_file():
                 reuse.note_done(k, fps[k])
         van_done = [k for k in done if k in plan.van]
-        converted_groups = {plan.groups[info[k]["head"].lower()] for k in done if k not in plan.van}
+        converted_groups = {plan.groups[info[k]["head"].lower()] for k in done if k not in plan.van and k not in plan.cotr}
         hp_info = {"files": 0, "head parts": 0, "ini": []}
         # A test run (--only) sees only some of each head part's users, so it never switches head parts: its heads
         # are for checking the meshes, not for the game.
@@ -712,7 +777,7 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             smp_info = {"xml": smp.MALE_XML_REL, "deepfit": handed if deepfit else [], "shapes": len(names)}
         rows = []
         for k in sorted(info):
-            act = "convert" if plan.action.get(k) else ""
+            act = ("smp" if k in plan.cotr else "convert") if plan.action.get(k) else ""
             status, detail = results.get(k, ("planned" if act and dry_run else ("ok" if act else "skipped"),
                                              plan.detail.get(k, "")))
             rows.append({"file": k, "source": origin[k], "layout": info[k].get("kind") or "",
@@ -734,9 +799,10 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                        if info[k].get("kind") == KIND_HPH and info[k]["head"].lower() in plan.groups}
         blockers = [(sorted(members[gid])[:4], plan.bad[gid]) for gid in sorted(cand_groups & set(plan.bad))]
         ok = [r for r in rows if r["action"] and r["status"] in ("ok", "planned")]
-        return FaceGenResult(counts, len(ok), hp_info, report, blockers, generated,
-                             vanilla=sum(1 for r in ok if r["layout"] == KIND_VANILLA),
-                             npc_plugins=npc_plugins, smp=smp_info)
+        return FaceGenResult(counts, sum(1 for r in ok if r["action"] == "convert"), hp_info, report, blockers,
+                             generated, vanilla=sum(1 for r in ok if r["layout"] == KIND_VANILLA),
+                             npc_plugins=npc_plugins, smp=smp_info,
+                             own_mesh=sum(1 for r in ok if r["action"] == "smp"))
     finally:
         shutil.rmtree(stage, ignore_errors=True)
         if dry_run and getattr(res, "dry_head", None):
