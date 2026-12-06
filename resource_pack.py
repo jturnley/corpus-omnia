@@ -1,5 +1,6 @@
-"""Build the HPH+ male head resource pack: the male High Poly Head+ head with its TRIs, expression packs, plugin and
-morphs.ini, made from stock High Poly Head 1.4 and stock High Poly Head+, laid out like High Poly Head's own FOMOD.
+"""Build High Poly Head+ Heads, the resource pack: the male High Poly Head+ head with its TRIs, expression packs, plugin
+and morphs.ini, and HPH+'s female head with High Poly Head's UVs around the eyes, made from stock High Poly Head 1.4
+and stock High Poly Head+, laid out like High Poly Head's own FOMOD.
 Players and modders install it directly instead of running the converter (which still builds its own copy from their
 load order when they convert NPC heads).
 
@@ -37,7 +38,8 @@ sys.path.insert(0, str(HERE))
 os.environ.setdefault("HPH_TOOL", str(HERE))
 from hph_smp_tool import __version__  # noqa: E402
 
-NAME = "HPH+ Male Head"
+NAME = "High Poly Head+ Heads"
+ZIP_NAME = "HPH+ Heads"
 PLUGINS = ("High Poly Head.esm", "HPHP.esp")
 MORPHS = (  # (folder in the pack, HPH 1.4 folders on top of 01 Loose and 00 Base, option name, description)
     ("10 Face Morphs - Vanilla", [], "Vanilla",
@@ -70,7 +72,7 @@ KEEP_UV = ("High Poly Head+'s own",
            "High Poly Head+'s female head is left as it is. Its UVs around the eyes match neither of High Poly Head's "
            "layouts exactly, so the skin texture's inner eye corners can look different on each side.")
 CORE = "00 Core"
-DOCS = "HPH+ Male Head - Readme.txt"
+DOCS = "HPH+ Heads - Readme.txt"
 
 
 def sha(p):
@@ -156,16 +158,19 @@ def info_xml():
             f'  <Name>{escape(NAME)}</Name>\n'
             '  <Author>HPH SMP Head Tool</Author>\n'
             f'  <Version>{__version__}</Version>\n'
-            '  <Description>A male High Poly Head+ head for RaceMenu and the Creation Kit, with its TRIs, expression '
-            'packs and plugin, built from High Poly Head 1.4 and High Poly Head+. Requires both.</Description>\n'
+            '  <Description>Ready-made High Poly Head+ heads for RaceMenu and the Creation Kit: a male HPH+ head with '
+            "its TRIs, expression packs and plugin, and HPH+'s female head with High Poly Head's UVs around the eyes. "
+            'Built from High Poly Head 1.4 and High Poly Head+; requires both.</Description>\n'
             '  <Groups><element>Models and Textures</element></Groups>\n</fomod>\n')
 
 
-README = """HPH+ Male Head {version}
-=====================
+README = """High Poly Head+ Heads {version}
+===========================
 
-A male High Poly Head+ head (5,939 vertices, HPH+'s mesh fitted onto High Poly Head's male head, with HPH male's UVs
-and textures) for male characters of every race except Argonians and Khajiit. It holds:
+Ready-made High Poly Head+ heads: a male HPH+ head, and HPH+'s female head with High Poly Head's UVs around the eyes.
+
+The male head is a High Poly Head+ head (5,939 vertices, HPH+'s mesh fitted onto High Poly Head's male head, with
+HPH male's UVs and textures) for male characters of every race except Argonians and Khajiit. It holds:
 
 - meshes\\HPHP\\head\\malehead.nif, the head
 - malehead.tri, maleheadchargen.tri and maleheadraces.tri, its expression, character-creation and race morphs
@@ -206,7 +211,7 @@ def main():
     hphp = Path(a.hphp)
     if not (hphp / "HPHP.esp").is_file():
         sys.exit(f"{hphp} has no HPHP.esp: give High Poly Head+'s mod folder")
-    out_zip = Path(a.out) / f"{NAME} {__version__}.zip"
+    out_zip = Path(a.out) / f"{ZIP_NAME} {__version__}.zip"
     if out_zip.exists() and not a.force:
         sys.exit(f"{out_zip} already exists: pass --force to replace it")
 
