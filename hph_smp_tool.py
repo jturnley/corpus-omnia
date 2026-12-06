@@ -466,13 +466,14 @@ def child_heads(g, info, action):
     return kids, orphans
 
 
-def find_cotr_layouts(g, stage, predator, hphp_nif):
-    """Head layouts other than HPH, HPH+ and vanilla that female face head parts use (COtR,
+def find_cotr_layouts(g, stage, predator, hphp_nif, sex="female", known_extra=(), announce=True):
+    """Head layouts other than HPH, HPH+ and vanilla that `sex`'s face head parts use (COtR,
     COtR HQ and the like), read from each head part's expression TRI. Returns
     {layout name: {"base": .npz path, "female": {edid}, "male": {edid}}}; the base is the
-    first female head part's TRI of that layout."""
+    first `sex` head part's TRI of that layout. `known_extra`: more vertex counts that aren't
+    other layouts (HPH male's, for the men's side). `sex` is an English key."""
     recs = headparts.load_head_parts(g.plugins)
-    known = set()
+    known = set(known_extra)
     for rel in (heads.PREDATOR_REF_REL, heads.HPHP_NIF_REL):
         p = g.find(rel)
         if p:
@@ -505,16 +506,16 @@ def find_cotr_layouts(g, stage, predator, hphp_nif):
         name = f"layout {n}"
         L = layouts.setdefault((n, h), {"name": name, "female": set(), "male": set(), "base": None})
         L["female" if r["female"] else "male"].add(edid)
-        if r["female"] and L["base"] is None:
+        if r["female"] == (sex == "female") and L["base"] is None:
             L["base"] = stage / "cotr" / f"{name.replace(' ', '_')}_{len(layouts)}.npz"
             np.savez(L["base"], verts=t.verts, faces=t.faces)
     out = {}
     for L in layouts.values():
-        if L["base"] is None:          # male only: no female base to fit from
+        if L["base"] is None:          # none of `sex`'s head parts use it: no base to fit from
             continue
         nm = L["name"] if L["name"] not in out else f"{L['name']}b"
         out[nm] = {"base": str(L["base"]), "female": L["female"], "male": L["male"]}
-    if out:
+    if out and announce:
         print(trn("Found {n} other head mesh with female head parts (such as COtR); those heads get physics on their "
                   "own mesh.", "Found {n} other head meshes with female head parts (such as COtR); those heads get "
                   "physics on their own mesh.", len(out)).format(n=len(out)))
@@ -577,7 +578,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             elif r["kind"] in cotr:
                 L = cotr[r["kind"]]
                 if r["head"].lower() in L["male"] or r["head"].lower() not in L["female"]:
-                    action[k], reason[k] = None, f"{r['kind']} head: male heads aren't supported yet"
+                    action[k], reason[k] = None, f"{r['kind']} head: a man's head (the men's side gives it physics)"
                 elif r.get("gap", 0) > heads.CotrFit.MAX_HEAD_GAP:
                     action[k], reason[k] = None, (f"{r['kind']} head: {r['gap']:.2f} units from the base it was "
                                                   f"fitted on (a child head, or another frame)")

@@ -338,7 +338,8 @@ class CotrFit:
     # Gate on how well the layout lines up with HPH where the helper bones act (game units).
     MAX_MEDIAN, MAX_P95 = 0.15, 0.6
 
-    def __init__(self, name, verts, tris, hph: Topology):
+    def __init__(self, name, verts, tris, hph: Topology, limits=None):
+        """`limits`: (median, 95th percentile) instead of MAX_MEDIAN, MAX_P95."""
         V = np.asarray(verts, dtype=float)
         tris = [tuple(int(i) for i in t) for t in tris]
         own = np.asarray(tris)
@@ -357,7 +358,8 @@ class CotrFit:
         self.region = int(region.sum())
         self.median = float(np.median(dist[region])) if region.any() else float("inf")
         self.p95 = float(np.percentile(dist[region], 95)) if region.any() else float("inf")
-        self.ok = self.median <= self.MAX_MEDIAN and self.p95 <= self.MAX_P95
+        self.max_median, self.max_p95 = limits or (self.MAX_MEDIAN, self.MAX_P95)
+        self.ok = self.median <= self.max_median and self.p95 <= self.max_p95
         self.topology = Topology(name, V, tris, None, None, hph.s2b, hph.nodes, hph.smp_string)
         self.topology.bones = self.bones
         self.topology.fit = self
@@ -365,7 +367,7 @@ class CotrFit:
     def summary(self):
         return (f"{self.topology.name}: {len(self.topology.verts)} verts, {self.region} take SMP weights, "
                 f"gap to HPH median {self.median:.3f} / 95th pct {self.p95:.3f}"
-                + ("" if self.ok else f" (over the {self.MAX_MEDIAN}/{self.MAX_P95} limit, skipped)"))
+                + ("" if self.ok else f" (over the {self.max_median}/{self.max_p95} limit, skipped)"))
 
     # A head whose lips, nose and throat sit further than this from the base it was fitted on
     # is left alone: a child's head sharing an adult layout (Refined Children sits ~120 units

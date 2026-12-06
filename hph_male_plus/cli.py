@@ -60,6 +60,12 @@ def _skip_line(reason, n):
     lines = {
         fg.SKIP_NOT_HPH: trn("{n} FaceGen head isn't an HPH male head and was left alone.",
                              "{n} FaceGen heads aren't HPH male heads and were left alone.", n),
+        fg.SKIP_WOMAN_LAYOUT: trn("{n} woman's head on another head mesh was left alone; the women's side gives it "
+                                  "physics.", "{n} women's heads on other head meshes were left alone; the women's "
+                                  "side gives them physics.", n),
+        fg.SKIP_GAP: trn("{n} head on another head mesh is too far from that mesh's base (a child's head, or another "
+                         "frame) and was left alone.", "{n} heads on other head meshes are too far from that mesh's "
+                         "base (children's heads, or another frame) and were left alone.", n),
         fg.SKIP_CHILD: trn("{n} child's head was left alone.", "{n} children's heads were left alone.", n),
         fg.SKIP_ORPHAN: trn("{n} FaceGen head has no NPC record behind it and was left alone.",
                             "{n} FaceGen heads have no NPC record behind them and were left alone.", n),
@@ -103,6 +109,15 @@ def _facegen(a, mo2, out, res):
     if fr.vanilla:          # of the converted heads: say so before the lines about heads left alone
         print(trn("Of these, {n} head was on the game's own male head.",
                   "Of these, {n} heads were on the game's own male head.", fr.vanilla).format(n=fr.vanilla))
+    if fr.own_mesh:
+        if a.dry_run:
+            print(trn("{n} male head on another head mesh (such as COtR) would get physics on its own mesh.",
+                      "{n} male heads on other head meshes (such as COtR) would get physics on their own mesh.",
+                      fr.own_mesh).format(n=fr.own_mesh))
+        else:
+            print(trn("{n} male head on another head mesh (such as COtR) got physics on its own mesh.",
+                      "{n} male heads on other head meshes (such as COtR) got physics on their own mesh.",
+                      fr.own_mesh).format(n=fr.own_mesh))
     skipped = {}
     for (action, why), n in fr.counts.items():
         if action == "-":
