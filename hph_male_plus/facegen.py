@@ -403,10 +403,11 @@ def plan_vanilla(g, plan, recs, vanilla_topology):
 NPC_PLUGIN = "HPHP Male Heads - {stem}.esp"
 
 
-def write_npc_plugins(out, plan, keys, dry_run):
+def write_npc_plugins(g, out, plan, keys, dry_run):
     """One ESL-flagged override plugin per plugin that owns a converted NPC's winning record, giving each NPC the male
     HPH+ head part (the HPH SMP Head Tool's npcs.py explains the layout). Named apart from that tool's
-    'HPHP Female Heads - *.esp', so men's and women's overrides of the same plugin don't replace each other.
+    'HPHP Female Heads - *.esp', so men's and women's overrides of the same plugin don't replace each other. A plugin
+    copied from a localized one is localized too, with string tables of its own for the NPCs' names (see npcs.py).
     Returns the plugin file names."""
     import re
     _, _, _, _ = _tool()
@@ -433,7 +434,8 @@ def write_npc_plugins(out, plan, keys, dry_run):
                  npcs.swap_face(plan.van[k]["body"], plan.van[k]["winner"], plan.van[k]["is_face"], new_part))
                 for k in sorted(ks)]
         if not dry_run:
-            npcs.write_plugin(out / name, masters, recs, author=plugin.AUTHOR)
+            npcs.write_plugin(out / name, masters, recs, author=plugin.AUTHOR,
+                              strings=npcs.strings_for(g, w0, [b for _, b in recs]))
     return names
 
 
@@ -766,7 +768,7 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                                           trifile.read(out / TRI_FOR_KIND["tri"]))
             for note in hp_info["notes"]:
                 progress(note)
-        npc_plugins = write_npc_plugins(out, plan, van_done, dry_run) if van_done else []
+        npc_plugins = write_npc_plugins(g_all, out, plan, van_done, dry_run) if van_done else []
         smp_info = {}
         if use_smp and done:
             names = sorted({HPHP_MALE_PART["edid"] if k in plan.van else info[k]["head"] for k in done})

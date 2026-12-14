@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **NPC names from Skyrim.esm, the DLCs and Creation Club plugins show correctly again.** Those plugins are localized: an NPC's name is an ID into their string files, not the text. The 'HPHP Female Heads' and 'HPHP Male Heads' override plugins copied the ID but weren't localized themselves, so the game showed it as a few random characters or boxes. An override plugin copied from a localized one is now localized too, with string files of its own (in Strings\, every language the original has). Re-run both sides, or the names stay broken.
+- **Workers default to every logical CPU but two,** on both sides and in the window, with no upper limit (it was capped at 16 for the women's side, and the men's side used every CPU). `--workers` still sets it.
+- **Heads whose hair has its own physics are converted too.** Hair mods such as Vanilla Hair Remake SMP give NPCs' FaceGen heads their hair's own SMP config, and the tool used to leave every such head alone ("already has another SMP config"): on a test load order that was 983 women, most of the named ones among them, who stayed on the vanilla head. HDT-SMP reads only one config per FaceGen head, so the tool now writes one config per hairstyle holding both HP_Head SMP and the hair's own physics, renamed so neither changes the other's settings, and points those heads at it. The hair's part comes first in that file: with HP_Head SMP first, HDT-SMP makes the head bone from the head mesh without reading where it is, and every strand that hangs from it is pinned to one point far away. The hair keeps moving as before and the head gets HP_Head SMP. Re-run the women's side.
+
 ## 2.0.0
 
 - **New window.** Rebuilt from scratch in Qt 6: Setup, Women's heads, Men's heads and Run pages, light or dark to match Windows, crisp at any display scaling. Settings from earlier versions carry over.
