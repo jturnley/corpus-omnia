@@ -1,21 +1,32 @@
 @echo off
-rem Builds "dist\Corpus Omnia.exe" (both tools in one window) and the mod-manager zip next to it.
-rem Needs: pip install -r requirements.txt pyinstaller
+rem Builds Corpus Omnia's two programs and the mod-manager zip next to them:
+rem   dist\Corpus Omnia.exe    the window (both tools and their settings)
+rem   dist\corpus-omnia.exe    the command line: every tool and check, printing to the terminal (no Qt inside)
+rem Needs: python -m venv .buildvenv, then .buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller
 rem PyNifly (third_party\pynifly, GPLv3) is bundled as data and imported from the unpack folder at run time.
+rem Arguments are passed to package.py (--force replaces a zip of the same version).
 cd /d "%~dp0"
-python -m PyInstaller --noconfirm --onefile --windowed --name "Corpus Omnia" ^
-  --workpath build --distpath dist --specpath build ^
-  --add-data "%~dp0third_party\pynifly;third_party\pynifly" ^
-  --add-data "%~dp0ui\assets;ui\assets" --icon "%~dp0ui\assets\corpus_omnia.ico" ^
-  --collect-submodules hph_male_plus --collect-submodules ui --collect-submodules integrum ^
-  --hidden-import corpus_integrum --hidden-import scipy.spatial --hidden-import scipy.linalg ^
-  --hidden-import detect ^
+set PY=python
+if exist "%~dp0.buildvenv\Scripts\python.exe" set PY="%~dp0.buildvenv\Scripts\python.exe"
+set COMMON=--noconfirm --onefile --workpath build --distpath dist --specpath build ^
+  --add-data "%~dp0third_party\pynifly;third_party\pynifly" --icon "%~dp0ui\assets\corpus_omnia.ico" ^
+  --collect-submodules hph_male_plus --collect-submodules integrum ^
+  --hidden-import omnia_cli --hidden-import corpus_renovatum --hidden-import corpus_integrum --hidden-import detect ^
+  --hidden-import gamelocate --hidden-import scipy.spatial --hidden-import scipy.linalg ^
+  --hidden-import trimesh.triangles --hidden-import PIL.Image --hidden-import PIL.ImageDraw ^
   --hidden-import ctypes --hidden-import dataclasses --hidden-import enum --hidden-import typing ^
   --hidden-import json --hidden-import logging --hidden-import xml.etree.ElementTree --hidden-import hashlib ^
   --hidden-import struct --hidden-import math --hidden-import lz4.frame --hidden-import copy ^
-  --hidden-import shutil --hidden-import subprocess --hidden-import tempfile ^
+  --hidden-import shutil --hidden-import subprocess --hidden-import tempfile --hidden-import sqlite3 ^
+  --hidden-import tomllib ^
   --exclude-module matplotlib --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module tkinter ^
-  --exclude-module IPython ^
+  --exclude-module IPython
+%PY% -m PyInstaller %COMMON% --windowed --name "Corpus Omnia" ^
+  --add-data "%~dp0ui\assets;ui\assets" --collect-submodules ui ^
   gui.py
 if errorlevel 1 exit /b 1
-python package.py
+%PY% -m PyInstaller %COMMON% --console --name "corpus-omnia" ^
+  --exclude-module PySide6 --exclude-module shiboken6 --exclude-module ui ^
+  corpus_omnia_cli.py
+if errorlevel 1 exit /b 1
+%PY% package.py %*

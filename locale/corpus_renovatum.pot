@@ -3,349 +3,353 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: corpus_renovatum.py:199
+#: corpus_renovatum.py:203
 msgid "DeepFit is installed and fits women's mouths too, so it moves their lips, throat and cheeks."
 msgstr ""
 
-#: corpus_renovatum.py:327
+#: corpus_renovatum.py:332
 msgid "Reading the load order…"
 msgstr ""
 
-#: corpus_renovatum.py:903
+#: corpus_renovatum.py:910
 msgid "{n} FaceGen head was left alone; the report says why."
 msgid_plural "{n} FaceGen heads were left alone; the report says why for each."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:1020
+#: corpus_renovatum.py:1027
 msgid "{n} NPC on the game's own female head would get HPH+'s head part through override plugins."
 msgid_plural "{n} NPCs on the game's own female head would get HPH+'s head part through override plugins."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:1024
+#: corpus_renovatum.py:1031
 msgid "{n} NPC on the game's own female head gets HPH+'s head part through override plugins."
 msgid_plural "{n} NPCs on the game's own female head get HPH+'s head part through override plugins."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:128
+#: corpus_renovatum.py:131
 msgid "Upgrades women's NPC FaceGen heads built on High Poly Head. It reads your load order, never changes an existing file, and writes an output mod and a report."
 msgstr ""
 
-#: corpus_renovatum.py:132
+#: corpus_renovatum.py:135
 msgid "smp: add [Predator]'s HP_Head SMP physics. hphp: convert the heads to High Poly Head+. both: convert them and add physics."
 msgstr ""
 
-#: corpus_renovatum.py:135
+#: corpus_renovatum.py:138
 msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
 msgstr ""
 
-#: corpus_renovatum.py:136
+#: corpus_renovatum.py:139
 msgid "The Skyrim Data folder, for Vortex or a game with no mod manager. With Vortex, deploy your mods first: what Vortex has deployed is what is read."
 msgstr ""
 
-#: corpus_renovatum.py:138
+#: corpus_renovatum.py:141
 msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
-#: corpus_renovatum.py:142
+#: corpus_renovatum.py:146
 msgid "Ignore MO2 mods whose names start with this text."
 msgstr ""
 
-#: corpus_renovatum.py:143
+#: corpus_renovatum.py:147
 msgid "Only process FaceGen files whose path contains this text (for testing)."
 msgstr ""
 
-#: corpus_renovatum.py:144
+#: corpus_renovatum.py:148
 msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with the tool."
 msgstr ""
 
-#: corpus_renovatum.py:147
+#: corpus_renovatum.py:151
 msgid "Let DeepFit move the physics heads' lips, throat and cheeks itself. auto: when DeepFit is installed and fits women's mouths too (MalesOnly = 0)."
 msgstr ""
 
-#: corpus_renovatum.py:150
+#: corpus_renovatum.py:154
 msgid "hphp and both: also convert NPCs on the game's own female head (human, elf and orc races), through override plugins that give them High Poly Head+'s head part."
 msgstr ""
 
-#: corpus_renovatum.py:153
+#: corpus_renovatum.py:157
 msgid "smp and both: leave heads on other head meshes (COtR, COtR HQ and others) alone, instead of giving the female ones physics on their own mesh."
 msgstr ""
 
-#: corpus_renovatum.py:155
+#: corpus_renovatum.py:159
 msgid "Sort the heads and write the report only; no meshes are written."
 msgstr ""
 
-#: corpus_renovatum.py:158
+#: corpus_renovatum.py:162
 msgid "Rebuild every head. By default, heads whose files haven't changed since the last run are kept as they are."
 msgstr ""
 
-#: corpus_renovatum.py:161
+#: corpus_renovatum.py:165
 msgid "Only update an existing output's morph extensions (MuFacialExpressionExtended files, such as DeepFit's or PPA's mouth morphs, installed after the last run). No head is rebuilt, so PGPatcher's output may stay enabled."
 msgstr ""
 
-#: corpus_renovatum.py:165
+#: corpus_renovatum.py:169
 msgid "How many heads to work on at once."
 msgstr ""
 
-#: corpus_renovatum.py:197
+#: corpus_renovatum.py:201
 msgid "DeepFit is installed but fits only men's mouths (MalesOnly = 1), so the women's SMP heads keep their lip physics."
 msgstr ""
 
-#: corpus_renovatum.py:273
+#: corpus_renovatum.py:277
 msgid "Disable both PGPatcher's output mod and this tool's output mod in your mod manager, then run this tool again. Afterwards, enable the new output mod and PGPatcher's output mod, and re-run PGPatcher so it patches the new heads."
 msgstr ""
 
-#: corpus_renovatum.py:324
-msgid "--out is needed with --data: choose a folder for the output mod."
-msgstr ""
-
-#: corpus_renovatum.py:442
+#: corpus_renovatum.py:447
 msgid "The output has no HPH+ head parts, so there are no morph extensions to carry over."
 msgstr ""
 
-#: corpus_renovatum.py:748
+#: corpus_renovatum.py:753
 msgid "Switching the converted heads' head parts to HPH+…"
 msgstr ""
 
-#: corpus_renovatum.py:890
+#: corpus_renovatum.py:813
+msgid "If you use PGPatcher, enable its output again and re-run it, so it patches the new heads."
+msgstr ""
+
+#: corpus_renovatum.py:897
 msgid "{n} head would be changed. This was a dry run, so nothing was written."
 msgid_plural "{n} heads would be changed. This was a dry run, so nothing was written."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:894
+#: corpus_renovatum.py:901
 msgid "{n} head was converted to HPH+ with physics."
 msgid_plural "{n} heads were converted to HPH+ with physics."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:896
+#: corpus_renovatum.py:903
 msgid "{n} head was converted to HPH+."
 msgid_plural "{n} heads were converted to HPH+."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:898
+#: corpus_renovatum.py:905
 msgid "{n} head got physics on its own mesh."
 msgid_plural "{n} heads got physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:900
+#: corpus_renovatum.py:907
 msgid "{n} head couldn't be converted; the report has the error."
 msgid_plural "{n} heads couldn't be converted; the report has the error for each."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:277
+#: corpus_renovatum.py:281
 msgid "Disable PGPatcher's output mod in your mod manager, then run this tool again. Afterwards, enable the new output mod and PGPatcher's output mod, and re-run PGPatcher so it patches the new heads."
 msgstr ""
 
-#: corpus_renovatum.py:281
+#: corpus_renovatum.py:285
 msgid "Disable this tool's output mod in your mod manager, then run this tool again. Afterwards, enable the new output mod, and re-run PGPatcher if you use it, so it patches the new heads."
 msgstr ""
 
-#: corpus_renovatum.py:302 corpus_renovatum.py:315
+#: corpus_renovatum.py:306 corpus_renovatum.py:319
 msgid "{mod} is required, but {path} wasn't found in your load order.\nInstall and enable it from {url}"
 msgstr ""
 
-#: corpus_renovatum.py:344
+#: corpus_renovatum.py:349
 msgid "[Predator] High Poly Head SMP isn't installed, so High Poly Head's own female head is the reference, and heads that already have SMP physics are left alone."
 msgstr ""
 
-#: corpus_renovatum.py:454
+#: corpus_renovatum.py:459
 msgid "Morph extensions updated for {count} HPH+ head part files."
 msgstr ""
 
-#: corpus_renovatum.py:763
+#: corpus_renovatum.py:768
 msgid "HP_Head.xml: the lips stop at the teeth; physics can't swing them into the mouth."
 msgstr ""
 
-#: corpus_renovatum.py:794
+#: corpus_renovatum.py:799
 msgid "The list of every FaceGen head and what happened to it is in {report}."
 msgstr ""
 
-#: corpus_renovatum.py:795
+#: corpus_renovatum.py:800
 msgid "Finished in {time}."
 msgstr ""
 
-#: corpus_renovatum.py:823
+#: corpus_renovatum.py:830
 msgid "Copy the contents of {folder} into your Data folder. Before running the tool again, delete from the Data folder every file named in {list}, then copy the rest of {backup} back into it, so the tool reads the original heads."
 msgstr ""
 
-#: corpus_renovatum.py:1027
+#: corpus_renovatum.py:1034
 msgid "{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin."
 msgid_plural "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other plugin."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:1221
+#: corpus_renovatum.py:1228
 msgid "HPH+'s head: {n} vertex around the eyes got High Poly Head's UVs back, so the skin texture's eye corners line up on both sides."
 msgid_plural "HPH+'s head: {n} vertices around the eyes got High Poly Head's UVs back, so the skin texture's eye corners line up on both sides."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:1248
+#: corpus_renovatum.py:1255
 msgid "{n} head part was switched to HPH+."
 msgid_plural "{n} head parts were switched to HPH+."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:1262
+#: corpus_renovatum.py:1269
 msgid "HPH+'s morphs.ini wasn't found, so the switched head parts don't get its expression morphs."
 msgstr ""
 
-#: corpus_renovatum.py:1279
+#: corpus_renovatum.py:1286
 msgid "RaceMenu's morphs.ini got HPH+'s expression morphs for {n} plugin's head parts."
 msgid_plural "RaceMenu's morphs.ini got HPH+'s expression morphs for {n} plugins' head parts."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:139
-msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\{name}."
+#: corpus_renovatum.py:142
+msgid "The output mod folder. Default: <MO2>\\mods\\{name} with --mo2, Documents\\Corpus Omnia\\{name} with --data."
 msgstr ""
 
-#: corpus_renovatum.py:260
+#: corpus_renovatum.py:264
 msgid "Your Data folder holds generated heads, copied into it by hand: {what}. They can't be switched off there, so this tool would read them instead of the original heads. In the folder beside that output named '... - Data files it replaces', the list 'files to delete from Data.txt' names every file it put into the Data folder: delete those, copy the folder's other files back into Data, then run this tool again."
 msgstr ""
 
-#: corpus_renovatum.py:268
+#: corpus_renovatum.py:272
 msgid "PGPatcher's output is enabled: {mods}."
 msgstr ""
 
-#: corpus_renovatum.py:270
+#: corpus_renovatum.py:274
 msgid "This tool's earlier output is enabled: {mods}."
 msgstr ""
 
-#: corpus_renovatum.py:285
+#: corpus_renovatum.py:289
 msgid "Since version 2.0.0, women's and men's heads go into one output mod, {name}. Once it's built, you can remove {mods}."
 msgstr ""
 
-#: corpus_renovatum.py:353
+#: corpus_renovatum.py:329
+msgid "The output mod goes to {folder} (--out chooses another folder)."
+msgstr ""
+
+#: corpus_renovatum.py:358
 msgid "Warning: {mod} isn't active. High Poly Head+'s expression morphs are built for it (and for Expressive Facial Animation); get it from {url}"
 msgstr ""
 
-#: corpus_renovatum.py:414
+#: corpus_renovatum.py:419
 msgid "--morphs-only needs an output this tool made, and {folder} isn't one. Run the tool once without it first."
 msgstr ""
 
-#: corpus_renovatum.py:531
+#: corpus_renovatum.py:536
 msgid "Found {n} other head mesh with female head parts (such as COtR); those heads get physics on their own mesh."
 msgid_plural "Found {n} other head meshes with female head parts (such as COtR); those heads get physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:760
+#: corpus_renovatum.py:765
 msgid "HP_Head.xml: {n} head shape name was added for physics."
 msgid_plural "HP_Head.xml: {n} head shape names were added for physics."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:808
+#: corpus_renovatum.py:815
 msgid "With Vortex, {n} file that a left-out mod deployed is also in several other mods, and no deployment showed which of them wins, so the first by name was read. For an exact result, disable that mod in Vortex, deploy, and run again."
 msgid_plural "With Vortex, {n} files that a left-out mod deployed are also in several other mods, and no deployment showed which of them wins, so the first by name was read. For an exact result, disable that mod in Vortex, deploy, and run again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:820
+#: corpus_renovatum.py:827
 msgid "{n} file in your Data folder will be replaced by the output. A copy of it is in {backup}."
 msgid_plural "{n} files in your Data folder will be replaced by the output. Copies of them are in {backup}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:871
+#: corpus_renovatum.py:878
 msgid "{n} head keeps its hair's own physics: HP_Head SMP and the hair's config are merged into one file per hairstyle."
 msgid_plural "{n} heads keep their hair's own physics: HP_Head SMP and the hair's config are merged into one file per hairstyle."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:874
+#: corpus_renovatum.py:881
 msgid "{count} merged physics config was written."
 msgid_plural "{count} merged physics configs were written."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:212
+#: corpus_renovatum.py:216
 msgid "{folder} exists and wasn't made by this tool; choose an empty or new folder."
 msgstr ""
 
-#: corpus_renovatum.py:312
+#: corpus_renovatum.py:316
 msgid "{mod} is required, but {path} wasn't found in your load order.\nInstall and enable it from {url} (LoversLab, an adult site)."
 msgstr ""
 
-#: corpus_renovatum.py:336 corpus_renovatum.py:419
+#: corpus_renovatum.py:341 corpus_renovatum.py:424
 msgid "PyNifly wasn't found at {path}.\nGet it from {url}"
 msgstr ""
 
-#: corpus_renovatum.py:383
+#: corpus_renovatum.py:388
 msgid "--vanilla needs the game's female head mesh, but {path} wasn't found in the game's archives."
 msgstr ""
 
-#: corpus_renovatum.py:669
+#: corpus_renovatum.py:674
 msgid "{n} child's head is left alone."
 msgid_plural "{n} children's heads are left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:672
+#: corpus_renovatum.py:677
 msgid "{n} FaceGen file has no NPC record behind it and is left alone."
 msgid_plural "{n} FaceGen files have no NPC record behind them and are left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:732
+#: corpus_renovatum.py:737
 msgid "A head failed, so the heads sharing its head part files stay on High Poly Head."
 msgstr ""
 
-#: corpus_renovatum.py:767
+#: corpus_renovatum.py:772
 msgid "HP_Head.xml: {count} mouth bones are moved by DeepFit, not by physics ({bones})."
 msgstr ""
 
-#: corpus_renovatum.py:799
+#: corpus_renovatum.py:804
 msgid "In MO2: refresh (F5), enable '{mod}' and keep it below the mods whose heads it replaces. Run the tool again after changing NPC or head mods."
 msgstr ""
 
-#: corpus_renovatum.py:1209
+#: corpus_renovatum.py:1216
 msgid "MFEE: {file} now points at HPH+ copies of its morphs."
 msgstr ""
 
-#: corpus_renovatum.py:802
+#: corpus_renovatum.py:807
 msgid "In Vortex: pack {folder} into a .zip or .7z archive, install that archive as a mod, enable it, let its files win over the mods whose heads it replaces, and deploy. Run the tool again after changing NPC or head mods, with the output mod disabled and deployed."
 msgstr ""
 
-#: corpus_renovatum.py:865
+#: corpus_renovatum.py:872
 msgid "{config}: the merged physics config couldn't be written, so {n} head that uses it is left out. The reason: {error}"
 msgid_plural "{config}: the merged physics config couldn't be written, so {n} heads that use it are left out. The reason: {error}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:706
+#: corpus_renovatum.py:711
 msgid "{n} head hasn't changed since the last run, so it's kept as it is."
 msgid_plural "{n} heads haven't changed since the last run, so they're kept as they are."
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:728
+#: corpus_renovatum.py:733
 msgid "A head failed, so the heads sharing its head part files stay on High Poly Head. Redoing {n} head with physics only…"
 msgid_plural "A head failed, so the heads sharing its head part files stay on High Poly Head. Redoing {n} heads with physics only…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: corpus_renovatum.py:264
+#: corpus_renovatum.py:268
 msgid "PGPatcher's output"
 msgstr ""
 
-#: corpus_renovatum.py:265
+#: corpus_renovatum.py:269
 msgid "this tool's earlier output"
 msgstr ""
 
-#: corpus_renovatum.py:1178
+#: corpus_renovatum.py:1185
 msgid "MFEE: {path} wasn't found, so the HPH+ head parts don't get this morph extension."
 msgstr ""
 
-#: corpus_renovatum.py:1198
+#: corpus_renovatum.py:1205
 msgid "MFEE: {path} isn't built on High Poly Head ({count} vertices), so the HPH+ head parts don't get this morph extension."
 msgstr ""
 

@@ -122,3 +122,17 @@ def describe(data):
     r["plugins_txt"] = str(folder / "plugins.txt")
     r["plugins_found"] = (folder / "plugins.txt").is_file()
     return r
+
+
+def guess_source(start=None):
+    """Where Corpus Omnia is installed tells which game it's for: as a mod, the exe sits in <MO2>\\mods\\<mod>\\...
+    (portable MO2) or in Skyrim's Data folder (Vortex, or installed by hand). Walks up from `start` (default: the
+    exe, or this file run from source) and returns ("mo2", folder), ("vortex", folder), ("data", folder) or None."""
+    import sys
+    here = Path(start) if start else Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+    for p in [here, *here.parents]:
+        if (p / "ModOrganizer.ini").exists():
+            return "mo2", p
+        if p.name.lower() == "data" and (p / "Skyrim.esm").exists():
+            return ("vortex" if (p / gamefiles.VORTEX_MANIFEST).exists() else "data"), p
+    return None

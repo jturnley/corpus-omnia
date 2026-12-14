@@ -3,19 +3,24 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
 
+# Imperial crimson and gold, after the logo. accent: crimson, for filled controls (buttons, toggles, chosen
+# segments); accent_ink: an accent for text and links that stays readable (crimson on parchment, gold on the dark
+# background); gold: rules, underlines, focus and the progress bar.
 LIGHT = {
-    "bg": "#f3f4f7", "side": "#e9ebf0", "card": "#ffffff", "border": "#dfe2e8", "text": "#1d2129",
-    "muted": "#5d6574", "accent": "#4f6bed", "accent_hover": "#3f5bdc", "accent_text": "#ffffff",
-    "ok": "#1f8a4c", "warn": "#b26b00", "bad": "#c4314b", "field": "#ffffff", "hover": "#e2e5ec",
-    "selected": "#dfe5fd", "track": "#c3c8d2", "banner_bad": "#fde7ea", "banner_info": "#e8edfd",
-    "log": "#f7f8fa",
+    "bg": "#f6f1e6", "side": "#ece3cf", "card": "#fffcf5", "border": "#dccdae", "text": "#2a1b17",
+    "muted": "#6e5c50", "accent": "#9b1b1f", "accent_hover": "#7e1317", "accent_text": "#fff8ea",
+    "accent_ink": "#8e1a1e", "gold": "#b08a2e",
+    "ok": "#2e7d4a", "warn": "#a35f00", "bad": "#c4362b", "field": "#fffdf8", "hover": "#e7dbc0",
+    "selected": "#f1dcd4", "track": "#cbbb98", "banner_bad": "#fbe2dc", "banner_info": "#f5ebcf",
+    "log": "#fbf7ee",
 }
 DARK = {
-    "bg": "#1b1d22", "side": "#15171b", "card": "#24272e", "border": "#343842", "text": "#e8eaef",
-    "muted": "#9aa1ae", "accent": "#7189ff", "accent_hover": "#8a9dff", "accent_text": "#0f1220",
-    "ok": "#4cc382", "warn": "#f0b35a", "bad": "#ff6b81", "field": "#1d2026", "hover": "#2d313a",
-    "selected": "#2f3657", "track": "#4a4f5b", "banner_bad": "#3a2328", "banner_info": "#252c48",
-    "log": "#1d2026",
+    "bg": "#1a1214", "side": "#130d0e", "card": "#241a1c", "border": "#40302c", "text": "#f2e7d5",
+    "muted": "#b29f8b", "accent": "#a8232a", "accent_hover": "#c02d34", "accent_text": "#fff3dc",
+    "accent_ink": "#d9b45a", "gold": "#c9a347",
+    "ok": "#5cc98a", "warn": "#e9b44c", "bad": "#ff7a6e", "field": "#1e1517", "hover": "#33252a",
+    "selected": "#3b1e23", "track": "#4f3e39", "banner_bad": "#3e1d20", "banner_info": "#33291a",
+    "log": "#1e1517",
 }
 
 C = dict(LIGHT)      # the active colours; widgets read this
@@ -37,7 +42,8 @@ def apply(app: QApplication):
                       (QPalette.Text, "text"), (QPalette.WindowText, "text"), (QPalette.Button, "card"),
                       (QPalette.ButtonText, "text"), (QPalette.Highlight, "accent"),
                       (QPalette.HighlightedText, "accent_text"), (QPalette.ToolTipBase, "card"),
-                      (QPalette.ToolTipText, "text"), (QPalette.PlaceholderText, "muted"), (QPalette.Link, "accent")):
+                      (QPalette.ToolTipText, "text"), (QPalette.PlaceholderText, "muted"),
+                      (QPalette.Link, "accent_ink")):
         pal.setColor(role, QColor(C[key]))
     pal.setColor(QPalette.Disabled, QPalette.Text, QColor(C["muted"]))
     pal.setColor(QPalette.Disabled, QPalette.WindowText, QColor(C["muted"]))
@@ -55,23 +61,25 @@ QWidget {{ color: {text}; }}
 QMainWindow, #content {{ background: {bg}; }}
 #sidebar {{ background: {side}; border-right: 1px solid {border}; }}
 QTabWidget#tabs::pane {{ border: none; }}
-QTabWidget#tabs > QTabBar {{ background: {side}; }}
+QTabWidget#tabs > QTabBar {{ background: {side}; border-bottom: 1px solid {gold}; }}
 QTabWidget#tabs > QTabBar::tab {{
     background: {side}; color: {muted}; border: none; border-bottom: 2px solid transparent;
     padding: 10px 22px; font-size: 10.5pt; font-weight: 600;
 }}
 QTabWidget#tabs > QTabBar::tab:hover {{ color: {text}; background: {hover}; }}
-QTabWidget#tabs > QTabBar::tab:selected {{ color: {accent}; border-bottom: 2px solid {accent}; background: {bg}; }}
-#appName {{ font-size: 15pt; font-weight: 600; }}
+QTabWidget#tabs > QTabBar::tab:selected {{ color: {accent_ink}; border-bottom: 3px solid {gold}; background: {bg}; }}
+#appName {{ font-size: 15pt; font-weight: 600; color: {accent_ink}; }}
 #appVersion, .muted, QLabel[muted="true"] {{ color: {muted}; }}
-#pageTitle {{ font-size: 20pt; font-weight: 600; }}
+#pageTitle {{ font-size: 20pt; font-weight: 600; color: {accent_ink}; }}
 #pageSubtitle {{ color: {muted}; font-size: 10.5pt; }}
 
 QPushButton#nav {{
-    text-align: left; padding: 9px 14px; border: none; border-radius: 8px; font-size: 10.5pt; background: transparent;
+    text-align: left; padding: 9px 14px 9px 11px; border: none; border-left: 3px solid transparent; border-radius: 8px;
+    font-size: 10.5pt; background: transparent;
 }}
 QPushButton#nav:hover {{ background: {hover}; }}
-QPushButton#nav:checked {{ background: {selected}; color: {accent}; font-weight: 600; }}
+QPushButton#nav:checked {{ background: {selected}; color: {accent_ink}; font-weight: 600; border-left: 3px solid {gold};
+    border-top-left-radius: 0; border-bottom-left-radius: 0; }}
 
 QFrame#card {{ background: {card}; border: 1px solid {border}; border-radius: 12px; }}
 #cardTitle {{ font-size: 12pt; font-weight: 600; }}
@@ -79,13 +87,13 @@ QFrame#card {{ background: {card}; border: 1px solid {border}; border-radius: 12
 #rowNote {{ color: {warn}; }}
 
 QFrame#bannerBad {{ background: {banner_bad}; border: 1px solid {bad}; border-radius: 10px; }}
-QFrame#bannerInfo {{ background: {banner_info}; border: 1px solid {accent}; border-radius: 10px; }}
+QFrame#bannerInfo {{ background: {banner_info}; border: 1px solid {gold}; border-radius: 10px; }}
 
 QLineEdit, QComboBox, QSpinBox {{
     background: {field}; border: 1px solid {border}; border-radius: 7px; padding: 6px 9px; min-height: 20px;
     selection-background-color: {accent}; selection-color: {accent_text};
 }}
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border: 1px solid {accent}; }}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border: 1px solid {gold}; }}
 QLineEdit:disabled, QComboBox:disabled {{ color: {muted}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox QAbstractItemView {{ background: {card}; border: 1px solid {border}; selection-background-color: {selected};
@@ -97,31 +105,33 @@ QPushButton {{
 QPushButton:hover {{ background: {hover}; }}
 QPushButton:disabled {{ color: {muted}; }}
 QPushButton#primary {{
-    background: {accent}; color: {accent_text}; border: none; font-weight: 600; padding: 10px 26px; font-size: 11pt;
+    background: {accent}; color: {accent_text}; border: 1px solid {gold}; font-weight: 600; padding: 10px 26px;
+    font-size: 11pt;
 }}
 QPushButton#primary:hover {{ background: {accent_hover}; }}
-QPushButton#primary:disabled {{ background: {track}; color: {card}; }}
-QPushButton#link {{ border: none; background: transparent; color: {accent}; padding: 2px 4px; }}
+QPushButton#primary:disabled {{ background: {track}; color: {muted}; border-color: {track}; }}
+QPushButton#link {{ border: none; background: transparent; color: {accent_ink}; padding: 2px 4px; }}
 QPushButton#link:hover {{ text-decoration: underline; }}
 QPushButton#segment {{ border-radius: 0; padding: 7px 16px; border-left: none; }}
-QPushButton#segment:checked {{ background: {accent}; color: {accent_text}; border-color: {accent}; }}
+QPushButton#segment:checked {{ background: {accent}; color: {accent_text}; border-color: {gold}; }}
 QPushButton#segmentLeft {{ border-top-right-radius: 0; border-bottom-right-radius: 0; padding: 7px 16px; }}
 QPushButton#segmentRight {{ border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 7px 16px;
     border-left: none; }}
 QPushButton#segmentLeft:checked, QPushButton#segmentRight:checked {{
-    background: {accent}; color: {accent_text}; border-color: {accent}; }}
+    background: {accent}; color: {accent_text}; border-color: {gold}; }}
 
 QPlainTextEdit#log {{
     background: {log}; border: 1px solid {border}; border-radius: 8px; padding: 6px;
     font-family: "Cascadia Mono", Consolas, monospace; font-size: 9pt;
 }}
 QProgressBar {{ background: {track}; border: none; border-radius: 3px; max-height: 6px; min-height: 6px; }}
-QProgressBar::chunk {{ background: {accent}; border-radius: 3px; }}
+QProgressBar::chunk {{ background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0, stop: 0 {accent}, stop: 1 {gold});
+    border-radius: 3px; }}
 
 QScrollArea {{ border: none; background: transparent; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: {track}; border-radius: 4px; min-height: 30px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
-QToolTip {{ background: {card}; color: {text}; border: 1px solid {border}; padding: 5px; }}
+QToolTip {{ background: {card}; color: {text}; border: 1px solid {gold}; padding: 5px; }}
 """

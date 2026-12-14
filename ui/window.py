@@ -44,12 +44,9 @@ RUN_PAGE = 3            # Corpus Renovatum's Run page
 
 
 def default_output(found, name):
-    """Where an output mod goes by default: in MO2's mods folder; otherwise (Vortex, no mod manager) in
-    Documents\\Corpus Omnia, to install from there. Vortex's staging folder is never written to: Vortex keeps its
-    own list of mods and wouldn't know about a folder added behind its back."""
-    if found and not found.error and found.manager == "mo2" and found.mods_dir:
-        return Path(found.mods_dir) / name
-    return documents() / "Corpus Omnia" / name
+    """outdir.default_output for the setup read: MO2's mods folder, else Documents\\Corpus Omnia."""
+    mo2 = found and not found.error and found.manager == "mo2"
+    return outdir.default_output(found.mods_dir if mo2 else None, name)
 
 
 def same_path(a, b):
@@ -65,17 +62,7 @@ def follow_default(field, auto, default):
     return auto
 
 
-def documents():
-    """The user's Documents folder, wherever Windows keeps it (OneDrive included)."""
-    try:
-        import ctypes
-        from ctypes import wintypes
-        buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:   # CSIDL_PERSONAL
-            return Path(buf.value)
-    except (AttributeError, OSError):
-        pass
-    return Path.home() / "Documents"
+documents = outdir.documents
 
 
 class DetectThread(QThread):
@@ -842,16 +829,11 @@ class Window(QMainWindow):
     auto_out = None             # the output folder's default as last filled in; a folder the user chose differs
 
     def guess_folder(self):
-        """Installed as a mod, the exe sits in <MO2>\\mods\\<mod>\\... (portable MO2) or in Skyrim's Data folder
-        (Vortex): walk up from it to find which."""
-        here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-        for p in [here, *here.parents]:
-            if (p / "ModOrganizer.ini").exists():
-                self.guessed_source = "mo2"
-                return str(p)
-            if p.name.lower() == "data" and (p / "Skyrim.esm").exists():
-                self.guessed_source = "vortex" if (p / gamefiles.VORTEX_MANIFEST).exists() else "data"
-                return str(p)
+        """The game Corpus Omnia is installed for, if it sits in a portable MO2 or a Data folder (gamelocate)."""
+        g = gamelocate.guess_source()
+        if g:
+            self.guessed_source = g[0]
+            return str(g[1])
         return None
 
     def load_settings(self):

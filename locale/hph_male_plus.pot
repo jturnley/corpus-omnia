@@ -27,333 +27,333 @@ msgid_plural "Built {n} expression packs with {morphs} morphs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:63
+#: hph_male_plus/cli.py:67
 msgid "{n} FaceGen head isn't an HPH male head and was left alone."
 msgid_plural "{n} FaceGen heads aren't HPH male heads and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:65
+#: hph_male_plus/cli.py:69
 msgid "{n} woman's head on another head mesh was left alone; the women's side gives it physics."
 msgid_plural "{n} women's heads on other head meshes were left alone; the women's side gives them physics."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:68
+#: hph_male_plus/cli.py:72
 msgid "{n} head on another head mesh is too far from that mesh's base (a child's head, or another frame) and was left alone."
 msgid_plural "{n} heads on other head meshes are too far from that mesh's base (children's heads, or another frame) and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:71
+#: hph_male_plus/cli.py:75
 msgid "{n} child's head was left alone."
 msgid_plural "{n} children's heads were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:72
+#: hph_male_plus/cli.py:76
 msgid "{n} FaceGen head has no NPC record behind it and was left alone."
 msgid_plural "{n} FaceGen heads have no NPC record behind them and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:74
+#: hph_male_plus/cli.py:78
 msgid "{n} head has extra bones and was left alone."
 msgid_plural "{n} heads have extra bones and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:76
+#: hph_male_plus/cli.py:80
 msgid "{n} head already has an SMP config and was left alone."
 msgid_plural "{n} heads already have an SMP config and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:78
+#: hph_male_plus/cli.py:82
 msgid "{n} head is the game's own male head; run with --vanilla to convert it."
 msgid_plural "{n} heads are the game's own male head; run with --vanilla to convert them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:80
+#: hph_male_plus/cli.py:84
 msgid "{n} head with a male head mesh belongs to a female NPC and was left alone."
 msgid_plural "{n} heads with a male head mesh belong to female NPCs and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:82
+#: hph_male_plus/cli.py:86
 msgid "{n} NPC takes its looks from a template and was left alone."
 msgid_plural "{n} NPCs take their looks from a template and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:84
+#: hph_male_plus/cli.py:88
 msgid "{n} FaceGen head has no usable NPC record and was left alone."
 msgid_plural "{n} FaceGen heads have no usable NPC record and were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:86
+#: hph_male_plus/cli.py:90
 msgid "{n} head's head part wasn't found in the plugins, so it was left alone."
 msgid_plural "{n} heads' head parts weren't found in the plugins, so they were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:88
+#: hph_male_plus/cli.py:92
 msgid "{n} head was left alone because its head part is shared with a head that can't convert."
 msgid_plural "{n} heads were left alone because their head part is shared with a head that can't convert."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:91
+#: hph_male_plus/cli.py:95
 msgid "{n} FaceGen head couldn't be read or converted."
 msgid_plural "{n} FaceGen heads couldn't be read or converted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:212
+#: hph_male_plus/cli.py:217
 msgid "Reading the load order…"
 msgstr ""
 
-#: hph_male_plus/cli.py:22
+#: hph_male_plus/cli.py:25
 msgid "Generates a male High Poly Head+ from your installed HPH+ and High Poly Head."
 msgstr ""
 
-#: hph_male_plus/cli.py:24 hph_male_plus/cli.py:26 hph_male_plus/cli.py:30 hph_male_plus/cli.py:34 hph_male_plus/cli.py:36
+#: hph_male_plus/cli.py:27 hph_male_plus/cli.py:29 hph_male_plus/cli.py:33 hph_male_plus/cli.py:38 hph_male_plus/cli.py:40
 msgid "FOLDER"
 msgstr ""
 
-#: hph_male_plus/cli.py:25
+#: hph_male_plus/cli.py:28
 msgid "The MO2 instance folder (the one containing ModOrganizer.ini)."
 msgstr ""
 
-#: hph_male_plus/cli.py:27
-msgid "A Skyrim Data folder (Vortex or a manual install), read instead of MO2. Needs --out."
+#: hph_male_plus/cli.py:30
+msgid "A Skyrim Data folder (Vortex or a manual install), read instead of MO2."
 msgstr ""
 
-#: hph_male_plus/cli.py:28
+#: hph_male_plus/cli.py:31
 msgid "NAME"
 msgstr ""
 
-#: hph_male_plus/cli.py:29
+#: hph_male_plus/cli.py:32
 msgid "The MO2 profile to read. Default: MO2's selected profile."
 msgstr ""
 
-#: hph_male_plus/cli.py:33
+#: hph_male_plus/cli.py:37
 msgid "Show what would be written without writing anything."
 msgstr ""
 
-#: hph_male_plus/cli.py:35
+#: hph_male_plus/cli.py:39
 msgid "Corpus Renovatum's source folder, whose modules this tool reuses."
 msgstr ""
 
-#: hph_male_plus/cli.py:37
+#: hph_male_plus/cli.py:41
 msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with this tool."
 msgstr ""
 
-#: hph_male_plus/cli.py:38
+#: hph_male_plus/cli.py:42
 msgid "MOD"
 msgstr ""
 
-#: hph_male_plus/cli.py:39
+#: hph_male_plus/cli.py:43
 msgid "Ignore MO2 mods whose name starts with this (repeatable)."
 msgstr ""
 
-#: hph_male_plus/cli.py:41
+#: hph_male_plus/cli.py:45
 msgid "Also convert NPCs' male High Poly Head FaceGen heads to the male HPH+ head."
 msgstr ""
 
-#: hph_male_plus/cli.py:42
+#: hph_male_plus/cli.py:46
 msgid "TEXT"
 msgstr ""
 
-#: hph_male_plus/cli.py:43
+#: hph_male_plus/cli.py:47
 msgid "With --facegen, only FaceGen files whose path contains this text (for a test run)."
 msgstr ""
 
-#: hph_male_plus/cli.py:44
+#: hph_male_plus/cli.py:48
 msgid "N"
 msgstr ""
 
-#: hph_male_plus/cli.py:45
+#: hph_male_plus/cli.py:49
 msgid "With --facegen, the number of worker processes. Default: one per logical CPU, less two, so the system stays responsive."
 msgstr ""
 
-#: hph_male_plus/cli.py:48
+#: hph_male_plus/cli.py:52
 msgid "With --facegen, also give the converted heads [Predator]'s HP_Head SMP lip, cheek, nose and throat physics."
 msgstr ""
 
-#: hph_male_plus/cli.py:51
+#: hph_male_plus/cli.py:55
 msgid "With --facegen, also convert NPCs on the game's own male head, through small NPC override plugins."
 msgstr ""
 
-#: hph_male_plus/cli.py:54
+#: hph_male_plus/cli.py:58
 msgid "With --facegen, rebuild every head. By default, heads whose files haven't changed since the last run are kept as they are."
 msgstr ""
 
-#: hph_male_plus/cli.py:151
+#: hph_male_plus/cli.py:155
 msgid "This was a test run limited by --only: head parts weren't switched, so these heads are for checking the meshes, not for the game."
 msgstr ""
 
-#: hph_male_plus/cli.py:183
-msgid "--out is needed with --data: choose a folder for the output mod."
-msgstr ""
-
-#: hph_male_plus/cli.py:192
+#: hph_male_plus/cli.py:197
 msgid "--smp, --vanilla and --only only work together with --facegen."
 msgstr ""
 
-#: hph_male_plus/cli.py:238
+#: hph_male_plus/cli.py:243
 msgid "The male HPH+ head was built but not written (dry run)."
 msgstr ""
 
-#: hph_male_plus/cli.py:94
+#: hph_male_plus/cli.py:98
 msgid "{n} head was left alone for another reason."
 msgid_plural "{n} heads were left alone for other reasons."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:153
+#: hph_male_plus/cli.py:157
 msgid "The list of every FaceGen head and what happened to it is in {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:279
+#: hph_male_plus/cli.py:284
 msgid "NPCs keep their own heads; run again with --facegen to convert them."
 msgstr ""
 
-#: hph_male_plus/cli.py:288
+#: hph_male_plus/cli.py:293
 msgid "Finished in {time}."
 msgstr ""
 
-#: hph_male_plus/cli.py:31
-msgid "The output mod folder. Default: <MO2>\\mods\\{name}."
+#: hph_male_plus/cli.py:34
+msgid "The output mod folder. Default: <MO2>\\mods\\{name} with --mo2, Documents\\Corpus Omnia\\{name} with --data."
 msgstr ""
 
-#: hph_male_plus/cli.py:104
+#: hph_male_plus/cli.py:108
 msgid "{n} male FaceGen head would be converted to the male HPH+ head."
 msgid_plural "{n} male FaceGen heads would be converted to the male HPH+ head."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:108
+#: hph_male_plus/cli.py:112
 msgid "{n} male FaceGen head was converted to the male HPH+ head."
 msgid_plural "{n} male FaceGen heads were converted to the male HPH+ head."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:112
+#: hph_male_plus/cli.py:116
 msgid "Of these, {n} head was on the game's own male head."
 msgid_plural "Of these, {n} heads were on the game's own male head."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:132
+#: hph_male_plus/cli.py:136
 msgid "{n} NPC override plugin gives those NPCs the male HPH+ head part (named \"HPHP Male Heads - <plugin>.esp\")."
 msgid_plural "{n} NPC override plugins give those NPCs the male HPH+ head part (named \"HPHP Male Heads - <plugin>.esp\")."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:137
+#: hph_male_plus/cli.py:141
 msgid "The converted heads have HP_Head SMP physics, configured by {xml}."
 msgstr ""
 
-#: hph_male_plus/cli.py:144
+#: hph_male_plus/cli.py:148
 msgid "{n} head part now uses the male HPH+ head ({files} files)."
 msgid_plural "{n} head parts now use the male HPH+ head ({files} files)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:148
+#: hph_male_plus/cli.py:152
 msgid "These head parts couldn't switch: {parts} ({reason})."
 msgstr ""
 
-#: hph_male_plus/cli.py:176
+#: hph_male_plus/cli.py:180
 msgid "No ModOrganizer.ini was found in {folder}."
 msgstr ""
 
-#: hph_male_plus/cli.py:179
+#: hph_male_plus/cli.py:183
 msgid "No Skyrim.esm was found in {folder}, so it isn't a Skyrim Data folder."
 msgstr ""
 
-#: hph_male_plus/cli.py:240
+#: hph_male_plus/cli.py:194
+msgid "The output mod goes to {folder} (--out chooses another folder)."
+msgstr ""
+
+#: hph_male_plus/cli.py:245
 msgid "The male HPH+ head, its morphs and {plugin} were written. The fit's numbers and the files used are in {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:243
+#: hph_male_plus/cli.py:248
 msgid "The written mesh failed its check; see {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:246
+#: hph_male_plus/cli.py:251
 msgid "The written plugin failed its check; see {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:250
+#: hph_male_plus/cli.py:255
 msgid "{mod} is generated output (PGPatcher), so it was read as if disabled; the original files under it were used."
 msgstr ""
 
-#: hph_male_plus/cli.py:287
+#: hph_male_plus/cli.py:292
 msgid "Then run PGPatcher again, so its output is rebuilt from the converted heads."
 msgstr ""
 
-#: hph_male_plus/cli.py:116
+#: hph_male_plus/cli.py:120
 msgid "{n} male head on another head mesh (such as COtR) would get physics on its own mesh."
 msgid_plural "{n} male heads on other head meshes (such as COtR) would get physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:120
+#: hph_male_plus/cli.py:124
 msgid "{n} male head on another head mesh (such as COtR) got physics on its own mesh."
 msgid_plural "{n} male heads on other head meshes (such as COtR) got physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:139
+#: hph_male_plus/cli.py:143
 msgid "DeepFit is installed, so it moves {n} mouth bone instead of physics."
 msgid_plural "DeepFit is installed, so it moves {n} mouth bones instead of physics."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:188
+#: hph_male_plus/cli.py:189
 msgid "Corpus Renovatum's source wasn't found at {folder}."
 msgstr ""
 
-#: hph_male_plus/cli.py:229
+#: hph_male_plus/cli.py:234
 msgid "{path} doesn't match HPH male's head ({detail})."
 msgstr ""
 
-#: hph_male_plus/cli.py:233
+#: hph_male_plus/cli.py:238
 msgid "{folder} already holds other files. Choose an empty folder or a previous output folder."
 msgstr ""
 
-#: hph_male_plus/cli.py:272
+#: hph_male_plus/cli.py:277
 msgid "Then enable {plugin}. RaceMenu then offers the head as a face for male characters of every race except Argonians and Khajiit."
 msgstr ""
 
-#: hph_male_plus/cli.py:275
+#: hph_male_plus/cli.py:280
 msgid "To use the head, install {folder} as a mod in your mod manager and enable {plugin}. RaceMenu then offers it as a face for male characters of every race except Argonians and Khajiit."
 msgstr ""
 
-#: hph_male_plus/cli.py:281
+#: hph_male_plus/cli.py:286
 msgid "Place {folder} below High Poly Head and your NPC mods in your mod manager, so its heads win."
 msgstr ""
 
-#: hph_male_plus/cli.py:221
+#: hph_male_plus/cli.py:226
 msgid "{path} isn't in the load order. Install High Poly Head SE and High Poly Head+."
 msgstr ""
 
-#: hph_male_plus/cli.py:224
+#: hph_male_plus/cli.py:229
 msgid "No copy of {path} has the expected layout ({detail})."
 msgstr ""
 
-#: hph_male_plus/cli.py:258
+#: hph_male_plus/cli.py:263
 msgid "--smp needs [Predator] High Poly Head SMP - Lips and Throat (LoversLab, an adult site), but {path} isn't in the load order."
 msgstr ""
 
-#: hph_male_plus/cli.py:262
+#: hph_male_plus/cli.py:267
 msgid "--vanilla needs the game's male head mesh, but {path} wasn't found in the game's archives."
 msgstr ""
 
-#: hph_male_plus/cli.py:284
+#: hph_male_plus/cli.py:289
 msgid "Enable {plugin} and every 'HPHP Male Heads' plugin, after every other plugin."
 msgstr ""
 

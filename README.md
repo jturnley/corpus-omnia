@@ -83,24 +83,53 @@ reading and writing NIF files.
 
 ## Command line
 
-The exe and `gui.py` take the same arguments; with none they open the window. The exe writes its output to
-`%TEMP%\corpus_omnia.log`.
+Everything the window does can be done from the command line with `corpus-omnia.exe`, which sits next to
+`Corpus Omnia.exe` and prints to the terminal. The window runs exactly these commands with the options you chose on
+its pages. Every command takes `--help`, and `corpus-omnia --help` lists them all:
+
+| Command | What it does | In the window |
+|---|---|---|
+| `find-game` | Lists the Skyrim Special Edition installs in Steam, GOG and Epic | Settings, **Find the game** |
+| `check` | Lists what the tools need and what your setup has, and MO2's profiles; exit code 0 when they can run | Settings, the list of mods |
+| `smp`, `hphp`, `both` | Corpus Renovatum, women's heads: physics, HPH+, or both | Women's heads page |
+| `men` | Corpus Renovatum, the male HPH+ head; `--facegen` converts men's heads too | Men's heads page |
+| `morphs` | Corpus Renovatum: adds mouth morphs (DeepFit, PPA) installed since the last run, without rebuilding the heads | Women's heads page, **Update morph extensions only** |
+| `integrum <step>...` | Corpus Integrum: one step, several (`model mapping`), or `all`, run in order | Corpus Integrum's Steps page |
+
+Choose the game with `--mo2 FOLDER` (and `--profile NAME` for another profile than the selected one), or with
+`--data FOLDER` for Vortex or no mod manager. With neither, the game is the one Corpus Omnia is installed in (a
+portable MO2 or a Data folder), as the window guesses it. The output folders default to what the window fills in:
+`<MO2>\mods\<name>` with MO2, `Documents\Corpus Omnia\<name>` otherwise; Corpus Integrum's work folder is the
+window's too, `%LOCALAPPDATA%\Corpus Omnia\Corpus Integrum work`. Window options map to flags: **Rebuild every head** is `--full`,
+**Dry run** is `--dry-run`, **Worker processes** is `--workers N`, the output folder is `--out`.
 
 ```powershell
-python gui.py both --mo2 "D:\SkyrimSE-MO2"                      # Corpus Renovatum, women's heads
-python gui.py men --mo2 "D:\SkyrimSE-MO2" --facegen --smp       # Corpus Renovatum, men's heads
-python gui.py integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 # Corpus Integrum, one step
+corpus-omnia find-game
+corpus-omnia check --mo2 "D:\SkyrimSE-MO2"
+corpus-omnia both --mo2 "D:\SkyrimSE-MO2"                       # women's heads: HPH+ and physics
+corpus-omnia men --mo2 "D:\SkyrimSE-MO2" --facegen --smp        # the male head and men's heads
+corpus-omnia morphs --mo2 "D:\SkyrimSE-MO2"                     # after installing DeepFit or PPA
+corpus-omnia integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 # Corpus Integrum, one step
+corpus-omnia integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml  # every step, in order
+corpus-omnia both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data"
 ```
+
+The window's **Start** runs the women's and men's sides one after the other; on the command line that is two commands
+(`both`, then `men --facegen --smp`). The exit code is 0 when a command did what it was asked; otherwise the last lines say why. From the source folder,
+`python -I corpus_omnia_cli.py` takes the same commands. `Corpus Omnia.exe` given a command runs it too, but it has
+no console, so its output goes to `%TEMP%\corpus_omnia.log`.
 
 ## Building the exe
 
 ```powershell
-pip install -r requirements.txt pyinstaller
+python -m venv .buildvenv
+.buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller
 build_exe.bat
 ```
 
-The result is `dist\Corpus Omnia.exe` and the mod-manager zip `dist\Corpus Omnia <version>.zip`, which includes the
-guides and the licences. PyNifly is bundled.
+The result is `dist\Corpus Omnia.exe` (the window), `dist\corpus-omnia.exe` (the command line, without Qt) and the
+mod-manager zip `dist\Corpus Omnia <version>.zip` with both, the guides and the licences. PyNifly is bundled.
+`build_exe.bat --force` replaces a zip of the same version.
 
 ## Tests
 

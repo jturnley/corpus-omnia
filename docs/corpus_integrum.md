@@ -36,7 +36,13 @@ mods made on High Poly Head need Mod Organizer 2 or Vortex.
 
 ## Steps on the command line
 
-From the source folder, or with `Corpus Omnia.exe integrum <step> ...`:
+With `corpus-omnia integrum <step> ...` (the command-line program next to `Corpus Omnia.exe`; `corpus-omnia integrum
+<step> --help` lists a step's options), or from the source folder. `corpus-omnia integrum all` runs every step in
+the order below (or name several, `corpus-omnia integrum model mapping`), giving each step only the options it takes
+and stopping at the first that fails, as the window does. Intermediate files go to
+`%LOCALAPPDATA%\Corpus Omnia\Corpus Integrum work` (the window's work folder; `--work` for another), and `bake`
+writes to `<MO2>\mods\Corpus Integrum Output` with MO2, otherwise `Documents\Corpus Omnia\Corpus Integrum Output`
+(`--out` for another).
 
 ```powershell
 python -I corpus_integrum.py corpus     # gather the heads to learn from (corpus.toml)
@@ -46,10 +52,10 @@ python -I corpus_integrum.py mapping    # what predicts an overhaul face: weight
 python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod>" --count 20 for a pilot, --sex F)
 python -I corpus_integrum.py generate   # a new face per NPC from its mapping, plus detail seeded by its FormID
                                    # (--detail 0.5 for a small corpus; the corpus's own NPCs keep their face)
-python -I corpus_integrum.py bake       # FaceGen files into work/Corpus Integrum Output (--out for another folder); head parts
+python -I corpus_integrum.py bake       # FaceGen files into the output mod (see above; --out for another folder); head parts
                                    # follow the new face, and stubble, short beards, hairlines and brows are lifted
                                    # just clear of the skin so they don't flicker through it
-python -I corpus_integrum.py check      # compare each baked NIF with its source, before/after sheets in work/check
+python -I corpus_integrum.py check      # compare each baked NIF with its source, before/after sheets in <work>/check
 ```
 
 A corpus can also be an old face mod on the vanilla head that isn't installed: extract its download and list it with

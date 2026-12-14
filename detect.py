@@ -35,6 +35,8 @@ class Found:
     mods_dir: str = None
     manager: str = None         # gamefiles.GameFiles.manager: "mo2", "vortex" or "data"
     plugins_txt: str = None     # the load order read
+    profile: str = None         # MO2: the profile read, and every profile there is
+    profiles: list = field(default_factory=list)
     error: str = None
 
     @property
@@ -53,6 +55,12 @@ def detect(mo2=None, profile=None, data=None):
     r.mods_dir = str(g.mods_dir) if g.mods_dir else None
     r.manager = g.manager
     r.plugins_txt = str(g.plugins_txt) if g.plugins_txt else None
+    if g.manager == "mo2":
+        r.profile = g.profile
+        try:
+            r.profiles = sorted(d.name for d in g.profiles_dir.iterdir() if (d / "modlist.txt").is_file())
+        except OSError:
+            pass
     f = r.found
     f["hph"] = bool(g.find(tool.HPH_FEMALE_REL) and g.find(HPH_MALE_REL))
     f["hphp"] = bool(g.find(heads.HPHP_NIF_REL)) and all(g.find(p) for p in heads.HPHP_TRIS_REL.values())

@@ -82,14 +82,18 @@ Each run replaces what it made last time in the output folder: a women's run rep
 
 **Upgrading from 1.x:** 1.x wrote women's heads to `HPH_SMP_Head_Output` (and the separate HPH Male Plus tool wrote `HPH_Male_Plus_Output`). Disable or remove those, then run the tool for women and men to fill `Corpus Renovatum Output`.
 
-From the command line (the exe takes the same arguments and writes its log to `%TEMP%\corpus_omnia.log`):
+From the command line, with `corpus-omnia.exe` (next to `Corpus Omnia.exe`; see
+[Corpus Omnia's guide](../README.md#command-line)):
 
-```bash
-python gui.py both --mo2 "D:\SkyrimSE-MO2"
-python gui.py men --mo2 "D:\SkyrimSE-MO2" --facegen --vanilla --smp
+```powershell
+corpus-omnia check --mo2 "D:\SkyrimSE-MO2"                              # what's installed, as Settings shows it
+corpus-omnia both --mo2 "D:\SkyrimSE-MO2"                               # women's heads
+corpus-omnia men --mo2 "D:\SkyrimSE-MO2" --facegen --vanilla --smp      # the male head and men's heads
+corpus-omnia morphs --mo2 "D:\SkyrimSE-MO2"                             # new mouth morphs (DeepFit, PPA) only
 ```
 
-`python corpus_renovatum.py --help` and `python gui.py men --help` list every option. `python gui.py` opens the window.
+`corpus-omnia both --help` and `corpus-omnia men --help` list every option. From the source folder,
+`python -I corpus_omnia_cli.py` takes the same commands, and `python gui.py` opens the window.
 
 Building the exe is described in [Corpus Omnia's guide](../README.md#building-the-exe).
 
