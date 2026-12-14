@@ -21,7 +21,8 @@ import sys
 from pathlib import Path
 
 VERSION = 1
-CACHES = {"women": "hph_smp_tool_cache.json", "men": "hph_male_plus_cache.json"}
+import outdir  # noqa: E402
+from outdir import CACHES  # noqa: E402  (corpus_renovatum_cache.json and hph_male_plus_cache.json)
 HOLDS = {"women": "_reuse_women", "men": "_reuse_men"}
 
 
@@ -126,6 +127,8 @@ def release(out, side):
 
 
 def _read(out, side):
+    if Path(out).is_dir():
+        outdir.migrate(out)                 # a 2.x output's cache under its old name
     p = Path(out) / CACHES[side]
     try:
         return json.loads(p.read_text(encoding="utf-8"))

@@ -11,3 +11,7 @@ dist/
 *.bsa
 hph_smp_report.csv
 .buildvenv/
+# Corpus Integrum: work folders and personal corpus lists (they name the user's mods); the example is kept
+work*/
+/corpus*.toml
+!/corpus_integrum.example.toml

@@ -1,0 +1,155 @@
+"""Make a new face from a donor face and a group's model (SCOPE.md, step 4).
+
+The leading components carry identity: the big differences between faces that the vanilla sliders can also make
+(jaw, brow ridge, nose length). The donor keeps its position along them, pulled back inside the realistic range.
+The remaining components carry the fine detail that sliders can't reach and that makes faces look real; the
+donor has almost none of it, so the new face gets detail drawn from the model with the NPC's own seed.
+"""
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from .model import FaceModel
+
+
+@dataclass
+class Settings:
+    identity_variance: float = 0.80   # leading components that count as identity, by share of variance
+    identity_weight: float = 1.0      # 1 keeps the donor's identity as it is; less moves it toward the average face
+    max_distance: float = 3.0         # largest Mahalanobis distance the identity part may have
+    detail_scale: float = 0.8         # how strongly drawn detail is applied (1 = as varied as the corpus)
+    detail_max: float = 2.5           # each drawn detail coordinate is clipped to this many standard deviations
+
+
+def _clamp_length(z, limit):
+    n = float(np.linalg.norm(z))
+    return z * (limit / n) if n > limit > 0 else z
+
+
+def synthesize(model: FaceModel, donor, rng: np.random.Generator, s: Settings = Settings()):
+    """The new face's vertex positions (d,) and a summary for the report."""
+    z = model.project(donor)
+    k_id = min(model.components_for(s.identity_variance), model.n_components)
+    ident = _clamp_length(z[:k_id] * s.identity_weight, s.max_distance)
+    detail = np.clip(rng.standard_normal(model.n_components - k_id), -s.detail_max, s.detail_max) * s.detail_scale
+    new = model.reconstruct(np.concatenate([ident, detail]))
+    info = {
+        "group": model.group,
+        "donor_distance": float(np.linalg.norm(z[:k_id])),
+        "identity_distance": float(np.linalg.norm(ident)),
+        "identity_components": k_id,
+        "detail_components": model.n_components - k_id,
+        "max_vertex_move": float(np.abs((new - np.asarray(donor)).reshape(-1, 3)).max()) if len(new) % 3 == 0 else None,
+    }
+    return new, info
+
+
+# ---------------------------------------------------------------------- the generate step
+
+def styled_prediction(m, weight, style, donor=None, race=""):
+    """The mapping's prediction for a record weight (and, for a mapping that uses it, the NPC's own face `donor`;
+    `race` for a pooled mapping), in one overhaul mod's style, or "blend": the average of every mod style the
+    mapping learned."""
+    v = donor if (m.use_vanilla or m.delta) else None
+    levels = m.levels.get("mod", [])
+    if style != "blend" or not levels:
+        return m.predict(v, weight=weight, mod=style, race=race)
+    return np.mean([m.predict(v, weight=weight, mod=lv, race=race) for lv in levels], axis=0)
+
+
+def corpus_faces(work):
+    """{form: (face (d,), mod)}: every corpus head as read (raw, the frame FaceGen heads share), first one wins."""
+    out = {}
+    for f in sorted((Path(work) / "corpus").glob("*.npz")):
+        d = np.load(f)
+        for i, raw, mod in zip(d["ids"], d["raw"], d["mods"]):
+            out.setdefault(str(i), (raw.reshape(-1).astype(np.float64), str(mod)))
+    return out
+
+
+class UnreadableHead(Exception):
+    """read_head's reason key (corpus.SKIP_TEXT) for a FaceGen head it can't read."""
+
+
+def donor_face(path):
+    """The head vertices (d,) of a FaceGen NIF, as the corpus reads them."""
+    from .facegen import parse_name, read_head
+    key = parse_name(path) or ("", 0)
+    head, why = read_head(path, *key)
+    if head is None:
+        raise UnreadableHead(why)
+    return np.asarray(head.verts, dtype=np.float64).reshape(-1)
+
+
+_MAPS = {}     # one worker's loaded mappings, by file
+
+
+def _generate_one(task):
+    """(face, entry) or (None, skip message) for one survey target that the corpus doesn't already cover; runs in a
+    worker. The detail comes from the NPC's own seed, so a face doesn't depend on which worker made it."""
+    from .mapping import FaceMapping
+    from .records import base_race
+    from .seed import npc_rng
+    t, map_file, style, scale = task
+    if map_file not in _MAPS:
+        _MAPS[map_file] = FaceMapping.load(map_file)
+    m = _MAPS[map_file]
+    plugin, oid = t["form"].split(":")
+    try:
+        donor = donor_face(t["src"]) if (m.use_vanilla or m.delta) else None
+    except UnreadableHead as e:
+        from .corpus import SKIP_TEXT
+        from .i18n import tr
+        return None, tr("{npc}: skipped, its current head can't be read ({reason}).").format(
+            npc=t.get("edid") or t["form"], reason=tr(SKIP_TEXT.get(str(e), str(e))))
+    face = styled_prediction(m, t["weight"], style, donor, base_race(t.get("race") or "")) + \
+        m.detail(npc_rng(plugin, int(oid, 16)), scale)
+    return face.reshape(-1, 3).astype(np.float32), None
+
+
+def run(args):
+    """New face per survey target: the mapping's prediction from the record (weight, mod style, and for a delta or
+    vanilla mapping the NPC's current face) plus detail drawn from its residual model with the NPC's own seed
+    (SCOPE.md, step 4). An NPC the corpus itself has a face for keeps that face, carried onto HPH+, unless
+    --remake-corpus-npcs. Writes work/generate/. Faces are made on every core (--workers)."""
+    import json
+
+    from .i18n import tr, trn
+    from .parallel import pimap
+
+    work = Path(args.work)
+    survey = json.loads((work / "survey.json").read_text(encoding="utf-8"))
+    out = work / "generate"
+    out.mkdir(parents=True, exist_ok=True)
+    style, scale = getattr(args, "style", "blend"), getattr(args, "detail", 1.0)
+    keep = {} if getattr(args, "remake_corpus_npcs", False) else corpus_faces(work)
+    slots, make = [], []                  # survey order: a kept entry, or the index of a face to make
+    for t in survey["targets"]:
+        plugin, oid = t["form"].split(":")
+        name = f"{plugin.lower()}_{oid.upper()}.npy"
+        if t["form"] in keep:
+            face, mod = keep[t["form"]]
+            np.save(out / name, face.reshape(-1, 3).astype(np.float32))
+            slots.append({**t, "verts": name, "style": "corpus", "corpus_mod": mod, "detail": 0.0})
+        else:
+            slots.append(len(make))
+            make.append((t, name))
+    tasks = [(t, str(work / "mappings" / f"{t['mapping']}.npz"), style, scale) for t, _ in make]
+    made = []
+    for (face, why), (t, name) in zip(pimap(_generate_one, tasks, getattr(args, "workers", None),
+                                            progress=tr("Making faces")), make):
+        if face is None:
+            print(why)
+            made.append(None)
+            continue
+        np.save(out / name, face)
+        made.append({**t, "verts": name, "style": style, "detail": scale})
+    done = [s if isinstance(s, dict) else made[s] for s in slots]
+    done = [d for d in done if d is not None]
+    (out / "generate.json").write_text(json.dumps({"targets": done}, indent=1), encoding="utf-8")
+    print(trn("Generated {n} face.", "Generated {n} faces.", len(done)).format(n=len(done)))
+    kept = sum(1 for d in done if d["style"] == "corpus")
+    if kept:
+        print(trn("{n} of them is the corpus's own face for that NPC, carried onto HPH+.",
+                  "{n} of them are the corpus's own faces for those NPCs, carried onto HPH+.", kept).format(n=kept))

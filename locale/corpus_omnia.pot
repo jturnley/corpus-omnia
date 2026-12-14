@@ -1,0 +1,894 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: ui/integrum_tab.py:28
+msgid "Collect the corpus"
+msgstr ""
+
+#: ui/integrum_tab.py:29
+msgid "Pair the game's own faces"
+msgstr ""
+
+#: ui/integrum_tab.py:30
+msgid "Fit the face models"
+msgstr ""
+
+#: ui/integrum_tab.py:31
+msgid "Learn the mapping"
+msgstr ""
+
+#: ui/integrum_tab.py:32
+msgid "Find the NPCs that need a face"
+msgstr ""
+
+#: ui/integrum_tab.py:33
+msgid "Make the new faces"
+msgstr ""
+
+#: ui/integrum_tab.py:34
+msgid "Bake the FaceGen heads"
+msgstr ""
+
+#: ui/integrum_tab.py:35
+msgid "Check the output"
+msgstr ""
+
+#: ui/integrum_tab.py:37
+msgid "Women and men"
+msgstr ""
+
+#: ui/integrum_tab.py:37
+msgid "Women only"
+msgstr ""
+
+#: ui/integrum_tab.py:37
+msgid "Men only"
+msgstr ""
+
+#: ui/integrum_tab.py:82 ui/window.py:169
+msgid "NPC Style Unifier"
+msgstr ""
+
+#: ui/integrum_tab.py:97 ui/integrum_tab.py:87
+msgid "Setup"
+msgstr ""
+
+#: ui/integrum_tab.py:97
+msgid "Corpus Integrum learns from the face mods you trust and bakes new faces for the NPCs they don't cover. It uses the game and profile from Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/integrum_tab.py:100 ui/window.py:209
+msgid "No mod manager"
+msgstr ""
+
+#: ui/integrum_tab.py:101
+msgid "Corpus Integrum tells face mods apart by their mod folders, which only Mod Organizer 2 and Vortex keep. Without one, it can learn only from face mods made on the vanilla head, each given in the corpus list as a folder of its own (kind = \"folder\" and its path). Choose Corpus Renovatum's output folder below too."
+msgstr ""
+
+#: ui/integrum_tab.py:108
+msgid "Choose a corpus list"
+msgstr ""
+
+#: ui/integrum_tab.py:108
+msgid "Corpus lists (*.toml)"
+msgstr ""
+
+#: ui/integrum_tab.py:112
+msgid "SkQE's own folder"
+msgstr ""
+
+#: ui/integrum_tab.py:112
+msgid "SkQE database (*.db)"
+msgstr ""
+
+#: ui/integrum_tab.py:121
+msgid "Found in your mods by itself"
+msgstr ""
+
+#: ui/integrum_tab.py:133 ui/integrum_tab.py:87
+msgid "Steps"
+msgstr ""
+
+#: ui/integrum_tab.py:133
+msgid "Each step uses what the ones before it wrote into the work folder, so the first run needs all of them. Later, run only the steps from the one you changed."
+msgstr ""
+
+#: ui/integrum_tab.py:142
+msgid "All of them"
+msgstr ""
+
+#: ui/integrum_tab.py:151
+msgid "Every source"
+msgstr ""
+
+#: ui/integrum_tab.py:173 ui/integrum_tab.py:88 ui/window.py:348 ui/window.py:117
+msgid "Run"
+msgstr ""
+
+#: ui/integrum_tab.py:173
+msgid "The first full run takes a long time: hours on a large corpus. Later runs of single steps are quicker."
+msgstr ""
+
+#: ui/integrum_tab.py:178 ui/window.py:357
+msgid "Start"
+msgstr ""
+
+#: ui/integrum_tab.py:200 ui/window.py:381
+msgid "Open output"
+msgstr ""
+
+#: ui/integrum_tab.py:201
+msgid "Open the check sheets"
+msgstr ""
+
+#: ui/integrum_tab.py:107
+msgid "What to learn from"
+msgstr ""
+
+#: ui/integrum_tab.py:109
+msgid "Corpus list"
+msgstr ""
+
+#: ui/integrum_tab.py:110
+msgid "The face mods whose heads the model may learn from, by their names in MO2 or Vortex. corpus_integrum.example.toml, beside the exe, shows how to write one."
+msgstr ""
+
+#: ui/integrum_tab.py:113
+msgid "SkQE plugin database"
+msgstr ""
+
+#: ui/integrum_tab.py:114
+msgid "skyrim.db, built by SkQE from your load order: the race, sex and weight of every NPC come from it. Rebuild it after changing NPC mods."
+msgstr ""
+
+#: ui/integrum_tab.py:116
+msgid "Folders"
+msgstr ""
+
+#: ui/integrum_tab.py:118
+msgid "Work folder"
+msgstr ""
+
+#: ui/integrum_tab.py:119
+msgid "Holds what each step makes for the next: several gigabytes. Keep one work folder per corpus list."
+msgstr ""
+
+#: ui/integrum_tab.py:122
+msgid "Corpus Renovatum's output"
+msgstr ""
+
+#: ui/integrum_tab.py:123
+msgid "The folder Corpus Renovatum wrote its heads into. Mod Organizer 2 and Vortex find it by themselves; with no mod manager, choose it here."
+msgstr ""
+
+#: ui/integrum_tab.py:126 ui/window.py:268
+msgid "Output mod"
+msgstr ""
+
+#: ui/integrum_tab.py:127
+msgid "The bake step writes the new FaceGen heads here. Install or enable it in your mod manager afterwards, below Corpus Renovatum's output."
+msgstr ""
+
+#: ui/integrum_tab.py:135
+msgid "Steps to run"
+msgstr ""
+
+#: ui/integrum_tab.py:139
+msgid "Which NPCs"
+msgstr ""
+
+#: ui/integrum_tab.py:144
+msgid "How many NPCs"
+msgstr ""
+
+#: ui/integrum_tab.py:145
+msgid "For a first try, 20 makes a small pilot, half women and half men."
+msgstr ""
+
+#: ui/integrum_tab.py:149
+msgid "Women or men"
+msgstr ""
+
+#: ui/integrum_tab.py:152
+msgid "Only NPCs whose head comes from"
+msgstr ""
+
+#: ui/integrum_tab.py:153
+msgid "A mod or archive name as Corpus Renovatum's report gives it."
+msgstr ""
+
+#: ui/integrum_tab.py:154
+msgid "The new faces"
+msgstr ""
+
+#: ui/integrum_tab.py:156
+msgid "Style"
+msgstr ""
+
+#: ui/integrum_tab.py:157
+msgid "blend for the average of every face mod in the corpus, or one face mod's name for its look alone."
+msgstr ""
+
+#: ui/integrum_tab.py:164
+msgid "Detail"
+msgstr ""
+
+#: ui/integrum_tab.py:165
+msgid "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none. Use about 0.5 with a small corpus."
+msgstr ""
+
+#: ui/integrum_tab.py:167
+msgid "New faces for the corpus's own NPCs too"
+msgstr ""
+
+#: ui/integrum_tab.py:168
+msgid "Normally they keep their face mod's face, carried onto High Poly Head+."
+msgstr ""
+
+#: ui/integrum_tab.py:175 ui/window.py:349
+msgid "This run"
+msgstr ""
+
+#: ui/integrum_tab.py:186 ui/window.py:366
+msgid "Progress"
+msgstr ""
+
+#: ui/integrum_tab.py:187 ui/window.py:367
+msgid "Not started."
+msgstr ""
+
+#: ui/integrum_tab.py:223 ui/window.py:676
+msgid "Nothing is selected."
+msgstr ""
+
+#: ui/integrum_tab.py:236
+msgid "Choose your game in Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/integrum_tab.py:239 ui/window.py:618
+msgid "Still checking your setup."
+msgstr ""
+
+#: ui/integrum_tab.py:241 ui/window.py:620
+msgid "This setup couldn't be read. Check the folder in Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/integrum_tab.py:244
+msgid "Nothing is selected: turn on at least one step on the Steps page."
+msgstr ""
+
+#: ui/integrum_tab.py:246
+msgid "Choose a corpus list on the Setup page."
+msgstr ""
+
+#: ui/integrum_tab.py:248
+msgid "With no mod manager, choose Corpus Renovatum's output folder on the Setup page."
+msgstr ""
+
+#: ui/integrum_tab.py:250
+msgid "Choose a folder for the output mod on the Setup page."
+msgstr ""
+
+#: ui/integrum_tab.py:286
+msgid "Corpus Renovatum is running. Start Corpus Integrum when it has finished."
+msgstr ""
+
+#: ui/integrum_tab.py:327 ui/window.py:767
+msgid "Stopped with an error."
+msgstr ""
+
+#: ui/integrum_tab.py:329 ui/window.py:770
+msgid "Finished."
+msgstr ""
+
+#: ui/integrum_tab.py:337 ui/window.py:785
+msgid "Done"
+msgstr ""
+
+#: ui/integrum_tab.py:313 ui/window.py:733
+msgid "Step {step} of {count}: {what}"
+msgstr ""
+
+#: ui/integrum_tab.py:333
+msgid "Install or enable the output mod in your mod manager, below Corpus Renovatum's output, then run PGPatcher again if you use it."
+msgstr ""
+
+#: ui/integrum_tab.py:336
+msgid "The check sheets show each NPC before and after."
+msgstr ""
+
+#: ui/integrum_tab.py:338
+msgid "The steps finished."
+msgstr ""
+
+#: ui/integrum_tab.py:321
+msgid "The step “{step}” stopped with an error; the log has the details."
+msgstr ""
+
+#: ui/shell.py:96 ui/window.py:178
+msgid "Read the guide"
+msgstr ""
+
+#: ui/shell.py:101
+msgid "Free software under the GNU GPL, version 3."
+msgstr ""
+
+#: ui/shell.py:87
+msgid "Version {version}"
+msgstr ""
+
+#: ui/widgets.py:172
+msgid "Get it"
+msgstr ""
+
+#: ui/widgets.py:200
+msgid "Browse…"
+msgstr ""
+
+#: ui/window.py:565
+msgid "Needs [Predator] High Poly Head SMP - Lips and Throat, which isn't installed."
+msgstr ""
+
+#: ui/window.py:112 ui/window.py:124
+msgid "Universal NPC Overhaul Tool"
+msgstr ""
+
+#: ui/window.py:115 ui/window.py:164
+msgid "NPC Remaster Tool"
+msgstr ""
+
+#: ui/window.py:148
+msgid "1. Settings: point Corpus Omnia at your MO2 folder and profile. Both tools use them."
+msgstr ""
+
+#: ui/window.py:149
+msgid "2. Corpus Renovatum: upgrade the heads in your load order to High Poly Head+, with face physics if you like."
+msgstr ""
+
+#: ui/window.py:151
+msgid "3. Corpus Integrum: give the NPCs that no face mod covers a face in the style of your face mods. It learns from Corpus Renovatum's heads, so run that first."
+msgstr ""
+
+#: ui/window.py:153
+msgid "4. Enable both output mods in your mod manager, then run PGPatcher again if you use it."
+msgstr ""
+
+#: ui/window.py:156
+msgid "Go to Settings"
+msgstr ""
+
+#: ui/window.py:198 ui/window.py:113
+msgid "Settings"
+msgstr ""
+
+#: ui/window.py:198
+msgid "Point Corpus Omnia at your game. Both tools read this load order and never change an existing file; each writes what it makes into its own new mod."
+msgstr ""
+
+#: ui/window.py:205
+msgid "Mod Organizer 2"
+msgstr ""
+
+#: ui/window.py:207
+msgid "Vortex"
+msgstr ""
+
+#: ui/window.py:221
+msgid "Find the game"
+msgstr ""
+
+#: ui/window.py:222
+msgid "Looks for Skyrim Special Edition in Steam, GOG and Epic."
+msgstr ""
+
+#: ui/window.py:239 ui/window.py:264
+msgid "Check again"
+msgstr ""
+
+#: ui/window.py:247
+msgid "The copy that comes with Corpus Omnia"
+msgstr ""
+
+#: ui/window.py:260 ui/window.py:116
+msgid "Output"
+msgstr ""
+
+#: ui/window.py:260
+msgid "Where Corpus Renovatum writes its heads. It uses the game and profile from Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/window.py:263
+msgid "Generated output is enabled"
+msgstr ""
+
+#: ui/window.py:265
+msgid "Close Corpus Omnia"
+msgstr ""
+
+#: ui/window.py:283 ui/window.py:116
+msgid "Women's heads"
+msgstr ""
+
+#: ui/window.py:283
+msgid "NPCs whose FaceGen heads are built on High Poly Head's female head."
+msgstr ""
+
+#: ui/window.py:284
+msgid "Process women's heads"
+msgstr ""
+
+#: ui/window.py:284
+msgid "Turn off to leave women's heads as they are."
+msgstr ""
+
+#: ui/window.py:304
+msgid "DeepFit moves the mouth bones"
+msgstr ""
+
+#: ui/window.py:317
+msgid "Update morph extensions only"
+msgstr ""
+
+#: ui/window.py:327 ui/window.py:117
+msgid "Men's heads"
+msgstr ""
+
+#: ui/window.py:327
+msgid "A male High Poly Head+ is built on your PC from your High Poly Head and High Poly Head+ installs, then offered for male characters in RaceMenu."
+msgstr ""
+
+#: ui/window.py:329
+msgid "Process men's heads"
+msgstr ""
+
+#: ui/window.py:330
+msgid "Builds the male HPH+ head, its expressions and its RaceMenu entry."
+msgstr ""
+
+#: ui/window.py:348
+msgid "Check what will happen, then start. A full run takes a few minutes."
+msgstr ""
+
+#: ui/window.py:383
+msgid "Open report"
+msgstr ""
+
+#: ui/window.py:441
+msgid "Steam"
+msgstr ""
+
+#: ui/window.py:441
+msgid "GOG"
+msgstr ""
+
+#: ui/window.py:441
+msgid "Epic Games"
+msgstr ""
+
+#: ui/window.py:142
+msgid "Two tools that rebuild the NPC heads of your load order, so every face uses the same high-poly head and looks like it belongs to the same game."
+msgstr ""
+
+#: ui/window.py:145
+msgid "How it works"
+msgstr ""
+
+#: ui/window.py:145
+msgid "Both tools read your load order and never change an existing file. Each one writes its own new mod, which you install below the mods it reads."
+msgstr ""
+
+#: ui/window.py:165
+msgid "Converts NPC heads built on High Poly Head to High Poly Head+, carrying each NPC's sculpt over, and adds [Predator]'s HP_Head SMP physics for lips, cheeks, nose and throat. It also builds a male High Poly Head+ on your PC and converts men's heads and the game's own heads to it. Formerly the HPH SMP Head Tool."
+msgstr ""
+
+#: ui/window.py:170
+msgid "Gives NPCs without an overhaul face a realistic High Poly Head face that is still recognisably them. It learns how the face mods you trust change faces, then bakes new FaceGen heads into one mod, so modded and vanilla NPCs share one style. Formerly Face Synth."
+msgstr ""
+
+#: ui/window.py:185
+msgid "Help and source"
+msgstr ""
+
+#: ui/window.py:186
+msgid "Corpus Omnia's guide"
+msgstr ""
+
+#: ui/window.py:187
+msgid "Source code and issues on GitHub"
+msgstr ""
+
+#: ui/window.py:188
+msgid "How to contribute a translation"
+msgstr ""
+
+#: ui/window.py:200
+msgid "Your game"
+msgstr ""
+
+#: ui/window.py:225 ui/window.py:422
+msgid "MO2 folder"
+msgstr ""
+
+#: ui/window.py:226 ui/window.py:424
+msgid "The folder that holds ModOrganizer.ini."
+msgstr ""
+
+#: ui/window.py:231
+msgid "Profile"
+msgstr ""
+
+#: ui/window.py:233
+msgid "What's installed"
+msgstr ""
+
+#: ui/window.py:233
+msgid "Found in your load order. Physics and DeepFit options turn on by themselves when their mods are installed."
+msgstr ""
+
+#: ui/window.py:246
+msgid "Shared by both tools"
+msgstr ""
+
+#: ui/window.py:248
+msgid "PyNifly folder"
+msgstr ""
+
+#: ui/window.py:249
+msgid "Only to use another PyNifly: its io_scene_nifly folder."
+msgstr ""
+
+#: ui/window.py:253
+msgid "Worker processes"
+msgstr ""
+
+#: ui/window.py:254
+msgid "How many heads are worked on at once. The default, every logical processor but two, keeps the system responsive."
+msgstr ""
+
+#: ui/window.py:268
+msgid "Women's and men's heads go into this one folder. Each run replaces what it made last time; running only the women or only the men keeps the other's files. Install or enable it in your mod manager afterwards."
+msgstr ""
+
+#: ui/window.py:272
+msgid "Folder"
+msgstr ""
+
+#: ui/window.py:274
+msgid "Advanced"
+msgstr ""
+
+#: ui/window.py:277
+msgid "Ignore mods whose names start with"
+msgstr ""
+
+#: ui/window.py:278
+msgid "Separate several with ;"
+msgstr ""
+
+#: ui/window.py:287
+msgid "What to do"
+msgstr ""
+
+#: ui/window.py:289
+msgid "Convert to High Poly Head+"
+msgstr ""
+
+#: ui/window.py:290
+msgid "Rebuilds each head on HPH+, carrying the NPC's sculpt over, and switches their head parts."
+msgstr ""
+
+#: ui/window.py:292
+msgid "Include NPCs on the game's own female head"
+msgstr ""
+
+#: ui/window.py:293
+msgid "Converts vanilla-head NPCs too (human, elf and orc races) through small override plugins."
+msgstr ""
+
+#: ui/window.py:295 ui/window.py:341
+msgid "Add SMP physics"
+msgstr ""
+
+#: ui/window.py:296
+msgid "[Predator]'s HP_Head physics for lips, cheeks, nose and throat."
+msgstr ""
+
+#: ui/window.py:298
+msgid "Physics for heads on other layouts"
+msgstr ""
+
+#: ui/window.py:299
+msgid "Female heads on COtR and similar layouts get physics on their own mesh."
+msgstr ""
+
+#: ui/window.py:307
+msgid "When it fits women's mouths"
+msgstr ""
+
+#: ui/window.py:307
+msgid "Always"
+msgstr ""
+
+#: ui/window.py:307
+msgid "Never"
+msgstr ""
+
+#: ui/window.py:314
+msgid "After installing a mouth morph mod"
+msgstr ""
+
+#: ui/window.py:315
+msgid "DeepFit's or PPA's mouth morphs installed after the last run can be added to the HPH+ heads already made, without rebuilding them."
+msgstr ""
+
+#: ui/window.py:333
+msgid "NPCs"
+msgstr ""
+
+#: ui/window.py:335
+msgid "Convert male NPC heads"
+msgstr ""
+
+#: ui/window.py:336
+msgid "NPCs on High Poly Head's male head get the male HPH+ head, sculpt carried over."
+msgstr ""
+
+#: ui/window.py:338
+msgid "Include NPCs on the game's own male head"
+msgstr ""
+
+#: ui/window.py:339
+msgid "Converts vanilla-head NPCs too, through small override plugins."
+msgstr ""
+
+#: ui/window.py:342
+msgid "[Predator]'s lip, cheek, nose and throat bones, placed on the male face, with their own config."
+msgstr ""
+
+#: ui/window.py:351
+msgid "Dry run"
+msgstr ""
+
+#: ui/window.py:351
+msgid "Only report what would change; write nothing."
+msgstr ""
+
+#: ui/window.py:353
+msgid "Rebuild every head"
+msgstr ""
+
+#: ui/window.py:354
+msgid "Normally, heads whose files haven't changed since the last run are kept, and only new or changed heads are converted."
+msgstr ""
+
+#: ui/window.py:422
+msgid "Skyrim Data folder"
+msgstr ""
+
+#: ui/window.py:435
+msgid "Skyrim Special Edition wasn't found in Steam, GOG or Epic. Choose its Data folder with Browse."
+msgstr ""
+
+#: ui/window.py:456
+msgid "Vortex manages this Data folder, so its mods are read as Vortex deployed them. Choose Vortex above to make that clear."
+msgstr ""
+
+#: ui/window.py:461
+msgid "This Data folder has no Vortex deployment, so it's read as one folder. Deploy your mods in Vortex, then check again."
+msgstr ""
+
+#: ui/window.py:464
+msgid "The Data folder is read as it is, as one folder."
+msgstr ""
+
+#: ui/window.py:501
+msgid "Checking…"
+msgstr ""
+
+#: ui/window.py:503
+msgid "Choose your MO2 folder or Data folder first."
+msgstr ""
+
+#: ui/window.py:540 ui/window.py:529 ui/window.py:532 ui/window.py:534
+msgid "Installed."
+msgstr ""
+
+#: ui/window.py:546
+msgid "Installed. It moves women's and men's mouths."
+msgstr ""
+
+#: ui/window.py:578
+msgid "DeepFit is installed and fits women's mouths too, so by default it moves their lips, throat and cheeks instead of physics."
+msgstr ""
+
+#: ui/window.py:592
+msgid "DeepFit is installed, so it moves the 13 mouth bones on men's heads instead of physics."
+msgstr ""
+
+#: ui/window.py:603
+msgid "Choose your MO2 folder or Data folder in Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/window.py:615
+msgid "Nothing is selected: turn on women's or men's heads."
+msgstr ""
+
+#: ui/window.py:622
+msgid "Disable the generated output listed on the Output page first."
+msgstr ""
+
+#: ui/window.py:624
+msgid "High Poly Head and High Poly Head+ are both required. See Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/window.py:626
+msgid "Choose a folder for the output mod on the Output page."
+msgstr ""
+
+#: ui/window.py:670
+msgid "Men: build the male High Poly Head+ for RaceMenu."
+msgstr ""
+
+#: ui/window.py:692
+msgid "Corpus Integrum is running. Start Corpus Renovatum when it has finished."
+msgstr ""
+
+#: ui/window.py:727
+msgid "Working on women's heads…"
+msgstr ""
+
+#: ui/window.py:727
+msgid "Building the male head and converting men's heads…"
+msgstr ""
+
+#: ui/window.py:729
+msgid "Updating morph extensions…"
+msgstr ""
+
+#: ui/window.py:773
+msgid "This was a dry run, so nothing was written."
+msgstr ""
+
+#: ui/window.py:113
+msgid "Overview"
+msgstr ""
+
+#: ui/window.py:425
+msgid "The game's Data folder, which holds Skyrim.esm. Vortex deploys your mods into it."
+msgstr ""
+
+#: ui/window.py:427
+msgid "The game's Data folder, which holds Skyrim.esm and every mod you installed into it."
+msgstr ""
+
+#: ui/window.py:458
+msgid "Vortex's deployment was found. Mods are read from its staging folder, {folder}, as Vortex last deployed them, so deploy in Vortex before running."
+msgstr ""
+
+#: ui/window.py:529
+msgid "Required, and not found."
+msgstr ""
+
+#: ui/window.py:542
+msgid "Not found. SMP physics needs it in the game."
+msgstr ""
+
+#: ui/window.py:544
+msgid "Not installed. Only needed for physics."
+msgstr ""
+
+#: ui/window.py:548
+msgid "Installed. It moves men's mouths only (MalesOnly = 1)."
+msgstr ""
+
+#: ui/window.py:550
+msgid "Not installed."
+msgstr ""
+
+#: ui/window.py:581
+msgid "DeepFit is installed but fits men's mouths only, so women's heads keep their lip physics."
+msgstr ""
+
+#: ui/window.py:584
+msgid "DeepFit isn't installed."
+msgstr ""
+
+#: ui/window.py:662
+msgid "Women's heads: convert to High Poly Head+ and add SMP physics."
+msgstr ""
+
+#: ui/window.py:668
+msgid "Women on the game's own head are included."
+msgstr ""
+
+#: ui/window.py:775
+msgid "The morph extensions of the women's HPH+ heads were updated."
+msgstr ""
+
+#: ui/window.py:777
+msgid "Install or enable the output mod in your mod manager, below High Poly Head and your NPC mods, so its heads win."
+msgstr ""
+
+#: ui/window.py:784
+msgid "Then run PGPatcher again, so it patches the new heads."
+msgstr ""
+
+#: ui/window.py:885
+msgid "A run is in progress. Quit anyway?"
+msgstr ""
+
+#: ui/window.py:175
+msgid "Open {tool}"
+msgstr ""
+
+#: ui/window.py:443
+msgid "Found the {store} copy of the game, and {n} other copy. To use another, choose its Data folder with Browse: {others}."
+msgid_plural "Found the {store} copy of the game, and {n} other copies. To use another, choose its Data folder with Browse: {others}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/window.py:466
+msgid "The game's plugin list, {file}, wasn't found: start the game's launcher once so it writes one."
+msgstr ""
+
+#: ui/window.py:533
+msgid "Not found. RaceMenu is needed to choose the male head."
+msgstr ""
+
+#: ui/window.py:535
+msgid "Not active. HPH+'s expressions are made for it."
+msgstr ""
+
+#: ui/window.py:536
+msgid "Installed: physics can be added."
+msgstr ""
+
+#: ui/window.py:537
+msgid "Not installed, so the physics options are off. LoversLab, an adult site."
+msgstr ""
+
+#: ui/window.py:664
+msgid "Women's heads: convert to High Poly Head+, without physics."
+msgstr ""
+
+#: ui/window.py:666
+msgid "Women's heads: add SMP physics, keeping High Poly Head."
+msgstr ""
+
+#: ui/window.py:672
+msgid "Men's NPC heads: convert to the male head, with SMP physics."
+msgstr ""
+
+#: ui/window.py:673
+msgid "Men's NPC heads: convert to the male head, without physics."
+msgstr ""
+
+#: ui/window.py:675
+msgid "Men on the game's own head are included."
+msgstr ""
+
+#: ui/window.py:756
+msgid "The run stopped with an error; the log has the details."
+msgstr ""
+
+#: ui/window.py:780
+msgid "Enable HPHP Male.esp, and every 'HPHP Male Heads' and 'HPHP Female Heads' plugin there is, after every other plugin."
+msgstr ""
+
+#: ui/window.py:521
+msgid "{folder} has no Skyrim.esm. Choose the game's Data folder."
+msgstr ""
+
+#: ui/window.py:524
+msgid "This setup couldn't be read: {error}"
+msgstr ""
+
+#: ui/window.py:748
+msgid "Open the download page now?"
+msgstr ""
+
+#: ui/window.py:783
+msgid "Enable every 'HPHP Female Heads' plugin there is, after every other plugin."
+msgstr ""

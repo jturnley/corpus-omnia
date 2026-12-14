@@ -36,7 +36,7 @@ from xml.sax.saxutils import escape
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 os.environ.setdefault("HPH_TOOL", str(HERE))
-from hph_smp_tool import __version__  # noqa: E402
+from corpus_renovatum import __version__  # noqa: E402
 
 NAME = "High Poly Head+ Heads"
 ZIP_NAME = "HPH+ Heads"
@@ -156,7 +156,7 @@ def module_config(uv_folders):
 def info_xml():
     return ('<?xml version="1.0" encoding="UTF-16"?>\n<fomod>\n'
             f'  <Name>{escape(NAME)}</Name>\n'
-            '  <Author>HPH SMP Head Tool</Author>\n'
+            '  <Author>Corpus Renovatum</Author>\n'
             f'  <Version>{__version__}</Version>\n'
             '  <Description>Ready-made High Poly Head+ heads for RaceMenu and the Creation Kit: a male HPH+ head with '
             "its TRIs, expression packs and plugin, and HPH+'s female head with High Poly Head's UVs around the eyes. "
@@ -182,7 +182,7 @@ Requirements: High Poly Head 1.4 and High Poly Head+ (with HPHP.esp), and RaceMe
 same face morph and facial animation options you chose when you installed High Poly Head.
 
 Use it for your character, or as a resource for NPCs made in the Creation Kit or RaceMenu. To convert existing NPC
-heads to it, use the HPH SMP Head Tool instead: it builds its own copy from your load order and converts the heads.
+heads to it, use Corpus Renovatum instead: it builds its own copy from your load order and converts the heads.
 Don't install both copies of HPHP Male.esp.
 
 High Poly Head 1.4 has two female UV layouts around the eyes: its default, and Symmetrical Eyes (Female). High Poly
@@ -190,11 +190,11 @@ Head+'s female head matches neither exactly (it is off by up to about 30 pixels 
 inner eye corners can look different on each side. The Female UV option gives HPH+'s female head the UVs of the layout
 you chose for High Poly Head around the eyes; the change fades out around each eye.
 
-Built by the HPH SMP Head Tool {version} from:
+Built by Corpus Renovatum {version} from:
 {inputs}
 
 Credits: High Poly Head by KouLeifoh. High Poly Head+ by its author, who allows changes and calls it a modding
-resource. The fit, the TRIs and the packs were made with the HPH SMP Head Tool (GPLv3).
+resource. The fit, the TRIs and the packs were made with Corpus Renovatum (GPLv3).
 
 Translations: the installer's text is plain English. To translate it, send a pull request with the translated
 fomod\\ModuleConfig.xml, or translate the tool's strings as its README describes.
@@ -257,7 +257,7 @@ def main():
         for folder, n in placed.items():
             print(f"  {folder}: {n} files")
 
-        from hph_smp_tool import HPH_FEMALE_REL
+        from corpus_renovatum import HPH_FEMALE_REL
         uv_folders = []
         for folder, src, name, _ in UV_LAYOUTS:
             n = eye_fix(hph / src / HPH_FEMALE_REL, hphp, pack / folder / r"meshes\HPHP\head\femalehead.nif")

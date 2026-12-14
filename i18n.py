@@ -1,12 +1,12 @@
-"""Translation for the tool and its window (gettext, domain "hph_smp_tool").
+"""Translation for the tool and its window (gettext, domain "corpus_renovatum").
 
 Everything a user reads goes through tr("Whole sentence with {names}.").format(...) or
 trn("one", "many", n).format(...); text is never built from pieces, and nothing the tool parses or compares is
-translated. A translation is locale/<language>/LC_MESSAGES/hph_smp_tool.mo beside the exe (or this file), made from
-locale/hph_smp_tool.pot with Poedit. The language is LANGUAGE / LC_ALL / LANG when set, else Windows' display
+translated. A translation is locale/<language>/LC_MESSAGES/corpus_renovatum.mo beside the exe (or this file), made from
+locale/corpus_renovatum.pot with Poedit. The language is LANGUAGE / LC_ALL / LANG when set, else Windows' display
 language. Without a translation everything reads in English.
 
-    python -I pot_extract.py        # rewrites locale/hph_smp_tool.pot
+    python -I pot_extract.py        # rewrites locale/corpus_renovatum.pot
 """
 import gettext
 import locale
@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-DOMAIN = "hph_smp_tool"
+DOMAIN = "corpus_renovatum"
 
 
 def _folder():
@@ -52,6 +52,12 @@ def tr(text):
 def trn(one, many, n):
     """The plural form of ``n``; format it with ``n=`` afterwards."""
     return _t.ngettext(one, many, n)
+
+
+def domain(name):
+    """(tr, trn) for another domain of this app, found in the same locale folder (the window's is "corpus_omnia")."""
+    t = gettext.translation(name, _folder(), languages=_languages() or None, fallback=True)
+    return t.gettext, t.ngettext
 
 
 def noop(text):

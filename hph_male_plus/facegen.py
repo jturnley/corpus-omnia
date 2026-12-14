@@ -1,6 +1,6 @@
 """Phase 6: convert male NPC FaceGen heads built on HPH male to the male HPH+ head.
 
-The same scheme the HPH SMP Head Tool uses for female heads, reusing its modules read-only:
+The same scheme Corpus Renovatum uses for female heads, reusing its modules read-only:
 
 1. Every FaceGen head NIF in the load order (loose and in plugin BSAs) whose head shape has exactly HPH male's layout
    is a candidate. Children's heads, FaceGen files with no NPC record behind them, heads with other bones or an SMP
@@ -11,7 +11,7 @@ The same scheme the HPH SMP Head Tool uses for female heads, reusing its modules
    form a group, and a group converts only if every FaceGen head using it converts. Converted groups get the male
    HPH+ NIF and TRIs at their own paths, and RaceMenu morphs.ini lines that add the 8 male expression packs.
 
-Writes only into the output folder. Never touches E:\\Code\\HPH Tool or any installed file.
+Writes only into the output folder. Never touches E:\\Code\\Corpus Omnia or any installed file.
 """
 import csv
 import os
@@ -56,11 +56,11 @@ CONFORM_TYPES = {"hair", "facialhair", "scar", "eyebrows"}     # head part types
 
 def _tool():
     hph_tool_path()
-    import gamefiles, headparts, heads, hph_smp_tool    # noqa: E401
-    return gamefiles, headparts, heads, hph_smp_tool
+    import gamefiles, headparts, heads, corpus_renovatum    # noqa: E401
+    return gamefiles, headparts, heads, corpus_renovatum
 
 
-# ---------------------------------------------------------------- the male HPH+ head, as the HPH tool expects it
+# ---------------------------------------------------------------- the male HPH+ head, as Corpus Renovatum expects it
 
 class MaleHPHPlus:
     """Duck-types heads.HPHPlus for heads.convert_to_hphp / heads.verify: matches HPH male FaceGen heads and carries
@@ -373,7 +373,7 @@ def plan_vanilla(g, plan, recs, vanilla_topology):
         conform = [s for s in r["shapes"] if recs.get(s.lower(), {}).get("type") in CONFORM_TYPES
                    or (recs.get(s.lower(), {}).get("type") == "misc" and "hairline" in s.lower())]
         # The sculpt is measured from the vanilla head itself (a FaceGen head is its head part's model plus the
-        # NPC's morphs), as the HPH SMP Head Tool does for women.
+        # NPC's morphs), as Corpus Renovatum does for women.
         plan.van[k] = {"base": vanilla_topology.verts, "rename": HPHP_MALE_PART["edid"], "conform": conform,
                        "npc": npc}
     winners = npcs.load_winners(g.plugins, set(wanted))
@@ -405,7 +405,7 @@ NPC_PLUGIN = "HPHP Male Heads - {stem}.esp"
 
 def write_npc_plugins(g, out, plan, keys, dry_run):
     """One ESL-flagged override plugin per plugin that owns a converted NPC's winning record, giving each NPC the male
-    HPH+ head part (the HPH SMP Head Tool's npcs.py explains the layout). Named apart from that tool's
+    HPH+ head part (Corpus Renovatum's npcs.py explains the layout). Named apart from that tool's
     'HPHP Female Heads - *.esp', so men's and women's overrides of the same plugin don't replace each other. A plugin
     copied from a localized one is localized too, with string tables of its own for the NPCs' names (see npcs.py).
     Returns the plugin file names."""

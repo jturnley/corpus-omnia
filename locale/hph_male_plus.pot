@@ -111,7 +111,7 @@ msgid_plural "{n} FaceGen heads couldn't be read or converted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:198
+#: hph_male_plus/cli.py:212
 msgid "Reading the load order…"
 msgstr ""
 
@@ -144,7 +144,7 @@ msgid "Show what would be written without writing anything."
 msgstr ""
 
 #: hph_male_plus/cli.py:35
-msgid "The HPH SMP Head Tool's source folder, whose modules this tool reuses."
+msgid "Corpus Renovatum's source folder, whose modules this tool reuses."
 msgstr ""
 
 #: hph_male_plus/cli.py:37
@@ -203,7 +203,7 @@ msgstr ""
 msgid "--smp, --vanilla and --only only work together with --facegen."
 msgstr ""
 
-#: hph_male_plus/cli.py:224
+#: hph_male_plus/cli.py:238
 msgid "The male HPH+ head was built but not written (dry run)."
 msgstr ""
 
@@ -217,11 +217,11 @@ msgstr[1] ""
 msgid "The list of every FaceGen head and what happened to it is in {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:259
+#: hph_male_plus/cli.py:279
 msgid "NPCs keep their own heads; run again with --facegen to convert them."
 msgstr ""
 
-#: hph_male_plus/cli.py:268
+#: hph_male_plus/cli.py:288
 msgid "Finished in {time}."
 msgstr ""
 
@@ -275,27 +275,23 @@ msgstr ""
 msgid "No Skyrim.esm was found in {folder}, so it isn't a Skyrim Data folder."
 msgstr ""
 
-#: hph_male_plus/cli.py:226
+#: hph_male_plus/cli.py:240
 msgid "The male HPH+ head, its morphs and {plugin} were written. The fit's numbers and the files used are in {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:229
+#: hph_male_plus/cli.py:243
 msgid "The written mesh failed its check; see {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:232
+#: hph_male_plus/cli.py:246
 msgid "The written plugin failed its check; see {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:236
+#: hph_male_plus/cli.py:250
 msgid "{mod} is generated output (PGPatcher), so it was read as if disabled; the original files under it were used."
 msgstr ""
 
-#: hph_male_plus/cli.py:255
-msgid "To use the head, install {folder} as a mod in your mod manager and enable {plugin}. RaceMenu then offers it as a face for male characters of every race except Argonians and Khajiit."
-msgstr ""
-
-#: hph_male_plus/cli.py:267
+#: hph_male_plus/cli.py:287
 msgid "Then run PGPatcher again, so its output is rebuilt from the converted heads."
 msgstr ""
 
@@ -318,38 +314,46 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: hph_male_plus/cli.py:188
-msgid "The HPH SMP Head Tool's source wasn't found at {folder}."
+msgid "Corpus Renovatum's source wasn't found at {folder}."
 msgstr ""
 
-#: hph_male_plus/cli.py:215
+#: hph_male_plus/cli.py:229
 msgid "{path} doesn't match HPH male's head ({detail})."
 msgstr ""
 
-#: hph_male_plus/cli.py:219
+#: hph_male_plus/cli.py:233
 msgid "{folder} already holds other files. Choose an empty folder or a previous output folder."
 msgstr ""
 
-#: hph_male_plus/cli.py:261
+#: hph_male_plus/cli.py:272
+msgid "Then enable {plugin}. RaceMenu then offers the head as a face for male characters of every race except Argonians and Khajiit."
+msgstr ""
+
+#: hph_male_plus/cli.py:275
+msgid "To use the head, install {folder} as a mod in your mod manager and enable {plugin}. RaceMenu then offers it as a face for male characters of every race except Argonians and Khajiit."
+msgstr ""
+
+#: hph_male_plus/cli.py:281
 msgid "Place {folder} below High Poly Head and your NPC mods in your mod manager, so its heads win."
 msgstr ""
 
-#: hph_male_plus/cli.py:207
+#: hph_male_plus/cli.py:221
 msgid "{path} isn't in the load order. Install High Poly Head SE and High Poly Head+."
 msgstr ""
 
-#: hph_male_plus/cli.py:210
+#: hph_male_plus/cli.py:224
 msgid "No copy of {path} has the expected layout ({detail})."
 msgstr ""
 
-#: hph_male_plus/cli.py:244
+#: hph_male_plus/cli.py:258
 msgid "--smp needs [Predator] High Poly Head SMP - Lips and Throat (LoversLab, an adult site), but {path} isn't in the load order."
 msgstr ""
 
-#: hph_male_plus/cli.py:248
+#: hph_male_plus/cli.py:262
 msgid "--vanilla needs the game's male head mesh, but {path} wasn't found in the game's archives."
 msgstr ""
 
-#: hph_male_plus/cli.py:264
+#: hph_male_plus/cli.py:284
 msgid "Enable {plugin} and every 'HPHP Male Heads' plugin, after every other plugin."
 msgstr ""
 

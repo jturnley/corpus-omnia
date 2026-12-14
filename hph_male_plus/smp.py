@@ -1,7 +1,7 @@
 """Phase 5: HP_Head SMP physics for the male HPH+ head. See PLAN.md.
 
-[Predator]'s SMP head is HPH female with 13 helper bones (lips, cheeks, nose, throat) and their weights. The HPH SMP
-Head Tool carries those weights onto HPH+ female (heads.HPHPlus: each HPH+ vertex takes the weights at its closest
+[Predator]'s SMP head is HPH female with 13 helper bones (lips, cheeks, nose, throat) and their weights. Corpus
+Renovatum carries those weights onto HPH+ female (heads.HPHPlus: each HPH+ vertex takes the weights at its closest
 point on [Predator]'s HPH). The male HPH+ head has HPH+ female's vertex order, so vertex v takes the same helper
 weights; the head's own Head/Spine2 weights fill in where no helper reaches, as on the female head.
 

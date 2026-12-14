@@ -1,0 +1,33 @@
+# Which mods' heads the face model may learn from. Copy to corpus.toml and edit.
+# Only heads from these mods are read. Names are mod folder names, exactly as MO2 shows them (with Vortex, the folder
+# names in its staging folder).
+
+[settings]
+# The head the model is built on. "HPH+" reads the High Poly Head+ conversions Corpus Renovatum made of the mods below
+# (its output mod, converted_by), so the model matches the heads the game shows. "HPH" reads the mods' own heads.
+base = "HPH+"
+# converted_by = "Corpus Renovatum Output"   # default: Corpus Renovatum's output, also under its 2.x name HPHP_Tool_Output
+# Largest share of one group's heads that a single mod may give, so no one author's look takes over.
+max_share_per_mod = 0.4
+# Fewest heads a group needs before it gets its own model; smaller groups borrow from related races.
+min_group_size = 40
+
+[[mod]]
+name = "Modpocalypse NPCs v4"
+
+# [[mod]]
+# name = "Women of Skyrim Refined"
+
+# [[mod]]
+# name = "Ordinary People - NPC Overhaul"
+
+# A face mod made on the vanilla head, read from a folder (the only kind of entry that works with no mod manager):
+# [[mod]]
+# name = "Some Vanilla-Head Face Mod"
+# kind = "folder"
+# path = 'C:\Mods\Some Vanilla-Head Face Mod'
+
+# Races that share a model when one of them has too few heads.
+[related]
+human = ["NordRace", "ImperialRace", "BretonRace"]
+elf = ["HighElfRace", "WoodElfRace", "DarkElfRace"]

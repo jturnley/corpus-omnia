@@ -128,7 +128,7 @@ def test_morphs_ini_merge_keeps_existing_lines():
         assert "extension = KL\\High Poly Head\\MaleHeadCustomizations.tri, HPHP\\malehead_cme.tri" in text
         assert not (head / "meshes" / r"KL\High Poly Head\MaleHeadArgonian.nif").exists()
         # HPH's own line for the same chargen TRI (packs for HPH's 3598-vertex mesh) is commented out
-        assert ("# Replaced by HPH Male Plus: extension = KL\\High Poly Head\\maleheadcustomizations.tri, "
+        assert ("# Replaced by Corpus Renovatum (men): extension = KL\\High Poly Head\\maleheadcustomizations.tri, "
                 "KL\\malehead_cme.tri") in text.splitlines()
 
 
@@ -149,8 +149,8 @@ def test_facegen_npc_from_path():
 def test_npc_plugins_are_named_apart_from_the_hph_tools():
     # the women's side writes 'HPHP Female Heads - <plugin>.esp'; ours must never replace those
     assert facegen.NPC_PLUGIN.format(stem="Skyrim") == "HPHP Male Heads - Skyrim.esp"
-    import hph_smp_tool
-    assert hph_smp_tool.NPC_PLUGIN_PREFIX + "Skyrim.esp" != facegen.NPC_PLUGIN.format(stem="Skyrim")
+    import corpus_renovatum
+    assert corpus_renovatum.NPC_PLUGIN_PREFIX + "Skyrim.esp" != facegen.NPC_PLUGIN.format(stem="Skyrim")
     assert facegen.HPHP_MALE_PART["key"] == ("hphp male.esp", 0x800)
 
 

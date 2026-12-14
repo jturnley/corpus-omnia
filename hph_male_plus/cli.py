@@ -13,7 +13,7 @@ from pathlib import Path
 from . import hph_tool_path
 from .i18n import tr, trn
 
-OUTPUT_MOD = "HPHP_Tool_Output"       # outdir.DEFAULT_NAME: shared with the women's side
+OUTPUT_MOD = "Corpus Renovatum Output"   # outdir.DEFAULT_NAME: shared with the women's side
 
 
 def build_parser():
@@ -32,7 +32,7 @@ def build_parser():
     ap.add_argument("--dry-run", action="store_true",
                     help=tr("Show what would be written without writing anything."))
     ap.add_argument("--hph-tool", metavar=tr("FOLDER"),
-                    help=tr("The HPH SMP Head Tool's source folder, whose modules this tool reuses."))
+                    help=tr("Corpus Renovatum's source folder, whose modules this tool reuses."))
     ap.add_argument("--pynifly", metavar=tr("FOLDER"),
                     help=tr("PyNifly's io_scene_nifly folder. Default: the copy that comes with this tool."))
     ap.add_argument("--exclude", metavar=tr("MOD"), action="append", default=[],
@@ -185,7 +185,7 @@ def _main(argv, run):
     try:
         tool = hph_tool_path(a.hph_tool)
     except FileNotFoundError as e:
-        print(tr("The HPH SMP Head Tool's source wasn't found at {folder}.").format(folder=e.args[0]), file=sys.stderr)
+        print(tr("Corpus Renovatum's source wasn't found at {folder}.").format(folder=e.args[0]), file=sys.stderr)
         return 2
     from . import build, plugin, morphs, sources
     if (a.smp or a.vanilla or a.only) and not a.facegen:
@@ -193,6 +193,20 @@ def _main(argv, run):
         return 2
     out = Path(a.out) if a.out else sources.mods_folder(mo2, a.profile) / OUTPUT_MOD
     import progress                     # the tool's shared progress lines
+    import corpus_renovatum             # its check for generated output, shared by both sides
+    import gamefiles
+    try:
+        g_check = gamefiles.GameFiles(**({"data": str(a.data)} if a.data else {"mo2": str(mo2), "profile": a.profile}),
+                                      exclude_mods=[OUTPUT_MOD, out.name])
+        # With a mod manager, generated output is read around (sources.game_files leaves it out). Copied into a
+        # Data folder by hand it can't be, so that is refused, as on the women's side.
+        if g_check.manager == "data" or gamefiles.GAME_DATA in g_check.generated_outputs(
+                [*corpus_renovatum.PGPATCHER_MARKERS, corpus_renovatum.STAMP, corpus_renovatum.MALE_STAMP,
+                 *corpus_renovatum.outdir.LEGACY_FILES]):
+            corpus_renovatum.check_clean(g_check, [out.name])
+    except corpus_renovatum.GeneratedOutputEnabled as e:
+        print(e.args[0], file=sys.stderr)
+        return 2
     import incremental
     t0 = time.time()
     print(tr("Reading the load order…"))
@@ -251,10 +265,16 @@ def _main(argv, run):
     if res.dry_head:
         import shutil
         shutil.rmtree(Path(res.dry_head).parent, ignore_errors=True)
+    if not a.dry_run and g_check.manager == "data":
+        corpus_renovatum.say_data_install(out, g_check.game_data)
     if not a.dry_run:
-        print(tr("To use the head, install {folder} as a mod in your mod manager and enable {plugin}. RaceMenu then offers it as "
-                 "a face for male characters of every race except Argonians and Khajiit.")
-              .format(folder=out, plugin=plugin.PLUGIN_NAME))
+        if g_check.manager == "data":
+            print(tr("Then enable {plugin}. RaceMenu then offers the head as a face for male characters of every race "
+                     "except Argonians and Khajiit.").format(plugin=plugin.PLUGIN_NAME))
+        else:
+            print(tr("To use the head, install {folder} as a mod in your mod manager and enable {plugin}. RaceMenu then "
+                     "offers it as a face for male characters of every race except Argonians and Khajiit.")
+                  .format(folder=out, plugin=plugin.PLUGIN_NAME))
         if fr is None:
             print(tr("NPCs keep their own heads; run again with --facegen to convert them."))
         else:

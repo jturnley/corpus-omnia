@@ -1,0 +1,266 @@
+"""The corpus step: gather the realistic heads the model learns from (SCOPE.md, step 2).
+
+Reads loose FaceGen heads from the mods allowed in corpus.toml (heads packed in BSAs aren't read yet), groups them by
+head layout, race and sex, aligns each group (rigid, no scaling) and writes work/corpus/<group>.npz.
+
+Three kinds of source:
+  - an MO2 mod (the default): its heads as Corpus Renovatum converted them to HPH+ (base "HPH+"), or its own heads;
+  - kind = "recast": a Recast face pack read from a folder (recast.py);
+  - kind = "cotr": FaceGen heads on the COtR head in a folder (the Skyrim Refined series), carried onto HPH+ through
+    the COtR head part's TRI (`base_female`, `base_male`; cotr.py);
+  - kind = "folder": FaceGen heads on the vanilla head layout in a folder, such as an extracted download that isn't
+    installed (Bijin NPCs, Bijin Warmaidens, Bijin Wives). `glob` picks the files under `path`; each is carried onto
+    HPH+ with the same fit as the game's own vanilla heads (vanilla.py), so a pre-HPH face mod becomes a corpus.
+"""
+import csv
+import json
+import tomllib
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from .facegen import FACEGEOM, layout_key, parse_name, read_head
+from .geometry import rigid_align
+from .i18n import noop, tr, trn
+from .records import base_race, is_child, load_npcs
+from .shared import (MEN_REPORTS, WOMEN_REPORTS, NoModsFolder, game_files, hph, renovatum_dir, renovatum_output, report,
+                     source_key)
+
+
+# Skip reasons are stored as these English keys; only the display is translated.
+SKIP_TEXT = {
+    "no record": noop("no winning NPC record"),
+    "child or no race": noop("a child, or no race"),
+    "no head shape": noop("no head shape in the file"),
+    "rotated": noop("a rotated head shape"),
+    "no head file": noop("the pack has no head file for its clone"),
+    "not an HPH head": noop("not on High Poly Head's layout"),
+    "no vanilla head": noop("not on the vanilla human head (beast races and custom heads)"),
+    "head not skinned to the head bone": noop("head not skinned to the head bone"),
+    "duplicate": noop("the same NPC twice from one source"),
+    "covered": noop("an earlier source already has this NPC"),
+    "no COtR head": noop("not on the COtR head"),
+    "head in another frame": noop("a rotated head shape on the COtR head"),
+    "COtR head far from HPH+": noop("the COtR head lies too far from HPH+ to carry a face across"),
+}
+
+
+def group_name(layout, race, female):
+    return f"{race}_{'F' if female else 'M'}_{layout}"
+
+
+def load_config(path):
+    with open(path, "rb") as f:
+        cfg = tomllib.load(f)
+    s = cfg.get("settings", {})
+    return {"mods": [m["name"] for m in cfg.get("mod", [])],
+            "packs": {m["name"]: m for m in cfg.get("mod", []) if m.get("kind") in ("recast", "folder", "cotr")},
+            "base": s.get("base", "HPH+"),
+            "converted_by": s.get("converted_by", ""),          # "": Corpus Renovatum's output, found by name
+            "max_share_per_mod": float(s.get("max_share_per_mod", 1.0)),
+            "min_group_size": int(s.get("min_group_size", 40)),
+            # one face per NPC across sources, the first source listed winning (sources that cover the same NPCs,
+            # such as an older all-in-one edition of a newer series)
+            "one_face_per_npc": bool(s.get("one_face_per_npc", False)),
+            "related": cfg.get("related", {})}
+
+
+def align_group(X, iterations=3):
+    """Generalised Procrustes: every head rigidly fitted to the group's mean, a few times over."""
+    X = [np.asarray(x, dtype=np.float64) for x in X]
+    mean = X[0]
+    for _ in range(iterations):
+        X = [rigid_align(x, mean) for x in X]
+        mean = np.mean(X, axis=0)
+    return np.stack(X)
+
+
+# Corpus Renovatum's reports, one row per FaceGen head it looked at: the women's heads, then the men's.
+HPHP_REPORTS = ((WOMEN_REPORTS, "kind", "HPH"), (MEN_REPORTS, "layout", "HPH male"))
+
+
+def hphp_heads(output_dir, mods):
+    """{mod: [path of its head's HPH+ conversion]}: the heads Corpus Renovatum converted to High Poly Head+ from each
+    mod, read from its reports. Those are the heads the game shows, built with the same fit the game's head uses."""
+    out = defaultdict(list)
+    for names, col, kind in HPHP_REPORTS:
+        path = report(output_dir, names)
+        if path is None:
+            continue
+        with open(path, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                if row["source"] in mods and row["status"] == "ok" and row[col] == kind:
+                    out[row["source"]].append(Path(output_dir) / row["file"])
+    return out
+
+
+def source_files(mods_dir, mods, cfg, renovatum=None):
+    """{mod: [FaceGen head paths]}: each mod's own heads, or with base HPH+ their conversions in Corpus Renovatum's
+    output (`converted_by` in the mods folder, else `renovatum`, else found by name in the mods folder)."""
+    if cfg.get("base") == "HPH+":
+        if cfg.get("converted_by") and mods_dir:
+            out = Path(mods_dir) / cfg["converted_by"]
+        else:
+            out = Path(renovatum) if renovatum else renovatum_output(mods_dir) if mods_dir else None
+        if out is None:
+            raise NoModsFolder()
+        return hphp_heads(out, mods)
+    if not mods_dir:
+        raise NoModsFolder()
+    return {mod: sorted((Path(mods_dir) / mod / FACEGEOM).glob("*/*.nif")) for mod in mods}
+
+
+def _items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
+    """(npc or None, task) per head of one corpus mod. read_item(task) gives (verts, tris) or (None, reason); a task
+    is a plain tuple, so it can be read in a worker process. `src` is the game's shared.source_key."""
+    pack = cfg.get("packs", {}).get(mod)
+    if pack and pack.get("kind") == "cotr":    # COtR-head FaceGen heads in a folder, carried onto HPH+ (cotr.py)
+        for path in sorted(Path(pack["path"]).glob(pack.get("glob", "**/FaceGeom/*/*.nif"))):
+            key = parse_name(path)
+            npc = npcs.get(key) if key else None
+            sex = None if npc is None else ("F" if npc.female else "M")
+            base = None if sex is None else pack["base_female" if sex == "F" else "base_male"]
+            yield npc, ("cotr", src, base, sex, str(path))
+        return
+    if pack and pack.get("kind") == "folder":  # vanilla-layout FaceGen heads in a folder, carried onto HPH+
+        for path in sorted(Path(pack["path"]).glob(pack.get("glob", "**/FaceGeom/*/*.nif"))):
+            key = parse_name(path)
+            npc = npcs.get(key) if key else None
+            yield npc, ("folder", src, None if npc is None else ("F" if npc.female else "M"), str(path))
+        return
+    if pack:                                   # a Recast face pack: heads keyed to the vanilla NPC they replace
+        from .recast import pack_heads
+        for target, _face, path in pack_heads(pack["path"], pack["plugin"]):
+            yield by_edid.get(target.lower()), ("recast", src, None if path is None else str(path))
+        return
+    for path in sorted(source_files(mods_dir, [mod], cfg, renovatum).get(mod, [])):
+        key = parse_name(path)
+        yield (npcs.get(key) if key else None), ("head", str(path), key)
+
+
+_CONVERTERS = {}   # this process's head converters, built on first use (each worker builds its own)
+
+
+def _converter(kind, *key):
+    if (kind, *key) in _CONVERTERS:
+        return _CONVERTERS[(kind, *key)]
+    from .vanilla import HPHP_HEAD, VANILLA_HEAD, VanillaArchive, VanillaToHPHP
+    gamefiles = hph("gamefiles")
+    if kind == "cotr":                         # the COtR head part's expression TRI for one sex, onto HPH+
+        from .cotr import CotrToHPHP
+        src, base, sex = key
+        g = game_files(src)
+        hphp = g.find(HPHP_HEAD[sex])
+        if hphp is None:
+            raise FileNotFoundError(HPHP_HEAD[sex])
+        conv = CotrToHPHP(base, hphp)
+    elif kind == "folder":                     # the vanilla head mesh from the base game's archive, onto HPH+
+        src, sex = key
+        g = game_files(src)
+        hphp = g.find(HPHP_HEAD[sex])
+        if hphp is None:
+            raise FileNotFoundError(HPHP_HEAD[sex])
+        arc = VanillaArchive(g.game_data)
+        conv = VanillaToHPHP(sex, arc.extract(gamefiles.norm(VANILLA_HEAD[sex])), hphp)
+    else:                                      # "recast": HPH heads onto HPH+
+        from .recast import HPHToHPHP
+        (src,) = key
+        heads = hph("heads")
+        g = game_files(src)
+        conv = HPHToHPHP(g.find(heads.HPHP_NIF_REL), g.find(heads.PREDATOR_REF_REL))
+    _CONVERTERS[(kind, *key)] = conv
+    return conv
+
+
+def read_item(task):
+    """(verts, tris) of one corpus head, or (None, reason key): see _items."""
+    kind = task[0]
+    if kind == "head":
+        _, path, key = task
+        head, why = read_head(Path(path), *key)
+        return (head.verts, head.tris) if head else (None, why)
+    if kind == "recast":
+        _, src, path = task
+        if path is None:
+            return None, "no head file"
+        conv = _converter("recast", src)
+    elif kind == "cotr":
+        _, src, base, sex, path = task
+        conv = _converter("cotr", src, base, sex)
+    else:
+        _, src, sex, path = task
+        conv = _converter("folder", src, sex)
+    verts, why = conv.convert(Path(path))
+    return (verts, np.asarray(conv.hp.tris, dtype=np.int64)) if why is None else (None, why)
+
+
+def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, renovatum=None):
+    """{group: {"rows": [(n,3)...], "tris": .., "ids": [form..], "mods": [mod..]}} and a skip counter. Each mod's
+    heads are read on every core (`workers`); what is kept doesn't depend on how many. `src` is the game's
+    shared.source_key (for the packs that convert heads), `renovatum` Corpus Renovatum's output folder."""
+    from .parallel import pmap
+    cfg = cfg or {}
+    groups = defaultdict(lambda: {"rows": [], "ids": [], "mods": [], "tris": None})
+    skipped = Counter()
+    by_edid = {n.edid.lower(): n for n in npcs.values() if n.edid}
+    taken = set()                       # NPCs an earlier source gave a face, with one_face_per_npc
+    for mod in mods:
+        items = list(_items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum))
+        log(trn("{mod}: {n} head to read.", "{mod}: {n} heads to read.", len(items)).format(mod=mod, n=len(items)))
+        seen, todo = set(), []
+        for npc, task in items:
+            if npc is None:
+                skipped["no record"] += 1
+                continue
+            if npc.form in seen:
+                skipped["duplicate"] += 1
+                continue
+            seen.add(npc.form)
+            if cfg.get("one_face_per_npc") and npc.form in taken:
+                skipped["covered"] += 1
+                continue
+            if is_child(npc.race) or not npc.race:
+                skipped["child or no race"] += 1
+                continue
+            todo.append((npc, task))
+        read = pmap(read_item, [t for _, t in todo], workers, progress=tr("Reading heads"))
+        for (npc, _), (verts, tris) in zip(todo, read):
+            if verts is None:
+                skipped[tris] += 1
+                continue
+            g = groups[group_name(layout_key(len(verts), tris), base_race(npc.race), npc.female)]
+            g["rows"].append(np.asarray(verts, dtype=np.float64))
+            g["ids"].append(npc.form)
+            taken.add(npc.form)
+            g["mods"].append(mod)
+            g["tris"] = tris if g["tris"] is None else g["tris"]
+    return groups, skipped
+
+
+def run(args):
+    cfg = load_config(args.corpus)
+    out = Path(args.work) / "corpus"
+    out.mkdir(parents=True, exist_ok=True)
+    print(tr("Reading NPC records from SkQE."))
+    npcs = load_npcs()
+    src = source_key(args)
+    g = game_files(src)
+    groups, skipped = collect(g.mods_dir, cfg["mods"], npcs, cfg, workers=getattr(args, "workers", None), src=src,
+                              renovatum=renovatum_dir(args, g))
+    summary = {}
+    for name, g in sorted(groups.items()):
+        X = align_group(g["rows"])
+        # verts: aligned within the group, for the shape model; raw: as read (every head shares the head-bone frame),
+        # for pairing with the same NPCs' vanilla heads
+        np.savez_compressed(out / f"{name}.npz", verts=X.astype(np.float32), tris=g["tris"],
+                            raw=np.stack(g["rows"]).astype(np.float32),
+                            ids=np.array(g["ids"]), mods=np.array(g["mods"]))
+        summary[name] = {"heads": len(X), "mods": dict(Counter(g["mods"]))}
+    (out / "summary.json").write_text(json.dumps({"groups": summary, "skipped": dict(skipped)}, indent=1),
+                                      encoding="utf-8")
+    for name, s in summary.items():
+        print(trn("{group}: {n} head.", "{group}: {n} heads.", s["heads"]).format(group=name, n=s["heads"]))
+    for key, n in skipped.items():
+        print(trn("Skipped {n} head: {reason}.", "Skipped {n} heads: {reason}.", n).format(
+            n=n, reason=tr(SKIP_TEXT.get(key, key))))

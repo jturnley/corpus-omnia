@@ -1,6 +1,6 @@
 """Translation for the tool (gettext, domain "hph_male_plus").
 
-Same pattern as the HPH SMP Head Tool's i18n.py. Everything a user reads goes through
+Same pattern as Corpus Renovatum's i18n.py. Everything a user reads goes through
 tr("Whole sentence with {names}.").format(...) or trn("one", "many", n).format(n=n, ...); text is never built from
 pieces, and nothing the tool parses or compares is translated. A translation is
 locale/<language>/LC_MESSAGES/hph_male_plus.mo beside the exe (or the project root), made from locale/hph_male_plus.pot

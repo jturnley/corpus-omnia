@@ -237,7 +237,7 @@ def _merged_text(head_text, hair, prefix, hair_src, nl="\n"):
     reset = "".join(f'\t<{k}-default extends="{PRISTINE}"></{k}-default>{nl}' for k in MERGE_KINDS)
     label = re.sub(r"-+", "-", hair_src).strip("-")    # "--" can't be inside a comment
     text = (head_text[:m.end()] + nl + pristine
-            + f"\t<!-- {label}, merged by the HPH SMP tool -->{nl}" + body.strip("\r\n") + nl
+            + f"\t<!-- {label}, merged by Corpus Renovatum -->{nl}" + body.strip("\r\n") + nl
             + f"\t<!-- HP_Head.xml -->{nl}" + reset + head_text[m.end():end].lstrip("\r\n")
             + head_text[end:])
     return text, shapes, bones
