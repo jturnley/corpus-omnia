@@ -7,8 +7,9 @@ from pathlib import Path
 
 from . import hph_tool_path, pynifly_path
 
-# The HPH SMP Head Tool's output replaces HPH's FemaleHead.nif with an HPH+ head; never read it as "HPH female".
-EXCLUDE_DEFAULT = ("HPHP_Tool_Output", "HPH_SMP_Head_Output", "HPH_Male_Plus_Output")   # the output, then the 1.x ones
+# Corpus Renovatum's output replaces HPH's FemaleHead.nif with an HPH+ head; never read it as "HPH female".
+EXCLUDE_DEFAULT = ("Corpus Renovatum Output", "HPHP_Tool_Output",   # the output, its 2.x name,
+                   "HPH_SMP_Head_Output", "HPH_Male_Plus_Output")   # then the 1.x ones
 
 P_NIF = r"meshes\HPHP\head\femalehead.nif"
 P_TRIS = {"tri": r"meshes\HPHP\head\femalehead.tri",
@@ -32,12 +33,12 @@ class Head:
     mesh: object         # fit.Mesh
 
 
-# Files PGPatcher (and ParallaxGen) always write at the root of their output (as the HPH SMP Head Tool checks).
+# Files PGPatcher (and ParallaxGen) always write at the root of their output (as Corpus Renovatum checks).
 PGPATCHER_MARKERS = ["ParallaxGen_Diff.json", "PGPatcher_UpdateCache.bin", "PGPatcher.esp", "ParallaxGen.esp"]
 
 
 def game_files(mo2, profile, exclude=(), base_archives=False, data=None, roots=None, plugin_names=()):
-    """The load order as MO2 builds it, minus our own and the HPH SMP Head Tool's output, and minus PGPatcher's
+    """The load order as MO2 builds it, minus our own and Corpus Renovatum's output, and minus PGPatcher's
     generated output: nothing is ever built on generated files (the originals underneath are read instead; re-run
     PGPatcher afterwards). `.generated` lists the generated-output mods left out. `base_archives` adds the base
     game's mesh archives (vanilla NPC FaceGen heads and the vanilla head mesh). `data` is a plain Skyrim Data folder
@@ -70,10 +71,7 @@ def load_head(g, rel, nverts, ntris):
     import heads
     from .fit import Mesh
     found = []
-    for name, root in g.roots:
-        p = root / rel
-        if not p.is_file():
-            continue
+    for name, p in g.copies(rel):
         nif = heads.pynifly.NifFile(str(p))
         s = nif.shapes[0]
         found.append(f"{name}: {len(s.verts)}/{len(s.tris)}")

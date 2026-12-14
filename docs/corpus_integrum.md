@@ -1,0 +1,122 @@
+# Corpus Integrum - NPC Style Unifier
+
+Part of **[Corpus Omnia - Universal NPC Overhaul Tool](../README.md)**, beside **[Corpus Renovatum - NPC Remaster Tool](corpus_renovatum.md)**, whose High Poly Head+ conversions and code it builds on: the **Corpus Integrum** tab of the Corpus Omnia app. It was called Face Synth until it was renamed.
+
+Gives NPCs who have no face from an overhaul a realistic **High Poly Head** face that is still recognisably them.
+It learns how real faces differ from the realistic face mods in your own load order, keeps each NPC's own identity
+and bakes normal FaceGen files into one new MO2 mod. Nothing runs while you play.
+
+**Status: milestone 2 (pilot).** Every step works: corpus heads from MO2 mods (through their High Poly Head+
+conversions) and from Recast face packs, the game's own faces paired with them, one face model per race and sex, a
+model of what predicts an overhaul face, and the survey, generate, bake and check steps. The 20-NPC pilot is baked and
+checked offline; it hasn't been tried in game yet. The design, milestones and open questions are in [corpus_integrum_scope.md](corpus_integrum_scope.md).
+
+## In the app
+
+In Corpus Omnia, choose your game under **Corpus Omnia, Settings** (Mod Organizer 2, Vortex or no mod manager), then
+open the **Corpus Integrum** tab:
+
+1. **Setup:** choose the corpus list (the face mods to learn from; `corpus_integrum.example.toml` shows how to write
+   one), SkQE's plugin database (`skyrim.db`, which the NPCs' race, sex and weight are read from), a work folder (one
+   per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
+   `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). With no mod manager, also choose Corpus Renovatum's
+   output folder.
+2. **Steps:** the first run needs every step. Later, run only the steps from the one you changed. Choose how many NPCs
+   (20 for a pilot), the style (`blend`, or one face mod's name) and how much free detail to draw.
+3. **Run:** start, and follow the log. The steps stop at the first that fails.
+
+Corpus Integrum reads Corpus Renovatum's output (`Corpus Renovatum Output`, or `HPHP_Tool_Output` from the HPH SMP Head
+Tool 2.x; with Vortex, the mod holding its marker file whatever its name), so run Corpus Renovatum first.
+
+The corpus list names face mods as MO2 or Vortex names them (Vortex: the folder name in its staging folder). With no
+mod manager there are no mod folders to tell them apart, and Corpus Renovatum's report can't say which mod a head
+came from. A face mod made on the vanilla head can still be given as a folder of its own (`kind = "folder"` with its
+`path`, for example the extracted archive, as in the example list): its heads are carried onto HPH+ directly. Face
+mods made on High Poly Head need Mod Organizer 2 or Vortex.
+
+## Steps on the command line
+
+From the source folder, or with `Corpus Omnia.exe integrum <step> ...`:
+
+```powershell
+python -I corpus_integrum.py corpus     # gather the heads to learn from (corpus.toml)
+python -I corpus_integrum.py vanilla    # the game's own faces on HPH+, paired with the corpus faces of the same NPCs
+python -I corpus_integrum.py model      # one face model per race, sex and age
+python -I corpus_integrum.py mapping    # what predicts an overhaul face: weight, the vanilla face, mod style
+python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod>" --count 20 for a pilot, --sex F)
+python -I corpus_integrum.py generate   # a new face per NPC from its mapping, plus detail seeded by its FormID
+                                   # (--detail 0.5 for a small corpus; the corpus's own NPCs keep their face)
+python -I corpus_integrum.py bake       # FaceGen files into work/Corpus Integrum Output (--out for another folder); head parts
+                                   # follow the new face, and stubble, short beards, hairlines and brows are lifted
+                                   # just clear of the skin so they don't flicker through it
+python -I corpus_integrum.py check      # compare each baked NIF with its source, before/after sheets in work/check
+```
+
+A corpus can also be an old face mod on the vanilla head that isn't installed: extract its download and list it with
+`kind = "folder"` (a `[[mod]]` entry with `kind = "folder"` and its `path`). A small corpus gets one pooled mapping over several races (`[[pool]]`);
+its `delta` input adds the change the corpus makes to each NPC's own face, so everyone keeps her identity and race.
+Face mods on the COtR head (the Skyrim Refined series) work the same way with `kind = "cotr"`, which also names the
+COtR head part's TRIs (`base_female`, `base_male`) that their faces were sculpted on (`kind = "cotr"` with `base_female` and `base_male`). With
+`one_face_per_npc = true` under `[settings]`, an NPC that an earlier source already gave a face isn't read again.
+Give `mapping` the same `--corpus` file, and keep each corpus in its own `--work` folder.
+
+Install the baked folder as a new MO2 mod. If ParallaxGen (PG_Output) is in the load order, run it again afterwards:
+it copies FaceGen heads and must copy the new ones.
+
+Every step takes the game as `--mo2` (with `--profile`) or `--data` (the Data folder, for Vortex or no mod manager),
+and `--renovatum` (Corpus Renovatum's output folder; found by itself with MO2 and Vortex), `--work`, `--out`,
+`--workers` and `--skqe` (SkQE's `skyrim.db`; the default is the `SKQE_DB` environment variable). From source it needs Python 3.11+, `numpy` and `scipy`, and reuses Corpus
+Renovatum's load-order, NIF and plugin code from the same folder.
+
+## Speed: cores and AVX
+
+The steps that work head by head (`corpus`, `vanilla`, `generate`, `bake`, `check`) spread the heads over worker
+processes, and `mapping` spreads its held-out test fits (folds × inputs × strengths) the same way: every logical CPU but two by default, so the system stays responsive. `--workers N` sets the number;
+`--workers 1` does everything in one process. Results come back in the same order whatever the number of workers,
+and each NPC's random detail comes from its own seed, so the output files are the same byte for byte. Each worker uses one maths thread, so the workers don't
+compete with NumPy's own threads for the cores.
+
+The maths is NumPy's, which picks AVX2 or AVX-512 code at run time where the CPU has it and plain code where it
+doesn't. The review renderer rasterizes all of a head's triangles in a few large array operations rather than one
+triangle at a time. There is no GPU path: the work is dominated by reading and writing NIF files, which a GPU can't
+speed up.
+
+## Tests
+
+```powershell
+python -I tests/test_integrum_model.py
+```
+
+```powershell
+python -I tests/test_integrum_corpus.py
+```
+
+```powershell
+python -I tests/test_integrum_sources.py
+```
+
+```powershell
+python -I tests/test_integrum_mapping.py
+```
+
+```powershell
+python -I tests/test_integrum_survey.py
+```
+
+```powershell
+python -I tests/test_integrum_geometry.py
+```
+
+```powershell
+python -I tests/test_integrum_cli.py
+```
+
+## Permissions
+
+The model is learned from other authors' face mods installed on your PC. Use the output in your own game; don't
+publish it, or a model made with this tool, without those authors' permission. Corpus Integrum contains no code from
+M.O.R.W.H.A or any other face mod.
+
+## Translations
+
+See [Corpus Omnia's guide](../README.md#translations).

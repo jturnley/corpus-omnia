@@ -1,4 +1,10 @@
-"""The main window: Setup, Women, Men and Run pages behind a sidebar."""
+"""The main window, Corpus Omnia: three tabs, each a sidebar of pages.
+
+    Corpus Omnia        Overview (what the tools do, links to their guides) and Settings (the game, the profile,
+                        what's installed, PyNifly, workers), which both tools use
+    Corpus Renovatum    Output, Women's heads, Men's heads, Run
+    Corpus Integrum     its own tab (integrum_tab.py)
+"""
 import json
 import os
 import sys
@@ -7,22 +13,69 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
-                               QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QStackedWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QButtonGroup, QComboBox, QHBoxLayout, QMainWindow, QMessageBox, QPlainTextEdit,
+                               QProgressBar, QPushButton, QSpinBox, QTabWidget, QWidget)
 
 import detect
-import hph_smp_tool as tool
+import corpus_renovatum as tool
+import gamefiles
+import gamelocate
 import outdir
-from i18n import tr
+from .i18n import tr, trn
 
 from . import theme
+from .integrum_tab import IntegrumTab
+from .shell import Page, Section, app_icon, logo
 from .widgets import Banner, Card, OptionRow, PathField, StatusRow, field_row, label
 from .worker import BLOCKED, DONE, MISSING, Worker
 
-APP = "HPH SMP Head Tool"
-SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "hph_smp_tool.json"
-README = "https://github.com/jturnley/hph-smp-head-tool#readme"
+# Product names stay in English; their taglines are translated.
+APP = "Corpus Omnia"
+RENOVATUM = "Corpus Renovatum"
+INTEGRUM = "Corpus Integrum"
+SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "corpus_omnia.json"
+LEGACY_SETTINGS = SETTINGS.with_name("hph_smp_tool.json")    # the HPH SMP Head Tool 2.x, read if SETTINGS is missing
+DOCS = "https://github.com/jturnley/corpus-omnia/blob/main/"
+GUIDES = {"omnia": DOCS + "README.md", "renovatum": DOCS + "docs/corpus_renovatum.md",
+          "integrum": DOCS + "docs/corpus_integrum.md"}
+TAB_OMNIA, TAB_RENOVATUM, TAB_INTEGRUM = range(3)
+RUN_PAGE = 3            # Corpus Renovatum's Run page
+
+
+
+def default_output(found, name):
+    """Where an output mod goes by default: in MO2's mods folder; otherwise (Vortex, no mod manager) in
+    Documents\\Corpus Omnia, to install from there. Vortex's staging folder is never written to: Vortex keeps its
+    own list of mods and wouldn't know about a folder added behind its back."""
+    if found and not found.error and found.manager == "mo2" and found.mods_dir:
+        return Path(found.mods_dir) / name
+    return documents() / "Corpus Omnia" / name
+
+
+def same_path(a, b):
+    return bool(a and b) and os.path.normcase(os.path.normpath(str(a))) == os.path.normcase(os.path.normpath(str(b)))
+
+
+def follow_default(field, auto, default):
+    """Put an output folder's default into `field` when it's empty or still holds the default filled in before (the
+    source changed); a folder the user chose stays. Returns the default now filled in, or the old one."""
+    if not field.text() or same_path(field.text(), auto):
+        field.setText(str(default))
+        return str(default)
+    return auto
+
+
+def documents():
+    """The user's Documents folder, wherever Windows keeps it (OneDrive included)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:   # CSIDL_PERSONAL
+            return Path(buf.value)
+    except (AttributeError, OSError):
+        pass
+    return Path.home() / "Documents"
 
 
 class DetectThread(QThread):
@@ -36,35 +89,11 @@ class DetectThread(QThread):
         self.done.emit(detect.detect(**self.src), self.serial)
 
 
-class Page(QScrollArea):
-    """A scrolling page with a title, a subtitle and a column of cards."""
-
-    def __init__(self, title, subtitle):
-        super().__init__()
-        self.setWidgetResizable(True)
-        inner = QWidget()
-        inner.setObjectName("content")
-        self.setWidget(inner)
-        self.lay = QVBoxLayout(inner)
-        self.lay.setContentsMargins(36, 28, 36, 28)
-        self.lay.setSpacing(16)
-        self.lay.addWidget(label(title, name="pageTitle"))
-        self.lay.addWidget(label(subtitle, name="pageSubtitle"))
-        self.lay.addSpacing(4)
-
-    def add(self, w):
-        self.lay.addWidget(w)
-        return w
-
-    def finish(self):
-        self.lay.addStretch(1)
-
-
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(APP)
-        self.resize(1060, 760)
+        self.resize(1100, 780)
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(880, 600)
         self.s = self.load_settings()
         self.found = None
@@ -75,67 +104,99 @@ class Window(QMainWindow):
         self.ran_jobs = []
         self.failed = False
 
-        root = QWidget()
-        self.setCentralWidget(root)
-        h = QHBoxLayout(root)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(0)
-        h.addWidget(self.build_sidebar())
-        self.stack = QStackedWidget()
-        h.addWidget(self.stack, 1)
-        for page in (self.build_setup(), self.build_women(), self.build_men(), self.build_run()):
-            self.stack.addWidget(page)
-        self.go(0)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("tabs")
+        self.tabs.setDocumentMode(True)
+        self.setCentralWidget(self.tabs)
+        settings_page = self.build_settings()           # first: the other pages read its fields
+        self.omnia = Section(APP, tr("Universal NPC Overhaul Tool"), None,
+                             [(tr("Overview"), self.build_overview()), (tr("Settings"), settings_page)],
+                             GUIDES["omnia"])
+        self.reno = Section(RENOVATUM, tr("NPC Remaster Tool"), tool.__version__,
+                            [(tr("Output"), self.build_reno_output()), (tr("Women's heads"), self.build_women()),
+                             (tr("Men's heads"), self.build_men()), (tr("Run"), self.build_run())],
+                            GUIDES["renovatum"])
+        self.reno.on_show[RUN_PAGE] = self.update_summary
+        self.integ = IntegrumTab(self, INTEGRUM, GUIDES["integrum"])
+        self.tabs.addTab(self.omnia, APP)
+        self.tabs.addTab(self.reno, RENOVATUM)
+        self.tabs.addTab(self.integ, INTEGRUM)
+        self.setWindowTitle(APP + " - " + tr("Universal NPC Overhaul Tool"))
         self.restore()
         self.wire()
         QTimer.singleShot(50, self.redetect)
 
     # ================================================================ layout
-    def build_sidebar(self):
-        side = QFrame()
-        side.setObjectName("sidebar")
-        side.setFixedWidth(230)
-        v = QVBoxLayout(side)
-        v.setContentsMargins(16, 22, 16, 18)
-        v.setSpacing(4)
-        v.addWidget(label(APP, name="appName"))
-        v.addWidget(label(tr("Version {version}").format(version=tool.__version__), name="appVersion"))
-        v.addSpacing(22)
-        self.nav = QButtonGroup(self)
-        names = [tr("Setup"), tr("Women's heads"), tr("Men's heads"), tr("Run")]
-        for i, n in enumerate(names):
-            b = QPushButton(n)
-            b.setObjectName("nav")
-            b.setCheckable(True)
-            b.setCursor(Qt.PointingHandCursor)
-            self.nav.addButton(b, i)
-            v.addWidget(b)
-        self.nav.idClicked.connect(self.go)
-        v.addStretch(1)
-        help_btn = QPushButton(tr("Read the guide"))
-        help_btn.setObjectName("link")
-        help_btn.setCursor(Qt.PointingHandCursor)
-        help_btn.clicked.connect(lambda: webbrowser.open(README))
-        v.addWidget(help_btn, 0, Qt.AlignLeft)
-        v.addWidget(label(tr("Free software under the GNU GPL, version 3."), muted=True))
-        return side
+    def show_tab(self, tab, page=None):
+        self.tabs.setCurrentIndex(tab)
+        if page is not None:
+            self.tabs.currentWidget().go(page)
 
-    def go(self, i):
-        self.stack.setCurrentIndex(i)
-        self.nav.button(i).setChecked(True)
-        if i == 3:
-            self.update_summary()
+    def build_overview(self):
+        p = Page(None, None)
+        art = logo(300)
+        if art:
+            p.add(art)
+        else:                               # the logo carries the name; without it, the name in text
+            p.add(label(APP, name="pageTitle"))
+        intro = p.add(label(tr("Two tools that rebuild the NPC heads of your load order, so every face uses the same "
+                               "high-poly head and looks like it belongs to the same game."), name="pageSubtitle"))
+        intro.setAlignment(Qt.AlignCenter)
+        how = p.add(Card(tr("How it works"), tr("Both tools read your load order and never change an existing file. "
+                                                "Each one writes its own new mod, which you install below the mods it "
+                                                "reads.")))
+        for line in (tr("1. Settings: point Corpus Omnia at your MO2 folder and profile. Both tools use them."),
+                     tr("2. Corpus Renovatum: upgrade the heads in your load order to High Poly Head+, with face "
+                        "physics if you like."),
+                     tr("3. Corpus Integrum: give the NPCs that no face mod covers a face in the style of your face "
+                        "mods. It learns from Corpus Renovatum's heads, so run that first."),
+                     tr("4. Enable both output mods in your mod manager, then run PGPatcher again if you use it.")):
+            how.add(label(line))
+        go = QHBoxLayout()
+        b = QPushButton(tr("Go to Settings"))
+        b.setObjectName("primary")
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(lambda: self.show_tab(TAB_OMNIA, 1))
+        go.addWidget(b)
+        go.addStretch(1)
+        how.lay.addLayout(go)
+        for tab, name, text, guide in (
+                (TAB_RENOVATUM, RENOVATUM + " - " + tr("NPC Remaster Tool"),
+                 tr("Converts NPC heads built on High Poly Head to High Poly Head+, carrying each NPC's sculpt over, "
+                    "and adds [Predator]'s HP_Head SMP physics for lips, cheeks, nose and throat. It also builds a "
+                    "male High Poly Head+ on your PC and converts men's heads and the game's own heads to it. "
+                    "Formerly the HPH SMP Head Tool."), "renovatum"),
+                (TAB_INTEGRUM, INTEGRUM + " - " + tr("NPC Style Unifier"),
+                 tr("Gives NPCs without an overhaul face a realistic High Poly Head face that is still recognisably "
+                    "them. It learns how the face mods you trust change faces, then bakes new FaceGen heads into one "
+                    "mod, so modded and vanilla NPCs share one style. Formerly Face Synth."), "integrum")):
+            c = p.add(Card(name, text))
+            row = QHBoxLayout()
+            ob = QPushButton(tr("Open {tool}").format(tool=name.split(" - ")[0]))
+            ob.clicked.connect(lambda _=False, t=tab: self.show_tab(t, 0))
+            row.addWidget(ob)
+            gb = QPushButton(tr("Read the guide"))
+            gb.setObjectName("link")
+            gb.setCursor(Qt.PointingHandCursor)
+            gb.clicked.connect(lambda _=False, g=GUIDES[guide]: webbrowser.open(g))
+            row.addWidget(gb)
+            row.addStretch(1)
+            c.lay.addLayout(row)
+        links = p.add(Card(tr("Help and source")))
+        for text, url in ((tr("Corpus Omnia's guide"), GUIDES["omnia"]),
+                          (tr("Source code and issues on GitHub"), "https://github.com/jturnley/corpus-omnia"),
+                          (tr("How to contribute a translation"), DOCS + "README.md#translations")):
+            lb = QPushButton(text)
+            lb.setObjectName("link")
+            lb.setCursor(Qt.PointingHandCursor)
+            lb.clicked.connect(lambda _=False, u=url: webbrowser.open(u))
+            links.add(lb)
+        p.finish()
+        return p
 
-    def build_setup(self):
-        p = Page(tr("Setup"), tr("Point the tool at your game. It reads your load order and never changes an "
-                                 "existing file; everything it makes goes into a new output mod."))
-        self.block = Banner("bad")
-        self.block.title.setText(tr("Generated output is enabled"))
-        self.block.add_button(tr("Check again"), self.redetect)
-        self.block.add_button(tr("Close the tool"), self.close)
-        self.block.hide()
-        p.add(self.block)
-
+    def build_settings(self):
+        p = Page(tr("Settings"), tr("Point Corpus Omnia at your game. Both tools read this load order and never "
+                                    "change an existing file; each writes what it makes into its own new mod."))
         game = p.add(Card(tr("Your game")))
         seg = QWidget()
         sl = QHBoxLayout(seg)
@@ -143,10 +204,13 @@ class Window(QMainWindow):
         sl.setSpacing(0)
         self.src_mo2 = QPushButton(tr("Mod Organizer 2"))
         self.src_mo2.setObjectName("segmentLeft")
-        self.src_data = QPushButton(tr("Vortex or a Data folder"))
-        self.src_data.setObjectName("segmentRight")
+        self.src_vortex = QPushButton(tr("Vortex"))
+        self.src_vortex.setObjectName("segment")
+        self.src_plain = QPushButton(tr("No mod manager"))
+        self.src_plain.setObjectName("segmentRight")
+        self.src_buttons = {"mo2": self.src_mo2, "vortex": self.src_vortex, "data": self.src_plain}
         self.src_group = QButtonGroup(self)
-        for b in (self.src_mo2, self.src_data):
+        for b in self.src_buttons.values():
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
             self.src_group.addButton(b)
@@ -154,8 +218,14 @@ class Window(QMainWindow):
         sl.addStretch(1)
         game.add(seg)
         self.folder = PathField()
+        self.find_game = QPushButton(tr("Find the game"))
+        self.find_game.setToolTip(tr("Looks for Skyrim Special Edition in Steam, GOG and Epic."))
+        self.find_game.clicked.connect(self.locate_game)
+        self.folder.layout().addWidget(self.find_game)
         self.folder_row = game.add(field_row(tr("MO2 folder"), self.folder,
                                              tr("The folder that holds ModOrganizer.ini.")))
+        self.source_note = game.add(label("", muted=True))
+        self.source_note.setWordWrap(True)
         self.profile = QComboBox()
         self.profile.setEditable(False)
         self.profile_row = game.add(field_row(tr("Profile"), self.profile))
@@ -173,6 +243,28 @@ class Window(QMainWindow):
         row.addWidget(recheck)
         req.lay.addLayout(row)
 
+        adv = p.add(Card(tr("Shared by both tools")))
+        self.pynifly = PathField(tr("The copy that comes with Corpus Omnia"))
+        adv.add(field_row(tr("PyNifly folder"), self.pynifly,
+                          tr("Only to use another PyNifly: its io_scene_nifly folder.")))
+        self.workers = QSpinBox()
+        self.workers.setRange(1, max(1, os.cpu_count() or 4))
+        self.workers.setFixedWidth(110)
+        adv.add(field_row(tr("Worker processes"), self.workers,
+                          tr("How many heads are worked on at once. The default, every logical processor but two, "
+                             "keeps the system responsive.")))
+        p.finish()
+        return p
+
+    def build_reno_output(self):
+        p = Page(tr("Output"), tr("Where Corpus Renovatum writes its heads. It uses the game and profile from Corpus "
+                                  "Omnia's Settings."))
+        self.block = Banner("bad")
+        self.block.title.setText(tr("Generated output is enabled"))
+        self.block.add_button(tr("Check again"), self.redetect)
+        self.block.add_button(tr("Close Corpus Omnia"), self.close)
+        self.block.hide()
+        p.add(self.block)
         out = p.add(Card(tr("Output mod"), tr("Women's and men's heads go into this one folder. Each run replaces "
                                               "what it made last time; running only the women or only the men keeps "
                                               "the other's files. Install or enable it in your mod manager afterwards.")))
@@ -184,13 +276,6 @@ class Window(QMainWindow):
         self.exclude.layout().itemAt(1).widget().hide()          # a text box, no Browse button
         adv.add(field_row(tr("Ignore mods whose names start with"), self.exclude,
                           tr("Separate several with ;")))
-        self.pynifly = PathField(tr("The copy that comes with this tool"))
-        adv.add(field_row(tr("PyNifly folder"), self.pynifly,
-                          tr("Only to use another PyNifly: its io_scene_nifly folder.")))
-        self.workers = QSpinBox()
-        self.workers.setRange(1, max(1, os.cpu_count() or 4))
-        self.workers.setFixedWidth(110)
-        adv.add(field_row(tr("Worker processes"), self.workers))
         p.finish()
         return p
 
@@ -293,7 +378,8 @@ class Window(QMainWindow):
 
         self.result = p.add(Banner("info"))
         self.result.hide()
-        self.open_o = self.result.add_button(tr("Open output"), lambda: self.open_folder(self.out_dir.text()))
+        self.open_o = self.result.add_button(tr("Open output"),
+                                             lambda: self.open_folder(self.ran_out or self.out_dir.text()))
         self.open_r = self.result.add_button(tr("Open report"), self.open_report)
         p.finish()
         return p
@@ -307,22 +393,79 @@ class Window(QMainWindow):
             row.toggled.connect(lambda _: self.refresh_options())
         self.out_dir.changed.connect(lambda _: self.update_summary())
 
+    def manager(self):
+        """The chosen source: "mo2", "vortex" or "data" (no mod manager). Vortex and no mod manager both read the
+        Data folder; with Vortex, its deployment manifest there tells the mods apart."""
+        return next((k for k, b in self.src_buttons.items() if b.isChecked()), "mo2")
+
     def is_mo2(self):
-        return self.src_mo2.isChecked()
+        return self.manager() == "mo2"
 
     def source(self):
         f = self.folder.text()
         return {"mo2": f, "profile": self.profile.currentText() or None} if self.is_mo2() else {"data": f}
 
+    def source_args(self):
+        """The command-line arguments that name this source, for both tools."""
+        if self.is_mo2():
+            prof = self.profile.currentText()
+            return ["--mo2", self.folder.text()] + (["--profile", prof] if prof else [])
+        return ["--data", self.folder.text()]
+
     def source_changed(self):
+        self.source_changed_quiet()
+        self.fill_profiles()
+        self.redetect()
+
+    def source_changed_quiet(self):
         mo2 = self.is_mo2()
         self.folder_row.layout().itemAt(0).widget().setText(tr("MO2 folder") if mo2 else tr("Skyrim Data folder"))
         self.folder_row.layout().itemAt(2).widget().setText(
-            tr("The folder that holds ModOrganizer.ini.") if mo2 else tr("The game's Data folder, which holds "
-                                                                          "Skyrim.esm."))
+            tr("The folder that holds ModOrganizer.ini.") if mo2 else
+            tr("The game's Data folder, which holds Skyrim.esm. Vortex deploys your mods into it."
+               ) if self.manager() == "vortex" else
+            tr("The game's Data folder, which holds Skyrim.esm and every mod you installed into it."))
         self.profile_row.setVisible(mo2)
-        self.fill_profiles()
-        self.redetect()
+        self.find_game.setVisible(not mo2)
+        self.source_note.setText("")
+
+    def locate_game(self):
+        games = gamelocate.find_games()
+        if not games:
+            self.source_note.setText(tr("Skyrim Special Edition wasn't found in Steam, GOG or Epic. Choose its Data "
+                                        "folder with Browse."))
+            return
+        store, data = games[0]
+        self.folder.setText(str(data))
+        self.source_changed()
+        names = {"steam": tr("Steam"), "gog": tr("GOG"), "epic": tr("Epic Games")}
+        if len(games) > 1:
+            self.source_note.setText(trn(
+                "Found the {store} copy of the game, and {n} other copy. To use another, choose its Data folder with "
+                "Browse: {others}.",
+                "Found the {store} copy of the game, and {n} other copies. To use another, choose its Data folder "
+                "with Browse: {others}.", len(games) - 1).format(
+                store=names[store], n=len(games) - 1, others="; ".join(str(d) for _, d in games[1:])))
+
+    def describe_source(self, f):
+        """The line under the folder: what was read, in plain words."""
+        if self.is_mo2() or f is None or f.error:
+            return ""
+        if f.manager == "vortex":
+            if self.manager() != "vortex":
+                return tr("Vortex manages this Data folder, so its mods are read as Vortex deployed them. Choose "
+                          "Vortex above to make that clear.")
+            text = tr("Vortex's deployment was found. Mods are read from its staging folder, {folder}, as Vortex "
+                      "last deployed them, so deploy in Vortex before running.").format(folder=f.mods_dir)
+        elif self.manager() == "vortex":
+            text = tr("This Data folder has no Vortex deployment, so it's read as one folder. Deploy your mods in "
+                      "Vortex, then check again.")
+        else:
+            text = tr("The Data folder is read as it is, as one folder.")
+        if f.plugins_txt and not Path(f.plugins_txt).is_file():
+            text += " " + tr("The game's plugin list, {file}, wasn't found: start the game's launcher once so it "
+                             "writes one.").format(file=f.plugins_txt)
+        return text
 
     def fill_profiles(self, keep=None):
         keep = keep or self.profile.currentText()
@@ -374,7 +517,12 @@ class Window(QMainWindow):
         if f.error:
             for row in self.status.values():
                 row.set("optional", "")
-            self.detect_note.setText(tr("This setup couldn't be read: {error}").format(error=f.error))
+            if not self.is_mo2() and not (Path(self.folder.text()) / "Skyrim.esm").is_file():
+                self.detect_note.setText(tr("{folder} has no Skyrim.esm. Choose the game's Data folder.").format(
+                    folder=self.folder.text()))
+            else:
+                self.detect_note.setText(tr("This setup couldn't be read: {error}").format(error=f.error))
+            self.source_note.setText("")
             self.refresh_options()
             return
         x = f.found
@@ -400,9 +548,9 @@ class Window(QMainWindow):
             self.status["deepfit"].set("ok", tr("Installed. It moves men's mouths only (MalesOnly = 1)."))
         else:
             self.status["deepfit"].set("optional", tr("Not installed."))
-        if f.mods_dir:
-            if not self.out_dir.text():
-                self.out_dir.setText(str(Path(f.mods_dir) / tool.OUTPUT_MOD))
+        self.source_note.setText(self.describe_source(f))
+        if not self.busy():                     # a running job keeps the folder it was started with
+            self.auto_out = follow_default(self.out_dir, self.auto_out, default_output(f, tool.OUTPUT_MOD))
         if f.blocked:
             self.block.text.setText(f.blocked)
             self.block.show()
@@ -445,15 +593,15 @@ class Window(QMainWindow):
                                   "physics.") if f and f.deepfit else "")
         self.m_df_note.setVisible(bool(f and f.deepfit))
         self.update_summary()
+        self.integ.refresh()
 
     # ================================================================ run
     def jobs(self, dry):
         """[(kind, argv)] for the chosen options, or raises ValueError with a sentence for the user."""
         folder = self.folder.text()
         if not folder:
-            raise ValueError(tr("Choose your MO2 folder or Data folder on the Setup page."))
-        src = (["--mo2", folder] + (["--profile", self.profile.currentText()] if self.profile.currentText() else [])
-               if self.is_mo2() else ["--data", folder])
+            raise ValueError(tr("Choose your MO2 folder or Data folder in Corpus Omnia's Settings."))
+        src = self.source_args()
         common = []
         for e in filter(None, (x.strip() for x in self.exclude.text().split(";"))):
             common += ["--exclude", e]
@@ -469,13 +617,13 @@ class Window(QMainWindow):
         if f is None:
             raise ValueError(tr("Still checking your setup."))
         if f.error:
-            raise ValueError(tr("This setup couldn't be read. Check the folder on the Setup page."))
+            raise ValueError(tr("This setup couldn't be read. Check the folder in Corpus Omnia's Settings."))
         if f.blocked:
-            raise ValueError(tr("Disable the generated output listed on the Setup page first."))
+            raise ValueError(tr("Disable the generated output listed on the Output page first."))
         if not (f.found["hph"] and f.found["hphp"]):
-            raise ValueError(tr("High Poly Head and High Poly Head+ are both required. See the Setup page."))
+            raise ValueError(tr("High Poly Head and High Poly Head+ are both required. See Corpus Omnia's Settings."))
         if (women or men) and not self.out_dir.text():
-            raise ValueError(tr("Choose a folder for the output mod on the Setup page."))
+            raise ValueError(tr("Choose a folder for the output mod on the Output page."))
         if women:
             mode = ("both" if self.w_smp.isChecked() else "hphp") if self.w_convert.isChecked() else "smp"
             a = [mode, *src, "--out", self.out_dir.text(), *common]
@@ -531,19 +679,27 @@ class Window(QMainWindow):
             why = ""
         except ValueError as e:
             why = str(e)
-        busy = bool(self.worker and self.worker.isRunning())
+        busy = self.busy() or self.integ.busy()
         self.run_btn.setEnabled(not why and not busy)
         self.why_not.setText(why)
         self.morphs_btn.setEnabled(not busy and bool(self.found and not self.found.error and self.out_dir.text()))
 
+    def busy(self):
+        return bool(self.worker and self.worker.isRunning())
+
     def start(self, jobs=None):
+        if self.integ.busy():
+            QMessageBox.warning(self, APP, tr("Corpus Integrum is running. Start Corpus Renovatum when it has "
+                                              "finished."))
+            return
         try:
             jobs = jobs or self.jobs(self.dry.isChecked())
         except ValueError as e:
             QMessageBox.warning(self, APP, str(e))
             return
+        self.ran_out = self.out_dir.text()
         self.save_settings()
-        self.go(3)
+        self.show_tab(TAB_RENOVATUM, RUN_PAGE)
         self.log.clear()
         self.result.hide()
         self.reports = []
@@ -561,8 +717,7 @@ class Window(QMainWindow):
     def run_morphs(self):
         """--morphs-only on the women's output; PGPatcher's output may stay enabled for this."""
         folder = self.folder.text()
-        src = (["--mo2", folder] + (["--profile", self.profile.currentText()] if self.profile.currentText() else [])
-               if self.is_mo2() else ["--data", folder])
+        src = self.source_args()
         a = ["both", *src, "--out", self.out_dir.text(), "--morphs-only"]
         if self.pynifly.text():
             a += ["--pynifly", self.pynifly.text()]
@@ -602,6 +757,7 @@ class Window(QMainWindow):
         self.failed = True
 
     def all_done(self):
+        self.integ.refresh()                    # its Start waits for this run
         self.bar.setRange(0, 1)
         failed = getattr(self, "failed", False)
         self.failed = False
@@ -646,20 +802,21 @@ class Window(QMainWindow):
     # ================================================================ settings
     def restore(self):
         s = self.s
-        (self.src_mo2 if s.get("source", "mo2") == "mo2" else self.src_data).setChecked(True)
+        self.src_buttons.get(s.get("source", "mo2"), self.src_mo2).setChecked(True)
         folder = s.get("folder") or self.guess_folder()
         if folder:
             if self.guessed_source:
-                (self.src_mo2 if self.guessed_source == "mo2" else self.src_data).setChecked(True)
+                self.src_buttons[self.guessed_source].setChecked(True)
             self.folder.setText(folder)
         self.source_changed_quiet()
         self.fill_profiles(s.get("profile"))
-        old = s.get("women_out") or s.get("out") or ""
-        if "output" in s:
-            self.out_dir.setText(s["output"])
-        elif old and Path(old).name not in outdir.LEGACY_NAMES:    # a folder of the user's own choosing, kept
+        old = s.get("output") or s.get("women_out") or s.get("out") or ""
+        if old and Path(old).name not in outdir.LEGACY_NAMES:      # a folder of the user's own choosing, kept
             self.out_dir.setText(old)
-        # otherwise the default, HPHP_Tool_Output, is filled in once the setup is read
+            if s.get("output_auto"):                                # a default: it follows the source
+                self.auto_out = old
+        # otherwise the default, Corpus Renovatum Output, is filled in once the setup is read (an output
+        # under a 2.x or 1.x name included: see outdir.LEGACY_NAMES)
         self.exclude.setText(s.get("exclude", ""))
         self.pynifly.setText(s.get("pynifly", ""))
         self.workers.setValue(int(s.get("workers", max(1, (os.cpu_count() or 4) - 2))))
@@ -676,9 +833,13 @@ class Window(QMainWindow):
         self.m_vanilla.setChecked(s.get("m_vanilla", False))
         self.m_smp.setChecked(s.get("m_smp", True))
         self.dry.setChecked(s.get("dry_run", False))
+        self.integ.restore(s.get("integrum", {}))
+        self.tabs.setCurrentIndex(int(s.get("tab", TAB_OMNIA)) if str(s.get("tab", "")).isdigit() else TAB_OMNIA)
         self.refresh_options()
 
     guessed_source = None
+    ran_out = None              # the output folder of the last run started, for its result banner
+    auto_out = None             # the output folder's default as last filled in; a folder the user chose differs
 
     def guess_folder(self):
         """Installed as a mod, the exe sits in <MO2>\\mods\\<mod>\\... (portable MO2) or in Skyrim's Data folder
@@ -689,24 +850,22 @@ class Window(QMainWindow):
                 self.guessed_source = "mo2"
                 return str(p)
             if p.name.lower() == "data" and (p / "Skyrim.esm").exists():
-                self.guessed_source = "data"
+                self.guessed_source = "vortex" if (p / gamefiles.VORTEX_MANIFEST).exists() else "data"
                 return str(p)
         return None
 
-    def source_changed_quiet(self):
-        mo2 = self.is_mo2()
-        self.folder_row.layout().itemAt(0).widget().setText(tr("MO2 folder") if mo2 else tr("Skyrim Data folder"))
-        self.profile_row.setVisible(mo2)
-
     def load_settings(self):
-        try:
-            return json.loads(SETTINGS.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
+        for p in (SETTINGS, LEGACY_SETTINGS):
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+        return {}
 
     def save_settings(self):
-        s = {"source": "mo2" if self.is_mo2() else "data", "folder": self.folder.text(),
+        s = {"source": self.manager(), "folder": self.folder.text(),
              "profile": self.profile.currentText(), "output": self.out_dir.text(),
+             "output_auto": same_path(self.out_dir.text(), self.auto_out),
              "exclude": self.exclude.text(), "pynifly": self.pynifly.text(),
              "workers": self.workers.value(), "women_on": self.w_on.isChecked(),
              "w_convert": self.w_convert.isChecked(), "w_smp": self.w_smp.isChecked(),
@@ -714,14 +873,15 @@ class Window(QMainWindow):
              "deepfit": self.deepfit.currentData(),
              "men_on": self.m_on.isChecked(), "m_npcs": self.m_npcs.isChecked(),
              "m_vanilla": self.m_vanilla.isChecked(), "m_smp": self.m_smp.isChecked(),
-             "dry_run": self.dry.isChecked()}
+             "dry_run": self.dry.isChecked(), "integrum": self.integ.settings(),
+             "tab": self.tabs.currentIndex()}
         try:
             SETTINGS.write_text(json.dumps(s, indent=1), encoding="utf-8")
         except OSError:
             pass
 
     def closeEvent(self, e):
-        if self.worker and self.worker.isRunning():
+        if (self.worker and self.worker.isRunning()) or self.integ.busy():
             if QMessageBox.question(self, APP, tr("A run is in progress. Quit anyway?")) != QMessageBox.Yes:
                 e.ignore()
                 return

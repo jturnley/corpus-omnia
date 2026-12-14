@@ -1,0 +1,380 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: corpus_integrum.py:17
+msgid "List the NPCs that have no face from an overhaul you trust."
+msgstr ""
+
+#: corpus_integrum.py:18
+msgid "Collect the realistic heads the model learns from."
+msgstr ""
+
+#: corpus_integrum.py:19
+msgid "Convert the game's own faces to HPH+ and pair them with the corpus faces of the same NPCs."
+msgstr ""
+
+#: corpus_integrum.py:20
+msgid "Fit one face model per race, sex and age group."
+msgstr ""
+
+#: corpus_integrum.py:21
+msgid "Learn what predicts an overhaul face from the vanilla pairs: weight, the vanilla face, the mod."
+msgstr ""
+
+#: corpus_integrum.py:22
+msgid "Make a new face for each target NPC from its current face."
+msgstr ""
+
+#: corpus_integrum.py:23
+msgid "Write the new faces as FaceGen files into the output mod."
+msgstr ""
+
+#: corpus_integrum.py:24
+msgid "Check the output against the plugins and write the report."
+msgstr ""
+
+#: corpus_integrum.py:29
+msgid "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."
+msgstr ""
+
+#: corpus_integrum.py:36
+msgid "The MO2 instance folder."
+msgstr ""
+
+#: corpus_integrum.py:37
+msgid "The Skyrim Data folder, for Vortex or a game with no mod manager. With Vortex, deploy your mods first."
+msgstr ""
+
+#: corpus_integrum.py:39
+msgid "The MO2 profile to read. The default is the profile MO2 has selected."
+msgstr ""
+
+#: corpus_integrum.py:40
+msgid "Corpus Renovatum's output folder, whose reports and heads are read. The default is the mod named Corpus Renovatum Output (or HPHP_Tool_Output) in the mods folder, which only MO2 and Vortex have."
+msgstr ""
+
+#: corpus_integrum.py:43
+msgid "The folder for intermediate files."
+msgstr ""
+
+#: corpus_integrum.py:44
+msgid "The output mod folder. The default is Corpus Integrum Output in the work folder."
+msgstr ""
+
+#: corpus_integrum.py:45
+msgid "SkQE's plugin database (skyrim.db), which the NPC records are read from. The default is the SKQE_DB environment variable, else SkQE's own folder."
+msgstr ""
+
+#: corpus_integrum.py:48
+msgid "N"
+msgstr ""
+
+#: corpus_integrum.py:48
+msgid "How many heads to work on at once. The default is every logical CPU but two, so the system stays responsive; 1 does everything in this process."
+msgstr ""
+
+#: corpus_integrum.py:85
+msgid "Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."
+msgstr ""
+
+#: corpus_integrum.py:89
+msgid "This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla head, each as a folder (kind = \"folder\" with its path)."
+msgstr ""
+
+#: corpus_integrum.py:53
+msgid "The list of mods whose heads the model may learn from."
+msgstr ""
+
+#: corpus_integrum.py:55
+msgid "Only NPCs whose current head comes from this source (as in Corpus Renovatum's report, for example a mod or a BSA)."
+msgstr ""
+
+#: corpus_integrum.py:57
+msgid "Pick this many NPCs, half women and half men."
+msgstr ""
+
+#: corpus_integrum.py:58
+msgid "Only women (F) or only men (M)."
+msgstr ""
+
+#: corpus_integrum.py:60
+msgid "The overhaul style: a corpus mod's name, or blend for the average of every style."
+msgstr ""
+
+#: corpus_integrum.py:62
+msgid "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none."
+msgstr ""
+
+#: corpus_integrum.py:64
+msgid "Give the corpus's own NPCs a new face too, instead of their corpus face carried onto HPH+."
+msgstr ""
+
+#: corpus_integrum.py:67
+msgid "Fit only the groups whose name contains this text."
+msgstr ""
+
+#: corpus_integrum.py:69
+msgid "The fewest heads a group needs for a model of its own."
+msgstr ""
+
+#: corpus_integrum.py:72
+msgid "The share of the corpus's variation the model keeps."
+msgstr ""
+
+#: corpus_integrum.py:94
+msgid "SkQE's plugin database wasn't found at {path}. Build it with SkQE, or give its path with --skqe."
+msgstr ""
+
+#: corpus_integrum.py:98
+msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
+msgstr ""
+
+#: integrum/bake.py:136
+msgid "Baking heads"
+msgstr ""
+
+#: integrum/bake.py:140
+msgid "Baked {n} head into {out}."
+msgid_plural "Baked {n} heads into {out}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/bake.py:143
+msgid "{n} head failed; see bake.json."
+msgid_plural "{n} heads failed; see bake.json."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/check.py:89
+msgid "Checking heads"
+msgstr ""
+
+#: integrum/check.py:98
+msgid "Checked {n} head."
+msgid_plural "Checked {n} heads."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/check.py:100
+msgid "{n} head has problems; see check/report.json."
+msgid_plural "{n} heads have problems; see check/report.json."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/check.py:103
+msgid "No problems found. Review the sheets in {folder}."
+msgstr ""
+
+#: integrum/corpus.py:33 integrum/survey.py:25 integrum/vanilla.py:87
+msgid "no winning NPC record"
+msgstr ""
+
+#: integrum/corpus.py:34 integrum/vanilla.py:88
+msgid "a child, or no race"
+msgstr ""
+
+#: integrum/corpus.py:35
+msgid "no head shape in the file"
+msgstr ""
+
+#: integrum/corpus.py:36
+msgid "a rotated head shape"
+msgstr ""
+
+#: integrum/corpus.py:37
+msgid "the pack has no head file for its clone"
+msgstr ""
+
+#: integrum/corpus.py:38
+msgid "not on High Poly Head's layout"
+msgstr ""
+
+#: integrum/corpus.py:39 integrum/vanilla.py:89
+msgid "not on the vanilla human head (beast races and custom heads)"
+msgstr ""
+
+#: integrum/corpus.py:40 integrum/vanilla.py:90
+msgid "head not skinned to the head bone"
+msgstr ""
+
+#: integrum/corpus.py:41
+msgid "the same NPC twice from one source"
+msgstr ""
+
+#: integrum/corpus.py:42
+msgid "an earlier source already has this NPC"
+msgstr ""
+
+#: integrum/corpus.py:43
+msgid "not on the COtR head"
+msgstr ""
+
+#: integrum/corpus.py:44
+msgid "a rotated head shape on the COtR head"
+msgstr ""
+
+#: integrum/corpus.py:45
+msgid "the COtR head lies too far from HPH+ to carry a face across"
+msgstr ""
+
+#: integrum/corpus.py:245 integrum/mapstep.py:47 integrum/survey.py:98 integrum/vanilla.py:136
+msgid "Reading NPC records from SkQE."
+msgstr ""
+
+#: integrum/corpus.py:227
+msgid "Reading heads"
+msgstr ""
+
+#: integrum/corpus.py:210
+msgid "{mod}: {n} head to read."
+msgid_plural "{mod}: {n} heads to read."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpus.py:263
+msgid "{group}: {n} head."
+msgid_plural "{group}: {n} heads."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpus.py:265 integrum/vanilla.py:184
+msgid "Skipped {n} head: {reason}."
+msgid_plural "Skipped {n} heads: {reason}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/generate.py:141
+msgid "Making faces"
+msgstr ""
+
+#: integrum/generate.py:151
+msgid "Generated {n} face."
+msgid_plural "Generated {n} faces."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/generate.py:154
+msgid "{n} of them is the corpus's own face for that NPC, carried onto HPH+."
+msgid_plural "{n} of them are the corpus's own faces for those NPCs, carried onto HPH+."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/generate.py:104
+msgid "{npc}: skipped, its current head can't be read ({reason})."
+msgstr ""
+
+#: integrum/mapstep.py:35
+msgid "Predicted"
+msgstr ""
+
+#: integrum/mapstep.py:35
+msgid "Predicted, with detail"
+msgstr ""
+
+#: integrum/mapstep.py:162
+msgid "Pool {pool}: {n} pairs over {k} races. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it is {van:.3f}, vanilla plus the average change {shift:.3f})."
+msgstr ""
+
+#: integrum/mapstep.py:86
+msgid "{group}: {n} pairs. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it is {van:.3f})."
+msgstr ""
+
+#: integrum/mapstep.py:102
+msgid "{file} doesn't exist, so no pool is fitted."
+msgstr ""
+
+#: integrum/mapstep.py:116
+msgid "Pool {pool}: no pairs for its races."
+msgstr ""
+
+#: integrum/mapstep.py:121
+msgid "Pool {pool} mixes head layouts ({layouts}); a pool's races must share one head."
+msgstr ""
+
+#: integrum/mapstep.py:129
+msgid "Pool {pool}: {n} pair is fewer than {min}, so it gets no mapping."
+msgid_plural "Pool {pool}: {n} pairs is fewer than {min}, so it gets no mapping."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/mapstep.py:138
+msgid "Pool {pool} lists inputs the mapping doesn't have: {unknown}. It knows: {known}."
+msgstr ""
+
+#: integrum/mapstep.py:34
+msgid "Vanilla: {npc}"
+msgstr ""
+
+#: integrum/mapstep.py:58
+msgid "{group}: {n} pair is fewer than {min}, so it gets no mapping of its own yet."
+msgid_plural "{group}: {n} pairs is fewer than {min}, so it gets no mapping of its own yet."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/modelstep.py:100
+msgid "{group}: {n} heads, {k} components; on unseen heads it leaves {pct:.0%} of the shape unexplained ({err:.3f} units against {base:.3f} for the average face)."
+msgstr ""
+
+#: integrum/modelstep.py:86
+msgid "{group}: {n} heads is fewer than {min}, so it gets no model of its own yet."
+msgstr ""
+
+#: integrum/parallel.py:76 integrum/parallel.py:81
+msgid "{step}: {n} of {total}"
+msgstr ""
+
+#: integrum/survey.py:26
+msgid "a child"
+msgstr ""
+
+#: integrum/survey.py:27
+msgid "a vampire race"
+msgstr ""
+
+#: integrum/survey.py:28
+msgid "the face comes from a template NPC"
+msgstr ""
+
+#: integrum/survey.py:29
+msgid "no mapping for its race and sex yet"
+msgstr ""
+
+#: integrum/survey.py:30
+msgid "another mod's head wins in the load order"
+msgstr ""
+
+#: integrum/survey.py:130
+msgid "{n} target NPC."
+msgid_plural "{n} target NPCs."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/survey.py:132
+msgid "Not a target, {n} head: {reason}."
+msgid_plural "Not targets, {n} heads: {reason}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/survey.py:135
+msgid "After installing the new heads, run again the tool that builds {mods}: it copies these heads and must copy the new ones."
+msgstr ""
+
+#: integrum/survey.py:42
+msgid "{file} isn't in Corpus Renovatum's output; run that side of the tool first."
+msgstr ""
+
+#: integrum/vanilla.py:153
+msgid "Converting vanilla heads"
+msgstr ""
+
+#: integrum/vanilla.py:139
+msgid "{n} vanilla head to convert."
+msgid_plural "{n} vanilla heads to convert."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/vanilla.py:182
+msgid "{group}: {n} vanilla heads, {p} paired with a corpus head."
+msgstr ""

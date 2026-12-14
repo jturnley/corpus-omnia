@@ -1,7 +1,9 @@
 """Rewrite the translation templates from every tr("..."), trn("...", "...", n) and noop("...") call:
 
-    locale/hph_smp_tool.pot     the window and the women's heads (domain "hph_smp_tool")
-    locale/hph_male_plus.pot    the men's heads (domain "hph_male_plus")
+    locale/corpus_omnia.pot         the window: its Corpus Omnia, Settings and tool tabs (domain "corpus_omnia")
+    locale/corpus_renovatum.pot     Corpus Renovatum's women's heads (domain "corpus_renovatum")
+    locale/hph_male_plus.pot        Corpus Renovatum's men's heads (domain "hph_male_plus")
+    locale/corpus_integrum.pot      Corpus Integrum (domain "corpus_integrum")
 
     python -I pot_extract.py
 """
@@ -9,9 +11,12 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+_INTEGRUM = [ROOT / "corpus_integrum.py"]
 DOMAINS = {
-    "hph_smp_tool": sorted(ROOT.glob("*.py")) + sorted((ROOT / "ui").glob("*.py")),
+    "corpus_omnia": [ROOT / "gui.py"] + sorted((ROOT / "ui").glob("*.py")),
+    "corpus_renovatum": [p for p in sorted(ROOT.glob("*.py")) if p.name != "gui.py" and p not in _INTEGRUM],
     "hph_male_plus": sorted((ROOT / "hph_male_plus").glob("*.py")),
+    "corpus_integrum": _INTEGRUM + sorted((ROOT / "integrum").glob("*.py")),
 }
 
 

@@ -268,7 +268,7 @@ def strings_for(g, winner, bodies):
     return localized_strings(g, winner["plugin"], bodies) or {"english": {}}
 
 
-def write_plugin(path, masters, records, author="hph_smp_tool.py", strings=None):
+def write_plugin(path, masters, records, author="Corpus Renovatum", strings=None):
     """An ESL-flagged plugin of NPC_ overrides. records: [(header, body)], body uncompressed. With `strings`
     ({language: {id: raw bytes}}, see localized_strings) the plugin is localized, and its string tables are written
     to Strings\\ beside it (an empty .DLSTRINGS and .ILSTRINGS too: the game reads all three)."""

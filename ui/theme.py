@@ -54,6 +54,14 @@ QSS = """
 QWidget {{ color: {text}; }}
 QMainWindow, #content {{ background: {bg}; }}
 #sidebar {{ background: {side}; border-right: 1px solid {border}; }}
+QTabWidget#tabs::pane {{ border: none; }}
+QTabWidget#tabs > QTabBar {{ background: {side}; }}
+QTabWidget#tabs > QTabBar::tab {{
+    background: {side}; color: {muted}; border: none; border-bottom: 2px solid transparent;
+    padding: 10px 22px; font-size: 10.5pt; font-weight: 600;
+}}
+QTabWidget#tabs > QTabBar::tab:hover {{ color: {text}; background: {hover}; }}
+QTabWidget#tabs > QTabBar::tab:selected {{ color: {accent}; border-bottom: 2px solid {accent}; background: {bg}; }}
 #appName {{ font-size: 15pt; font-weight: 600; }}
 #appVersion, .muted, QLabel[muted="true"] {{ color: {muted}; }}
 #pageTitle {{ font-size: 20pt; font-weight: 600; }}
@@ -95,7 +103,7 @@ QPushButton#primary:hover {{ background: {accent_hover}; }}
 QPushButton#primary:disabled {{ background: {track}; color: {card}; }}
 QPushButton#link {{ border: none; background: transparent; color: {accent}; padding: 2px 4px; }}
 QPushButton#link:hover {{ text-decoration: underline; }}
-QPushButton#segment {{ border-radius: 0; padding: 7px 16px; }}
+QPushButton#segment {{ border-radius: 0; padding: 7px 16px; border-left: none; }}
 QPushButton#segment:checked {{ background: {accent}; color: {accent_text}; border-color: {accent}; }}
 QPushButton#segmentLeft {{ border-top-right-radius: 0; border-bottom-right-radius: 0; padding: 7px 16px; }}
 QPushButton#segmentRight {{ border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 7px 16px;

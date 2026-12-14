@@ -6,7 +6,7 @@ import traceback
 
 from PySide6.QtCore import QThread, Signal
 
-import hph_smp_tool as tool
+import corpus_renovatum as tool
 
 # English codes for how a job ended; the window turns them into text.
 DONE, FAILED, MISSING, BLOCKED = "done", "failed", "missing", "blocked"

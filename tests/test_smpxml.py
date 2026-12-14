@@ -193,7 +193,7 @@ def test_what_cant_be_merged_is_refused():
 
 
 def test_merged_pointer_names_each_hair_apart():
-    import hph_smp_tool as t
+    import corpus_renovatum as t
     a = t.merged_pointer(r"meshes\actors\character\character assets\hair\smp\nord01.xml")
     b = t.merged_pointer(r"meshes\other\nord01.xml")
     assert a != b and a.startswith(t.HAIR_DIR + "\\") and a.endswith(".xml") and "nord01 " in a
@@ -203,7 +203,7 @@ def test_merged_pointer_names_each_hair_apart():
 
 def test_odd_hair_file_names_still_make_valid_xml():
     import xml.etree.ElementTree as ET
-    import hph_smp_tool as t
+    import corpus_renovatum as t
     rel = r"meshes\x\Bob & Co--x.xml"
     text = smpxml._merged_text(HEAD.lstrip("\ufeff"), HAIR, t.hair_prefix(rel), rel)[0]
     ET.fromstring(re.sub(r"<\?xml[^>]*>", "", text).replace('xmlns="FSMP-Validator"', ""))

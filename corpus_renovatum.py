@@ -42,7 +42,7 @@ __version__ = "2.0.0"
 FACEGEOM = r"meshes\actors\character\facegendata\facegeom"
 FACEGENMORPHS = r"meshes\actors\character\facegenmorphs"
 HPHP_MORPHS_INI = FACEGENMORPHS + r"\HPHP.esp\morphs.ini"
-STAMP = "hph_smp_tool.stamp"
+STAMP = outdir.MARKERS["women"]
 OUTPUT_MOD = outdir.DEFAULT_NAME       # default MO2 output mod, like PGPatcher's; the men's side writes here too
 MALE_STAMP = outdir.MARKERS["men"]     # the men's side marks the output too
 # The --vanilla override plugins; the men's side writes "HPHP Male Heads - <plugin>.esp" (before 2.0.0: "HPHP Heads - ")
@@ -133,7 +133,8 @@ def parse_args(argv=None):
                             "both: convert them and add physics."))
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--mo2", help=tr("The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."))
-    src.add_argument("--data", help=tr("The Skyrim Data folder, for Vortex or a manual install."))
+    src.add_argument("--data", help=tr("The Skyrim Data folder, for Vortex or a game with no mod manager. With "
+                                       "Vortex, deploy your mods first: what Vortex has deployed is what is read."))
     ap.add_argument("--profile", help=tr("The MO2 profile. Default: the one selected in MO2."))
     ap.add_argument("--out", help=tr("The output mod folder. Default with --mo2: <MO2>\\mods\\{name}.")
                     .format(name=OUTPUT_MOD))
@@ -238,7 +239,7 @@ PGPATCHER_MARKERS = ["ParallaxGen_Diff.json", "PGPatcher_UpdateCache.bin", "PGPa
 def own_outputs(g, names=()):
     """Enabled mods holding this tool's earlier output: found by the stamp file it writes at the output's root,
     or by name (the default output mod, or the --out folder's name) in case the stamp was removed."""
-    found = g.generated_outputs([STAMP, MALE_STAMP])
+    found = g.generated_outputs([STAMP, MALE_STAMP, *outdir.LEGACY_FILES])
     want = {n.lower() for n in (OUTPUT_MOD, *outdir.LEGACY_NAMES, *names) if n}
     for name, _ in g.enabled_roots:
         if name.lower() in want and name not in found:
@@ -254,6 +255,14 @@ def check_clean(g, out_names=()):
     own = own_outputs(g, out_names)
     if not pg and not own:
         return
+    if g.manager == "data" or gamefiles.GAME_DATA in pg + own:     # output copied into the Data folder by hand
+        raise GeneratedOutputEnabled(
+            tr("Your Data folder holds generated heads, copied into it by hand: {what}. They can't be switched off "
+               "there, so this tool would read them instead of the original heads. In the folder beside that output "
+               "named '... - Data files it replaces', the list 'files to delete from Data.txt' names every file it "
+               "put into the Data folder: delete those, copy the folder's other files back into Data, then run this "
+               "tool again.").format(what=", ".join(([tr("PGPatcher's output")] if pg else []) +
+                                               ([tr("this tool's earlier output")] if own else []))))
     lines = []
     if pg:
         lines.append(tr("PGPatcher's output is enabled: {mods}.").format(mods=", ".join(f"'{n}'" for n in pg)))
@@ -287,9 +296,8 @@ HPH_FEMALE_VERTS = 3832
 def hph_reference(g):
     """High Poly Head's own female head, the HPH reference when [Predator]'s SMP head isn't installed: the highest
     priority copy with HPH's layout (a mod that reshapes it may drop vertices)."""
-    for _, root in g.roots:
-        p = root / HPH_FEMALE_REL
-        if p.is_file() and len(heads.pynifly.NifFile(str(p)).shapes[0].verts) == HPH_FEMALE_VERTS:
+    for _, p in g.copies(HPH_FEMALE_REL):
+        if len(heads.pynifly.NifFile(str(p)).shapes[0].verts) == HPH_FEMALE_VERTS:
             return p
     raise MissingRequirement(tr("{mod} is required, but {path} wasn't found in your load order.\n"
                                 "Install and enable it from {url}").format(mod=HPH[0], path=HPH_FEMALE_REL, url=HPH[1]))
@@ -400,6 +408,8 @@ def morphs_only(a, g, out):
     """--morphs-only: carry the morphs of every MuFacialExpressionExtended extension of the output's HPH+ head
     parts over to HPH+ again (write_mfee), into the existing output. The head parts are the TRIs the output holds
     outside FaceGenMorphs and facegendata; nothing else in the output changes."""
+    if out.is_dir():
+        outdir.migrate(out)
     if not (out / STAMP).exists():
         raise ToolError(tr("--morphs-only needs an output this tool made, and {folder} isn't one. Run the tool "
                            "once without it first.").format(folder=out))
@@ -768,7 +778,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         rows.append({"file": k, "source": origin[k], "head_shape": r.get("head") or "", "kind": r.get("kind") or "",
                      "action": act or "", "status": status, "detail": detail or reason.get(k, ""),
                      "uv_diff": r.get("uv", "")})
-    report = out / "hph_smp_report.csv"
+    report = out / "corpus_renovatum_report.csv"
     with open(report, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
@@ -783,9 +793,36 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     say(summary_lines(rows, a.dry_run))
     print(tr("The list of every FaceGen head and what happened to it is in {report}.").format(report=report))
     print(tr("Finished in {time}.").format(time=progress.duration(time.time() - t0)))
-    if g.mods_dir and not a.dry_run and out.parent.resolve() == Path(g.mods_dir).resolve():
+    if a.dry_run:
+        pass
+    elif g.manager == "mo2" and out.parent.resolve() == Path(g.mods_dir).resolve():
         print(tr("In MO2: refresh (F5), enable '{mod}' and keep it below the mods whose heads it replaces. Run the "
                  "tool again after changing NPC or head mods.").format(mod=out.name))
+    elif g.manager == "vortex":
+        print(tr("In Vortex: pack {folder} into a .zip or .7z archive, install that archive as a mod, enable it, let "
+                 "its files win over the mods whose heads it replaces, and deploy. Run the tool again after changing "
+                 "NPC or head mods, with the output mod disabled and deployed.").format(folder=out))
+    elif g.manager == "data":
+        say_data_install(out, g.game_data)
+    if g.ambiguous:
+        print(trn("With Vortex, {n} file that a left-out mod deployed is also in several other mods, and no "
+                  "deployment showed which of them wins, so the first by name was read. For an exact result, "
+                  "disable that mod in Vortex, deploy, and run again.",
+                  "With Vortex, {n} files that a left-out mod deployed are also in several other mods, and no "
+                  "deployment showed which of them wins, so the first by name was read. For an exact result, "
+                  "disable that mod in Vortex, deploy, and run again.", len(g.ambiguous)).format(n=len(g.ambiguous)))
+
+
+def say_data_install(out, data):
+    """With no mod manager: back up the Data files the output replaces, and say how to install it and undo that."""
+    backup, n = outdir.backup_originals(out, data)
+    if n:
+        print(trn("{n} file in your Data folder will be replaced by the output. A copy of it is in {backup}.",
+                  "{n} files in your Data folder will be replaced by the output. Copies of them are in {backup}.",
+                  n).format(n=n, backup=backup))
+    print(tr("Copy the contents of {folder} into your Data folder. Before running the tool again, delete from the "
+             "Data folder every file named in {list}, then copy the rest of {backup} back into it, so the tool reads "
+             "the original heads.").format(folder=out, list=backup / outdir.UNDO_LIST, backup=backup))
 
 
 HAIR_DIR = os.path.join(os.path.dirname(heads.XML_REL), "Hair")   # merged configs: HP_Head.xml + a hair's own

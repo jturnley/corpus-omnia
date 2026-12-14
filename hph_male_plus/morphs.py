@@ -1,6 +1,6 @@
 """Phases 2-3: TRI morph transfer onto the male HPH+ topology. See PLAN.md.
 
-TRI files are read and written with the HPH SMP Head Tool's trifile module (FRTRI003; trifile.Tri has .verts,
+TRI files are read and written with Corpus Renovatum's trifile module (FRTRI003; trifile.Tri has .verts,
 .faces, .uvs, .face_uvs, .morphs = {name: (n, 3) deltas}).
 
 Sources (Data-relative, through gamefiles.GameFiles):
@@ -228,9 +228,9 @@ def read_male_tri(g, kind, rel, m_head):
     """A TRI on HPH male's vertex order (Source), preferring the copy in the same mod as the HPH male NIF in use,
     then the winning loose copy, then the one in a BSA (HPH ships most of its RaceMenu packs only in its BSA)."""
     path = None
-    for name, root in g.roots:
-        if name == m_head.mod and (root / rel).is_file():
-            path = root / rel
+    for name, p in g.copies(rel):
+        if name == m_head.mod:
+            path = p
     path = path or g.find(rel)
     if path:
         tri, origin = _trifile().read(path), g.origin(path)

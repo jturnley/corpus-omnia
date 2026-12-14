@@ -33,7 +33,7 @@ def _run(out, side, files, ini_lines=None, edits=None, base_ini="", mfee_base="a
 
 def test_sides_keep_each_others_files():
     with tempfile.TemporaryDirectory() as d:
-        out = Path(d) / "HPHP_Tool_Output"
+        out = Path(d) / outdir.DEFAULT_NAME
         _run(out, "women", ["meshes/w1.nif", "meshes/shared/w2.tri"], ["extension = w"], {0: "A-women"})
         _run(out, "men", ["meshes/m1.nif", "HPHP Male.esp"], ["extension = m"], {2: None})
         assert (out / "meshes/w1.nif").is_file() and (out / "meshes/m1.nif").is_file()
@@ -84,15 +84,15 @@ def test_load_order_lines_for_a_rebuilt_tri_are_replaced_and_put_back():
         _run(out, "women", [], [female], base_ini=base)
         _run(out, "men", [], ["extension = KL\\MaleChargen.tri, HPHP\\m_cme.tri"], base_ini=base)
         lines = (out / INI).read_bytes().decode("utf-8").splitlines()
-        assert lines[:2] == ["# Replaced by hph_smp_tool.py: extension = KL\\FemaleChargen.tri, KL\\f_cme.tri",
-                             "# Replaced by HPH Male Plus: extension = KL\\MaleChargen.tri, KL\\m_cme.tri"]
+        assert lines[:2] == [outdir.REPLACED["women"] + "extension = KL\\FemaleChargen.tri, KL\\f_cme.tri",
+                             outdir.REPLACED["men"] + "extension = KL\\MaleChargen.tri, KL\\m_cme.tri"]
         assert female in lines
         _run(out, "women", [], [female], base_ini=base)                  # a re-run marks the line once, not twice
-        assert (out / INI).read_bytes().decode("utf-8").count("Replaced by hph_smp_tool.py") == 1
+        assert (out / INI).read_bytes().decode("utf-8").count(outdir.REPLACED["women"]) == 1
         _run(out, "men", [])                                             # the men's block goes: their line is back
         lines = (out / INI).read_bytes().decode("utf-8").splitlines()
         assert "extension = KL\\MaleChargen.tri, KL\\m_cme.tri" in lines and female in lines
-        assert not any("Replaced by HPH Male Plus" in l for l in lines)
+        assert not any(outdir.REPLACED["men"] in l for l in lines)
 
 
 def test_refuses_other_folders():
@@ -115,6 +115,31 @@ def test_old_womens_output_replaced_whole():
         _write(out, "meshes/old.nif")
         outdir.claim(out, "women")
         assert not (out / "meshes").exists()
+
+
+def test_output_of_the_2x_tool_is_read_and_renamed():
+    """An output written as the HPH SMP Head Tool (2.x): old stamp, manifest and cache, old morphs.ini headers and
+    commented-out lines. It's still ours, its files get the new names, and a re-run takes back exactly its own."""
+    base = "extension = KL\\FemaleChargen.tri, KL\\f_cme.tri"
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "HPHP_Tool_Output"
+        _write(out, "hph_smp_tool.stamp", "2.x")
+        _write(out, "hph_smp_tool_files.txt", "meshes\\w_old.nif\n")
+        _write(out, "hph_smp_tool_cache.json", "{}")
+        _write(out, "meshes/w_old.nif")
+        _write(out, INI, "# Replaced by hph_smp_tool.py: " + base + "\r\n\r\n"
+               "# Added by hph_smp_tool.py: HPH+ expression morphs\r\nextension = kl\\femalechargen.tri, HPHP\\f.tri\r\n")
+        assert outdir.is_ours(out)
+        _run(out, "men", ["meshes/m1.nif"], ["extension = m"])            # the other side runs first: keeps hers
+        assert (out / "meshes/w_old.nif").is_file()
+        assert (out / outdir.MARKERS["women"]).is_file() and (out / outdir.CACHES["women"]).is_file()
+        assert not (out / "hph_smp_tool.stamp").exists() and not (out / "hph_smp_tool_cache.json").exists()
+        _run(out, "women", ["meshes/w1.nif"])                            # her re-run with no ini lines this time
+        assert not (out / "meshes/w_old.nif").exists() and (out / "meshes/w1.nif").is_file()
+        lines = (out / INI).read_bytes().decode("utf-8").splitlines()
+        assert base in lines, "the line the 2.x tool commented out is back"
+        assert not any("hph_smp_tool.py" in l for l in lines)
+        assert lines[-2:] == [outdir.HEADERS["men"] + ": test", "extension = m"]
 
 
 if __name__ == "__main__":          # runnable without pytest
