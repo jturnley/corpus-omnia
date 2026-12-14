@@ -418,8 +418,10 @@ def find_head(nif, topologies):
     return None, None
 
 
-def add_smp(nif, head, ref: Topology):
-    """In place: helper-bone nodes, SMP weights on the head, SMP config pointer on the root."""
+def add_smp(nif, head, ref: Topology, smp_string=None):
+    """In place: helper-bone nodes, SMP weights on the head, SMP config pointer on the root. `smp_string` (a merged
+    config holding the head's hair config too, see smpxml.merge_hair) replaces the root's own SMP config pointer:
+    HDT-SMP reads only one."""
     extra = set(head.bone_names) - set(ref.bones)
     if extra:
         raise ValueError(f"head skinned to non-reference bones {sorted(extra)}")
@@ -441,7 +443,13 @@ def add_smp(nif, head, ref: Topology):
         new = dict(ref.weights[b])
         stale = [(v, 0.0) for v, _ in old.get(b, []) if v not in new]
         head.setShapeWeights(b, list(new.items()) + stale)
-    if ref.smp_string not in smp_strings(nif):
+    if smp_string:
+        eds = nif.rootNode.extra_data(blockname="NiStringExtraData", name=SMP_NAME)
+        for ed in eds:                  # HP_Head.xml's and the hair's pointers both become the merged one
+            ed.string_data = smp_string
+        if not eds:
+            pynifly.NiStringExtraData.New(nif, name=SMP_NAME, string_value=smp_string, parent=nif.rootNode)
+    elif ref.smp_string not in smp_strings(nif):
         pynifly.NiStringExtraData.New(nif, name=SMP_NAME, string_value=ref.smp_string, parent=nif.rootNode)
 
 
@@ -547,11 +555,13 @@ def _to_model(t, verts):
 
 
 def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit: "VanillaFit" = None,
-                    rename=None, conform=()):
+                    rename=None, conform=(), smp_string=None):
     """Write a copy of FaceGen nif `src_path` with its HPH head (or vanilla head, with
     `vfit`) replaced by HPH+ (sculpt carried over), with SMP skinning if `smp`.
     `rename` renames the head shape (it must match the NPC's head part editor ID);
-    shapes named in `conform` are moved with the skin under them. Returns the head shape name."""
+    shapes named in `conform` are moved with the skin under them. A head whose hair has its own SMP config keeps it
+    without `smp`; with `smp` it needs `smp_string`, a config holding both (see smpxml.merge_hair), which replaces the
+    hair's on the root: HDT-SMP reads only one. Returns the head shape name."""
     src = pynifly.NifFile(str(src_path))
     head, topo = find_head(src, [vfit.topology if vfit else hp.hph])
     if head is None:
@@ -562,8 +572,10 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
             raise ValueError(f"root has {type(ed).__name__} extra data; not rebuilt")
         root_extra.append((ed.name, ed.string_data))
     others = [s for n, s in root_extra if n == SMP_NAME and s != hp.hph.smp_string]
-    if others:
+    if smp and others and not smp_string:
         raise ValueError(f"already has another SMP config: {others[0]}")
+    if smp and smp_string:
+        root_extra = [(n, v) for n, v in root_extra if n != SMP_NAME] + [(SMP_NAME, smp_string)]
     if head.blockname == "NiTriShape":
         raise ValueError("head is an old-format NiTriShape, which can't be rebuilt")
     dst = pynifly.NifFile()
@@ -613,7 +625,7 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
             copy_shape(dst, s, made[s.parent.name])
     for name, value in root_extra:
         pynifly.NiStringExtraData.New(dst, name=name, string_value=value, parent=dst.rootNode)
-    if smp and hp.hph.smp_string not in [v for n, v in root_extra if n == SMP_NAME]:
+    if smp and not smp_string and hp.hph.smp_string not in [v for n, v in root_extra if n == SMP_NAME]:
         pynifly.NiStringExtraData.New(dst, name=SMP_NAME, string_value=hp.hph.smp_string, parent=dst.rootNode)
     dst.save()
     return rename or head.name
@@ -638,8 +650,9 @@ def write_hphp_head(hp: HPHPlus, dst_path):
     dst.save()
 
 
-def verify(path, topo: Topology, smp: bool):
-    """Re-open an output and check the head round-tripped. Returns a list of problems."""
+def verify(path, topo: Topology, smp: bool, smp_string=None):
+    """Re-open an output and check the head round-tripped (with `smp_string` as its one SMP config pointer, when
+    given). Returns a list of problems."""
     nif = pynifly.NifFile(str(path))
     head, _ = find_head(nif, [topo])
     if head is None:
@@ -652,7 +665,10 @@ def verify(path, topo: Topology, smp: bool):
                        or np.abs(_xf(head.transform)[:3]).max() > 1e-2):
             problems.append(f"head out of HPH+'s frame (centre off by {off:.1f})")
     if smp:
-        if topo.smp_string not in smp_strings(nif):
+        ptrs = smp_strings(nif)
+        if smp_string and (not ptrs or set(ptrs) != {smp_string}):
+            problems.append("merged SMP config pointer missing")
+        elif not smp_string and topo.smp_string not in ptrs:
             problems.append("SMP extra data missing")
         if set(head.bone_names) != set(topo.bones):
             problems.append("bones differ")

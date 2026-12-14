@@ -662,7 +662,7 @@ class Window(QMainWindow):
         # otherwise the default, HPHP_Tool_Output, is filled in once the setup is read
         self.exclude.setText(s.get("exclude", ""))
         self.pynifly.setText(s.get("pynifly", ""))
-        self.workers.setValue(int(s.get("workers", max(1, min(16, (os.cpu_count() or 4) - 2)))))
+        self.workers.setValue(int(s.get("workers", max(1, (os.cpu_count() or 4) - 2))))
         old_mode = s.get("mode", "both")
         self.w_on.setChecked(s.get("women_on", True))
         self.w_convert.setChecked(s.get("w_convert", old_mode in ("hphp", "both")))

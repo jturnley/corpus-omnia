@@ -5,6 +5,7 @@ morphs.ini that let RaceMenu offer it (Phases 1-4). With --facegen, also convert
 (Phase 6).
 """
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -40,8 +41,9 @@ def build_parser():
                     help=tr("Also convert NPCs' male High Poly Head FaceGen heads to the male HPH+ head."))
     ap.add_argument("--only", metavar=tr("TEXT"),
                     help=tr("With --facegen, only FaceGen files whose path contains this text (for a test run)."))
-    ap.add_argument("--workers", metavar=tr("N"), type=int,
-                    help=tr("With --facegen, the number of worker processes. Default: one per CPU."))
+    ap.add_argument("--workers", metavar=tr("N"), type=int, default=max(1, (os.cpu_count() or 4) - 2),
+                    help=tr("With --facegen, the number of worker processes. Default: one per logical CPU, less two, "
+                            "so the system stays responsive."))
     ap.add_argument("--smp", action="store_true",
                     help=tr("With --facegen, also give the converted heads [Predator]'s HP_Head SMP lip, cheek, nose "
                             "and throat physics."))

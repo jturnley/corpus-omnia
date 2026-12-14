@@ -12,6 +12,7 @@ modifies an existing file, and writes a new mod folder plus a CSV report.
 Run with --help for options; see README.md for requirements."""
 import argparse
 import csv
+import hashlib
 import os
 import re
 import shutil
@@ -88,7 +89,7 @@ def _classify(item):
 
 
 def _process(task):
-    key, action, src, dst, base, van = task
+    key, action, src, dst, base, van, smp_string = task
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -98,18 +99,19 @@ def _process(task):
             fit = getattr(topo, "fit", None)
             if fit:
                 topo = fit.topology_for(head)
-            heads.add_smp(nif, head, topo)
+            heads.add_smp(nif, head, topo, smp_string=smp_string)
             nif.filepath = str(dst)
             nif.save()
-            probs = heads.verify(dst, topo, smp=True)
+            probs = heads.verify(dst, topo, smp=True, smp_string=smp_string)
         else:
             smp = action == "hphp+smp"
+            smp_string = smp_string if smp else None
             if van:
                 heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, vfit=W["vfit"],
-                                      rename=van["rename"], conform=van["conform"])
+                                      rename=van["rename"], conform=van["conform"], smp_string=smp_string)
             else:
-                heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp)
-            probs = heads.verify(dst, W["hp"].topology, smp=smp)
+                heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, smp_string=smp_string)
+            probs = heads.verify(dst, W["hp"].topology, smp=smp, smp_string=smp_string)
         if probs:
             raise ValueError("verify: " + "; ".join(probs))
         return key, "ok", ""
@@ -158,7 +160,7 @@ def parse_args(argv=None):
                     help=tr("Only update an existing output's morph extensions (MuFacialExpressionExtended files, "
                             "such as DeepFit's or PPA's mouth morphs, installed after the last run). No head is "
                             "rebuilt, so PGPatcher's output may stay enabled."))
-    ap.add_argument("--workers", type=int, default=max(1, min(16, (os.cpu_count() or 4) - 2)),
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 4) - 2),
                     help=tr("How many heads to work on at once."))
     return ap.parse_args(argv)
 
@@ -553,19 +555,59 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         action, reason = {}, {}
         vanilla = set()         # FaceGen keys converted from the vanilla head
 
-        def smp_ok(r):
+        hair, hair_checked = {}, {}     # FaceGen key -> its hair's own SMP config; (config, smp) -> (problem, shapes)
+        head_names = set()              # every name a head shape can have here: HP_Head.xml lists them as shapes
+
+        def check_hair(rel, smp):
+            """(None, the shapes it configures) when a hair's SMP config can be kept: on its own (`smp` False), or in
+            one file with HP_Head.xml. Else (why not, ())."""
+            if (rel.lower(), smp) not in hair_checked:
+                data = _read_any(g, rel)
+                if not head_names:
+                    head_names.update(e.lower() for e, h in headparts.load_head_parts(g.plugins).items()
+                                      if h["type"] == "face")
+                    head_names.update(r["head"].lower() for r in info.values() if r.get("head"))
+                try:
+                    if data is None:
+                        raise ValueError(f"{rel} isn't in the load order")
+                    if not smp:
+                        shapes = smpxml.namespace_hair(data.decode("utf-8-sig"), hair_prefix(rel), rel)[1]
+                    elif xml_src is None:
+                        raise ValueError("[Predator] isn't installed to merge it with")
+                    else:
+                        shapes = smpxml.check_hair(xml_src, data, hair_prefix(rel), rel)
+                    clash = sorted({x.lower() for x in shapes} & head_names)
+                    if clash:
+                        raise ValueError(f"it configures a head shape, {clash[0]}")
+                    got = (None, shapes)
+                except (ValueError, UnicodeDecodeError) as e:
+                    got = (f"already has another SMP config: {rel} ({e})", ())
+                hair_checked[rel.lower(), smp] = got
+            return hair_checked[rel.lower(), smp]
+
+        def smp_ok(k, r, smp=True):
+            """Why head `r` can't get HP_Head SMP (`smp`) or be converted without it, or None. A head whose hair has
+            its own SMP config (Vanilla Hair Remake SMP and the like) is fine: HDT-SMP reads one config per FaceGen
+            head, so with `smp` it gets one file with both (see smpxml.merge_hair), noted in `hair`."""
             if r["odd_bones"]:
                 return f"head skinned to other bones: {r['odd_bones'][:3]}"
-            other = [s for s in r["smp"] if s.lower() != our_xml.lower()]
+            other = [x for x in r["smp"] if x.lower() != our_xml.lower()]
+            if len(other) > 1:
+                return f"already has more than one other SMP config: {other[0]}"
+            hair.pop(k, None)
             if other:
-                return f"already has another SMP config: {other[0]}"
+                why, _ = check_hair(other[0], smp)
+                if why:
+                    return why
+                if smp:
+                    hair[k] = other[0]
             return None
 
         def smp_action(k, r):
-            why = smp_ok(r)
+            why = smp_ok(k, r, True)
             if why:
                 action[k], reason[k] = None, why
-            elif our_xml.lower() in (s.lower() for s in r["smp"]):
+            elif our_xml.lower() in (s.lower() for s in r["smp"]) and k not in hair:
                 action[k], reason[k] = None, "already has HP_Head SMP"
             else:
                 action[k] = "smp"
@@ -585,7 +627,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                 else:
                     smp_action(k, r)    # SMP on its own mesh; never converted to HPH+
             elif r["kind"] == "vanilla":
-                action[k], reason[k] = None, smp_ok(r)
+                action[k], reason[k] = None, smp_ok(k, r, a.mode == "both")
                 if not action[k] and not reason[k]:
                     action[k] = "hphp+smp" if a.mode == "both" else "hphp"
                     vanilla.add(k)
@@ -593,10 +635,11 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                 smp_action(k, r)
             elif r["kind"] == "HPH+":
                 action[k], reason[k] = None, "already HPH+"
-            elif smp_ok(r):
+            elif smp_ok(k, r, a.mode == "both" or our_xml.lower() in (s.lower() for s in r["smp"])):
                 # Custom bones or another physics setup don't survive the rebuild; the head
                 # stays HPH, and any head part it shares stays HPH too (see plan_head_parts).
-                action[k], reason[k] = None, smp_ok(r)
+                action[k], reason[k] = None, smp_ok(k, r, a.mode == "both" or
+                                                    our_xml.lower() in (s.lower() for s in r["smp"]))
             elif a.mode == "both" or our_xml.lower() in (s.lower() for s in r["smp"]):
                 # hphp keeps HP_Head SMP on heads that already have it, rather than dropping it; without
                 # [Predator]'s head (xml_src None) there are no SMP weights to keep, so the head stays as it is.
@@ -636,13 +679,14 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         while pending and not a.dry_run:
             tasks = [(k, action[k], str(source[k]), str(out / k),
                       van[k]["base"] if k in van else base.get(info[k]["head"].lower()),
-                      {"rename": van[k]["rename"], "conform": van[k]["conform"]} if k in van else None)
+                      {"rename": van[k]["rename"], "conform": van[k]["conform"]} if k in van else None,
+                      merged_pointer(hair[k]) if k in hair else None)
                      for k in pending]
             # a head made from the same inputs last run is put back instead of being converted again
             kept, tasks_run = [], []
             for t in tasks:
                 k = t[0]
-                fps[k] = incremental.task_fingerprint(stamps.get(k), t[1], t[4], t[5])
+                fps[k] = incremental.task_fingerprint(stamps.get(k), t[1], t[4], (t[5], t[6]) if t[6] else t[5])
                 if reuse and k in stamps and reuse.take(k, fps[k]):
                     kept.append((k, "ok", KEPT))
                 else:
@@ -697,7 +741,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                         if v in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok"})
     if van:
         done = [k for k in van if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
-        say(write_npc_plugins(out, van, done, results, a.dry_run))
+        say(write_npc_plugins(g, out, van, done, results, a.dry_run))
     if smp_names and not a.dry_run:
         dst = out / heads.XML_REL
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -712,6 +756,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         if handed:
             print(tr("HP_Head.xml: {count} mouth bones are moved by DeepFit, not by physics ({bones}).").format(
                 count=len(handed), bones=", ".join(handed)))
+        say(write_merged_configs(g, out, dst, hair, action, results))
 
     # ---- report
     rows = []
@@ -741,6 +786,57 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     if g.mods_dir and not a.dry_run and out.parent.resolve() == Path(g.mods_dir).resolve():
         print(tr("In MO2: refresh (F5), enable '{mod}' and keep it below the mods whose heads it replaces. Run the "
                  "tool again after changing NPC or head mods.").format(mod=out.name))
+
+
+HAIR_DIR = os.path.join(os.path.dirname(heads.XML_REL), "Hair")   # merged configs: HP_Head.xml + a hair's own
+
+
+def merged_pointer(rel):
+    """The SMP config pointer for a head whose hair has its own config `rel`: HP_Head.xml and that config in one
+    file. Named after the hair's file, with a hash of its path so two hairs with the same file name stay apart."""
+    key = gamefiles.norm(rel)
+    stem = os.path.splitext(os.path.basename(key))[0]
+    tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
+    return os.path.join(HAIR_DIR, f"{stem} {tag}.xml")
+
+
+def hair_prefix(rel):
+    """The prefix a hair config's defaults are renamed under in a merged config (see smpxml.namespace_hair)."""
+    return "Hair." + re.sub(r"[^A-Za-z0-9]+", ".", os.path.splitext(os.path.basename(merged_pointer(rel)))[0]) + "."
+
+
+def write_merged_configs(g, out, head_xml, hair, action, results):
+    """One merged config per hair config that a converted head points at (see merged_pointer). A config that can't
+    be written takes its heads out of the output, so no head points at a missing file. Returns notes to show."""
+    users = {}
+    for k, rel in hair.items():
+        if action.get(k) in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok":
+            users.setdefault(rel, []).append(k)
+    notes, made = [], 0
+    for rel, keys in sorted(users.items()):
+        dst = out / merged_pointer(rel)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            smpxml.merge_hair(head_xml, _read_any(g, rel), dst, hair_prefix(rel), rel)
+            made += 1
+            for k in keys:
+                results[k] = ("ok", f"physics merged with its hair's SMP config {rel}")
+        except (OSError, ValueError, TypeError, UnicodeDecodeError) as e:
+            for k in keys:
+                (out / k).unlink(missing_ok=True)
+                results[k] = ("error", f"merged SMP config not written: {e}")
+            notes.append(trn("{config}: the merged physics config couldn't be written, so {n} head that uses it is "
+                             "left out. The reason: {error}", "{config}: the merged physics config couldn't be "
+                             "written, so {n} heads that use it are left out. The reason: {error}", len(keys))
+                         .format(config=rel, error=e, n=len(keys)))
+    if made:
+        n = sum(len(v) for v in users.values())
+        notes[:0] = [trn("{n} head keeps its hair's own physics: HP_Head SMP and the hair's config are merged into "
+                         "one file per hairstyle.", "{n} heads keep their hair's own physics: HP_Head SMP and the "
+                         "hair's config are merged into one file per hairstyle.", n).format(n=n),
+                     trn("{count} merged physics config was written.", "{count} merged physics configs were written.",
+                         made).format(count=made)]
+    return notes
 
 
 def summary_lines(rows, dry_run):
@@ -851,9 +947,10 @@ def plan_vanilla(g, info, action, reason, keys, recs):
     return plans
 
 
-def write_npc_plugins(out, van, done, results, dry_run):
+def write_npc_plugins(g, out, van, done, results, dry_run):
     """One ESL-flagged override plugin per plugin that owns a converted NPC's winning record
-    (see npcs.py for why), giving each NPC High Poly Head+'s head part."""
+    (see npcs.py for why), giving each NPC High Poly Head+'s head part. A plugin copied from a localized one is
+    localized too, with string tables of its own for the NPCs' names."""
     by_plugin = defaultdict(list)
     for k in done:
         by_plugin[van[k]["winner"]["plugin"]].append(k)
@@ -878,7 +975,7 @@ def write_npc_plugins(out, van, done, results, dry_run):
         recs = [(van[k]["winner"]["header"], npcs.swap_face(van[k]["body"], van[k]["winner"], van[k]["is_face"], new_part))
                 for k in sorted(keys)]
         if not dry_run:
-            npcs.write_plugin(out / name, masters, recs)
+            npcs.write_plugin(out / name, masters, recs, strings=npcs.strings_for(g, w0, [b for _, b in recs]))
             for k in keys:
                 results[k] = ("ok", f"head part set by {name}")
     total = sum(len(v) for v in by_plugin.values())

@@ -10,7 +10,14 @@ The overrides copy the winning record byte for byte and change only its head par
 (PNAM). FormIDs inside a record are numbered by the master list of the plugin it came
 from, so each output plugin carries that plugin's masters in the same order, then the
 plugin itself, then HPHP.esp: every copied FormID keeps meaning what it meant. That is
-why there is one output plugin per plugin that owns a winning record."""
+why there is one output plugin per plugin that owns a winning record.
+
+Names are copied the same way. In a localized plugin (TES4 flag 0x80: Skyrim.esm, the DLCs, Creation Club
+plugins) an NPC's FULL and SHRT hold a 4-byte ID into the plugin's string tables
+(Strings\\<plugin>_<language>.STRINGS), not the text. An override plugin that isn't localized itself would show
+those 4 bytes as the name. So an output plugin whose source is localized is localized too, and gets string tables of
+its own with the source's entries for those IDs, in every language the source ships (see localized_strings)."""
+import os
 import struct
 import zlib
 
@@ -19,22 +26,34 @@ from headparts import _subrecords, _zstr, COMPRESSED, DELETED
 FEMALE = 0x01          # ACBS flags
 USE_TRAITS = 0x0001    # ACBS template flags: looks come from the template
 ESL = 0x200            # TES4 flag: light plugin
+LOCALIZED = 0x80       # TES4 flag: text fields hold string table IDs
+STRING_TABLES = ("strings", "dlstrings", "ilstrings")
+LSTRING_FIELDS = {b"FULL", b"SHRT"}    # an NPC_'s localized fields, both in the .STRINGS table
+
+
+def _header(f):
+    """(masters, offset past the TES4 record, TES4 flags), or (None, 0, 0) for a file that isn't a plugin."""
+    hdr = f.read(24)
+    if hdr[:4] != b"TES4":
+        return None, 0, 0
+    size, flags = struct.unpack_from("<II", hdr, 4)
+    body = f.read(size)
+    return [_zstr(v) for t, v in _subrecords(body) if t == b"MAST"], 24 + size, flags
 
 
 def _masters(f):
-    hdr = f.read(24)
-    if hdr[:4] != b"TES4":
-        return None, 0
-    size = struct.unpack_from("<I", hdr, 4)[0]
-    body = f.read(size)
-    return [_zstr(v) for t, v in _subrecords(body) if t == b"MAST"], 24 + size
+    masters, pos, _ = _header(f)
+    return masters, pos
 
 
-def _npc_records(path, sig=b"NPC_"):
-    """(masters, [(raw formid, header, body)]) for every record of type `sig` in the plugin."""
+def _npc_records(path, sig=b"NPC_", flags_out=None):
+    """(masters, [(raw formid, header, body)]) for every record of type `sig` in the plugin. `flags_out`, a list,
+    gets the plugin's TES4 flags."""
     out = []
     with open(path, "rb") as f:
-        masters, pos = _masters(f)
+        masters, pos, flags = _header(f)
+        if flags_out is not None:
+            flags_out.append(flags)
         if masters is None:
             return [], out
         f.seek(0, 2)
@@ -59,16 +78,18 @@ def _npc_records(path, sig=b"NPC_"):
 
 def load_winners(plugins, wanted):
     """plugins: [(name, path)] in load order; wanted: {(defining plugin lower, object id)}.
-    Returns {key: winner} where winner = {plugin, masters, header, body}."""
+    Returns {key: winner} where winner = {plugin, masters, header, body, localized}."""
     win = {}
     for name, path in plugins:
-        masters, recs = _npc_records(path)
+        flags = []
+        masters, recs = _npc_records(path, flags_out=flags)
         for fid, hdr, body in recs:
             idx = fid >> 24
             owner = masters[idx] if idx < len(masters) else name
             key = (owner.lower(), fid & 0xFFFFFF)
             if key in wanted:
-                win[key] = {"plugin": name, "masters": masters, "header": hdr, "body": body}
+                win[key] = {"plugin": name, "masters": masters, "header": hdr, "body": body,
+                            "localized": bool(flags and flags[0] & LOCALIZED)}
     return win
 
 
@@ -175,13 +196,88 @@ def _sub(typ, data):
     return typ + struct.pack("<H", len(data)) + data
 
 
-def write_plugin(path, masters, records, author="hph_smp_tool.py"):
-    """An ESL-flagged plugin of NPC_ overrides. records: [(header, body)], body uncompressed."""
+# ---------------------------------------------------------------- string tables (localized plugins)
+
+def read_string_table(data, ext):
+    """{id: raw bytes, without the terminating NUL} of a .STRINGS / .DLSTRINGS / .ILSTRINGS file. In .STRINGS an
+    entry is NUL-terminated; in the other two it has a 4-byte length first."""
+    count, size = struct.unpack_from("<II", data, 0)
+    base = 8 + 8 * count
+    out = {}
+    for i in range(count):
+        sid, off = struct.unpack_from("<II", data, 8 + 8 * i)
+        p = base + off
+        if ext == "strings":
+            end = data.find(b"\0", p)
+            out[sid] = data[p:end if end >= 0 else len(data)]
+        else:
+            n = struct.unpack_from("<I", data, p)[0]
+            out[sid] = data[p + 4:p + 4 + n].split(b"\0", 1)[0]
+    return out
+
+
+def write_string_table(entries, ext):
+    """The bytes of a string table file holding `entries` ({id: raw bytes}), sorted by ID."""
+    directory, blob = [], bytearray()
+    for sid in sorted(entries):
+        directory.append(struct.pack("<II", sid, len(blob)))
+        text = entries[sid] + b"\0"
+        blob += text if ext == "strings" else struct.pack("<I", len(text)) + text
+    return struct.pack("<II", len(entries), len(blob)) + b"".join(directory) + bytes(blob)
+
+
+def lstring_ids(body):
+    """The string table IDs an NPC_ body's localized fields (FULL, SHRT) hold; 0 means no text."""
+    return {struct.unpack_from("<I", v)[0] for t, v in _subrecords(body) if t in LSTRING_FIELDS and len(v) == 4} - {0}
+
+
+def localized_strings(g, plugin, bodies):
+    """{language: {id: raw bytes}}: the source plugin's .STRINGS entries for the IDs in `bodies`, for every language
+    the load order has tables of (loose files win over archives; the base game's are in Skyrim - Interface.bsa).
+    An ID a language's table lacks is left out, as the game would show it blank. {} when the plugin has no tables."""
+    want = set().union(*(lstring_ids(b) for b in bodies)) if bodies else set()
+    stem = os.path.splitext(plugin)[0].lower() + "_"
+    found = {}                                                 # language -> bytes, the copy the game uses
+    archives = list(getattr(g, "bsas", []))
+    extra = g.find("Skyrim - Interface.bsa") if hasattr(g, "find") else None
+    if extra and extra not in archives:
+        archives.insert(0, extra)
+    for p in archives:                                         # later archives win
+        for key in g.bsa(p).files:
+            name = key.rsplit("\\", 1)[-1]
+            if key.startswith("strings\\") and name.startswith(stem) and name.endswith(".strings"):
+                found[name[len(stem):-len(".strings")]] = (p, key)
+    for key, path in g.walk("strings").items():                # loose files win
+        name = key.rsplit("\\", 1)[-1]
+        if name.startswith(stem) and name.endswith(".strings"):
+            found[name[len(stem):-len(".strings")]] = path
+    out = {}
+    for lang, src in sorted(found.items()):
+        data = g.read_archived(*src) if isinstance(src, tuple) else src.read_bytes()
+        table = read_string_table(data, "strings")
+        out[lang] = {sid: table[sid] for sid in want if sid in table}
+    return out
+
+
+def strings_for(g, winner, bodies):
+    """The `strings` argument of write_plugin for override records copied from `winner`'s plugin: None when that
+    plugin isn't localized, else its entries for the records' names (an empty English set when it ships no tables,
+    so the game finds the files it looks for and shows the names blank, as it does for the source)."""
+    if not winner.get("localized"):
+        return None
+    return localized_strings(g, winner["plugin"], bodies) or {"english": {}}
+
+
+def write_plugin(path, masters, records, author="hph_smp_tool.py", strings=None):
+    """An ESL-flagged plugin of NPC_ overrides. records: [(header, body)], body uncompressed. With `strings`
+    ({language: {id: raw bytes}}, see localized_strings) the plugin is localized, and its string tables are written
+    to Strings\\ beside it (an empty .DLSTRINGS and .ILSTRINGS too: the game reads all three)."""
     hedr = struct.pack("<fII", 1.71, len(records) + 1, 0x800)
     tes4 = _sub(b"HEDR", hedr) + _sub(b"CNAM", author.encode("cp1252") + b"\0")
     for m in masters:
         tes4 += _sub(b"MAST", m.encode("cp1252") + b"\0") + _sub(b"DATA", b"\0" * 8)
-    head = struct.pack("<4sIIIIHH", b"TES4", len(tes4), ESL, 0, 0, 44, 0) + tes4
+    head = struct.pack("<4sIIIIHH", b"TES4", len(tes4), ESL | (LOCALIZED if strings is not None else 0),
+                       0, 0, 44, 0) + tes4
     recs = b""
     for hdr, body in records:
         typ, _, flags, fid, vc, ver, unk = struct.unpack("<4sIIIIHH", hdr)
@@ -189,3 +285,11 @@ def write_plugin(path, masters, records, author="hph_smp_tool.py"):
     grup = struct.pack("<4sI4sIII", b"GRUP", 24 + len(recs), b"NPC_", 0, 0, 0) + recs
     with open(path, "wb") as f:
         f.write(head + grup)
+    if strings is not None:
+        folder = os.path.join(os.path.dirname(os.fspath(path)), "Strings")
+        os.makedirs(folder, exist_ok=True)
+        stem = os.path.splitext(os.path.basename(os.fspath(path)))[0]
+        for lang, entries in strings.items():
+            for ext in STRING_TABLES:
+                with open(os.path.join(folder, f"{stem}_{lang}.{ext}"), "wb") as f:
+                    f.write(write_string_table(entries if ext == "strings" else {}, ext))
