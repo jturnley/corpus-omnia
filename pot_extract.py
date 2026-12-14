@@ -12,9 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 _INTEGRUM = [ROOT / "corpus_integrum.py"]
+_OMNIA = ("gui.py", "omnia_cli.py", "corpus_omnia_cli.py")
 DOMAINS = {
-    "corpus_omnia": [ROOT / "gui.py"] + sorted((ROOT / "ui").glob("*.py")),
-    "corpus_renovatum": [p for p in sorted(ROOT.glob("*.py")) if p.name != "gui.py" and p not in _INTEGRUM],
+    "corpus_omnia": [ROOT / n for n in _OMNIA] + sorted((ROOT / "ui").glob("*.py")),
+    "corpus_renovatum": [p for p in sorted(ROOT.glob("*.py")) if p.name not in _OMNIA and p not in _INTEGRUM],
     "hph_male_plus": sorted((ROOT / "hph_male_plus").glob("*.py")),
     "corpus_integrum": _INTEGRUM + sorted((ROOT / "integrum").glob("*.py")),
 }

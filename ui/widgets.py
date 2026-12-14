@@ -94,7 +94,7 @@ class Switch(QAbstractButton):
         p.setBrush(track)
         p.drawRoundedRect(r, 10, 10)
         x = r.left() + 3 + self._pos * (r.width() - 20)
-        knob = QColor("#ffffff")
+        knob = QColor(theme.C["gold"] if on else "#ffffff")      # gold on crimson, as the theme
         if not self.isEnabled():
             knob.setAlphaF(0.7)
         p.setBrush(knob)

@@ -124,8 +124,11 @@ def _process(task):
 
 KEPT = "unchanged since the last run, kept"     # the report's detail for a head reused by incremental.Reuse
 
+PROG = None    # the command name in usage lines; Corpus Omnia's command line sets "corpus-omnia"
+
+
 def parse_args(argv=None):
-    ap = argparse.ArgumentParser(description=tr("Upgrades women's NPC FaceGen heads built on High Poly Head. It reads "
+    ap = argparse.ArgumentParser(prog=PROG, description=tr("Upgrades women's NPC FaceGen heads built on High Poly Head. It reads "
                                                 "your load order, never changes an existing file, and writes an "
                                                 "output mod and a report."))
     ap.add_argument("mode", choices=["smp", "hphp", "both"],
@@ -136,7 +139,8 @@ def parse_args(argv=None):
     src.add_argument("--data", help=tr("The Skyrim Data folder, for Vortex or a game with no mod manager. With "
                                        "Vortex, deploy your mods first: what Vortex has deployed is what is read."))
     ap.add_argument("--profile", help=tr("The MO2 profile. Default: the one selected in MO2."))
-    ap.add_argument("--out", help=tr("The output mod folder. Default with --mo2: <MO2>\\mods\\{name}.")
+    ap.add_argument("--out", help=tr("The output mod folder. Default: <MO2>\\mods\\{name} with --mo2, "
+                                     "Documents\\Corpus Omnia\\{name} with --data.")
                     .format(name=OUTPUT_MOD))
     ap.add_argument("--exclude", action="append", default=[],
                     help=tr("Ignore MO2 mods whose names start with this text."))
@@ -320,8 +324,9 @@ def require(g, rel, mod):
 def main(argv=None):
     a = parse_args(argv)
     t0 = time.time()
-    if not a.out and not a.mo2:
-        raise ToolError(tr("--out is needed with --data: choose a folder for the output mod."))
+    if not a.out and not a.mo2:             # as the window does: Documents\Corpus Omnia, to install from there
+        a.out = str(outdir.default_output(None, OUTPUT_MOD))
+        print(tr("The output mod goes to {folder} (--out chooses another folder).").format(folder=a.out))
     excl = [OUTPUT_MOD, *outdir.LEGACY_NAMES] + ([Path(a.out).name] if a.out else []) + a.exclude
     a.vanilla = a.vanilla and a.mode != "smp"
     print(tr("Reading the load order…"))
@@ -804,6 +809,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                  "NPC or head mods, with the output mod disabled and deployed.").format(folder=out))
     elif g.manager == "data":
         say_data_install(out, g.game_data)
+    if not a.dry_run:
+        print(tr("If you use PGPatcher, enable its output again and re-run it, so it patches the new heads."))
     if g.ambiguous:
         print(trn("With Vortex, {n} file that a left-out mod deployed is also in several other mods, and no "
                   "deployment showed which of them wins, so the first by name was read. For an exact result, "

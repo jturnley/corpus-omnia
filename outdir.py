@@ -15,6 +15,27 @@ import os
 import shutil
 from pathlib import Path
 
+
+def documents():
+    """The user's Documents folder, wherever Windows keeps it (OneDrive included)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:   # CSIDL_PERSONAL
+            return Path(buf.value)
+    except (AttributeError, OSError):
+        pass
+    return Path.home() / "Documents"
+
+
+def default_output(mods_dir, name):
+    """Where an output mod goes by default, for the window and the command line alike: in MO2's mods folder
+    (mods_dir, None for Vortex or no mod manager); otherwise in Documents\\Corpus Omnia, to install from there.
+    Vortex's staging folder is never written to: Vortex keeps its own list of mods and wouldn't know about a folder
+    added behind its back."""
+    return Path(mods_dir) / name if mods_dir else documents() / "Corpus Omnia" / name
+
 DEFAULT_NAME = "Corpus Renovatum Output"
 LEGACY_NAMES = ("HPHP_Tool_Output",                                # 2.x
                 "HPH_SMP_Head_Output", "HPH_Male_Plus_Output")     # the two outputs before 2.0.0

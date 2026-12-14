@@ -1,18 +1,14 @@
-"""Entry point of Corpus Omnia (and of the packaged exe).
+"""Entry point of Corpus Omnia.exe, the window: Corpus Omnia's overview and settings, and a tab for each tool.
 
-With no arguments it opens the window: Corpus Omnia's overview and settings, and a tab for each tool. With arguments
-it runs one tool without the window:
-    Corpus Omnia.exe both --mo2 ... --out ...          Corpus Renovatum, women's heads (smp | hphp | both)
-    Corpus Omnia.exe men --mo2 ... [--facegen]         Corpus Renovatum, the male HPH+ head and men's NPC heads
-    Corpus Omnia.exe integrum <step> --mo2 ...         Corpus Integrum, one step (see corpus_integrum.py)
-The exe has no console, so command-line output goes to corpus_omnia.log in %TEMP%."""
+Everything it does can also be done from the command line with corpus-omnia.exe (corpus_omnia_cli.py), which prints
+to the terminal; "corpus-omnia --help" lists the commands (see omnia_cli.py). Corpus Omnia.exe given arguments runs
+the same commands, but it has no console, so their output goes to corpus_omnia.log in %TEMP%."""
 import multiprocessing
 import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import corpus_renovatum as tool  # noqa: E402
 
 APP = "Corpus Omnia"
 
@@ -23,17 +19,8 @@ def cli(argv):
         log = open(Path(os.environ.get("TEMP", ".")) / "corpus_omnia.log", "w", encoding="utf-8")
         sys.stdout = sys.stderr = log
     try:
-        if argv[0] == "men":
-            from hph_male_plus import cli as male
-            return male.main(argv[1:])
-        if argv[0] == "integrum":
-            import corpus_integrum
-            return corpus_integrum.main(argv[1:])
-        tool.main(argv)
-        return 0
-    except tool.ToolError as e:
-        print(f"ERROR: {e}")
-        return 1
+        import omnia_cli
+        return omnia_cli.main(argv)
     finally:
         if log:
             log.close()

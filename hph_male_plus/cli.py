@@ -16,19 +16,23 @@ from .i18n import tr, trn
 OUTPUT_MOD = "Corpus Renovatum Output"   # outdir.DEFAULT_NAME: shared with the women's side
 
 
+PROG = "hph_male_plus"     # the name in usage lines; Corpus Omnia's command line sets "corpus-omnia men"
+
+
 def build_parser():
     ap = argparse.ArgumentParser(
-        prog="hph_male_plus",
+        prog=PROG,
         description=tr("Generates a male High Poly Head+ from your installed HPH+ and High Poly Head."))
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--mo2", metavar=tr("FOLDER"),
                      help=tr("The MO2 instance folder (the one containing ModOrganizer.ini)."))
     src.add_argument("--data", metavar=tr("FOLDER"),
-                     help=tr("A Skyrim Data folder (Vortex or a manual install), read instead of MO2. Needs --out."))
+                     help=tr("A Skyrim Data folder (Vortex or a manual install), read instead of MO2."))
     ap.add_argument("--profile", metavar=tr("NAME"),
                     help=tr("The MO2 profile to read. Default: MO2's selected profile."))
     ap.add_argument("--out", metavar=tr("FOLDER"),
-                    help=tr("The output mod folder. Default: <MO2>\\mods\\{name}.").format(name=OUTPUT_MOD))
+                    help=tr("The output mod folder. Default: <MO2>\\mods\\{name} with --mo2, "
+                         "Documents\\Corpus Omnia\\{name} with --data.").format(name=OUTPUT_MOD))
     ap.add_argument("--dry-run", action="store_true",
                     help=tr("Show what would be written without writing anything."))
     ap.add_argument("--hph-tool", metavar=tr("FOLDER"),
@@ -179,14 +183,15 @@ def _main(argv, run):
         print(tr("No Skyrim.esm was found in {folder}, so it isn't a Skyrim Data folder.").format(folder=a.data),
               file=sys.stderr)
         return 2
-    if a.data and not a.out:
-        print(tr("--out is needed with --data: choose a folder for the output mod."), file=sys.stderr)
-        return 2
     try:
         tool = hph_tool_path(a.hph_tool)
     except FileNotFoundError as e:
         print(tr("Corpus Renovatum's source wasn't found at {folder}.").format(folder=e.args[0]), file=sys.stderr)
         return 2
+    if a.data and not a.out:                # as the window does: Documents\Corpus Omnia, to install from there
+        import outdir
+        a.out = str(outdir.default_output(None, OUTPUT_MOD))
+        print(tr("The output mod goes to {folder} (--out chooses another folder).").format(folder=a.out))
     from . import build, plugin, morphs, sources
     if (a.smp or a.vanilla or a.only) and not a.facegen:
         print(tr("--smp, --vanilla and --only only work together with --facegen."), file=sys.stderr)

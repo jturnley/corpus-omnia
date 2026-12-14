@@ -295,6 +295,7 @@ class GameFiles:
         overwrite = Path((setting("overwrite_directory") or str(base / "overwrite")).replace("%BASE_DIR%", str(base)))
         prof = Path((setting("profiles_directory") or str(base / "profiles")).replace("%BASE_DIR%", str(base))) / profile
         self.mods_dir = mods_dir
+        self.profile, self.profiles_dir = profile, prof.parent
         excl = [e.lower() for e in exclude_mods]
         mods = []
         self.enabled_roots = [("<overwrite>", overwrite)]      # every enabled mod, exclusions or not

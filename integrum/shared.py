@@ -7,6 +7,13 @@ import sys
 from pathlib import Path
 
 FROZEN = getattr(sys, "frozen", False)
+
+
+def default_work():
+    """The folder for intermediate files, shared by the window and the command line."""
+    import os
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
+    return Path(base) / "Corpus Omnia" / "Corpus Integrum work"
 HPH_TOOL = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 
 # Corpus Renovatum's output mod, then its 2.x name (until the user renames it in MO2)

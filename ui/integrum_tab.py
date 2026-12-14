@@ -3,7 +3,6 @@ options) and Run. The game and profile, PyNifly and the worker count come from C
 
 The steps run one after another on a thread through corpus_integrum.main, as the command line does, and stop at the
 first that fails. Step names are the command line's English keys; only their display is translated."""
-import os
 import sys
 import traceback
 from pathlib import Path
@@ -15,15 +14,14 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLineEdit
 
 import corpus_integrum as cli
 from integrum import __version__
+from integrum.pipeline import ORDER as STEPS, OUTPUT_MOD    # shared with the command line
 
 from .i18n import noop, tr
 from .shell import Page, Section
 from .widgets import Banner, Card, OptionRow, PathField, field_row, label
 from .worker import DONE, FAILED, _Stream
 
-OUTPUT_MOD = "Corpus Integrum Output"
-# The order they run in (the guide's "Steps"); each needs what the ones before it wrote into the work folder.
-STEPS = ("corpus", "vanilla", "model", "mapping", "survey", "generate", "bake", "check")
+# STEPS: the order they run in (the guide's "Steps"); each needs what the ones before it wrote into the work folder.
 TITLES = {
     "corpus": noop("Collect the corpus"),
     "vanilla": noop("Pair the game's own faces"),
@@ -39,8 +37,8 @@ PAGE_RUN = 2
 
 
 def default_work():
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home())
-    return str(Path(base) / "Corpus Omnia" / "Corpus Integrum work")
+    from integrum.shared import default_work as shared
+    return str(shared())
 
 
 class StepWorker(QThread):

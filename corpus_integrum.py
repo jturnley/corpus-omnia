@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from integrum import __version__, pipeline  # noqa: E402
 from integrum.i18n import tr  # noqa: E402
+from integrum.shared import default_work  # noqa: E402
 
 HELP = {
     "survey": tr("List the NPCs that have no face from an overhaul you trust."),
@@ -24,9 +25,11 @@ HELP = {
     "check": tr("Check the output against the plugins and write the report."),
 }
 
+PROG = "corpus_integrum"   # the name in usage lines; Corpus Omnia's command line sets "corpus-omnia integrum"
+
 
 def parser():
-    p = argparse.ArgumentParser(prog="corpus_integrum", description=tr(
+    p = argparse.ArgumentParser(prog=PROG, description=tr(
         "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."))
     p.add_argument("--version", action="version", version=f"corpus_integrum {__version__}")
     sub = p.add_subparsers(dest="step", required=True)
@@ -40,8 +43,12 @@ def parser():
         s.add_argument("--renovatum", type=Path, help=tr(
             "Corpus Renovatum's output folder, whose reports and heads are read. The default is the mod named "
             "Corpus Renovatum Output (or HPHP_Tool_Output) in the mods folder, which only MO2 and Vortex have."))
-        s.add_argument("--work", type=Path, default=Path("work"), help=tr("The folder for intermediate files."))
-        s.add_argument("--out", type=Path, help=tr("The output mod folder. The default is Corpus Integrum Output in the work folder."))
+        s.add_argument("--work", type=Path, default=default_work(), help=tr(
+            "The folder for intermediate files. The default is %LOCALAPPDATA%\\Corpus Omnia\\Corpus Integrum work, "
+            "which the window uses too.").replace("%", "%%"))
+        s.add_argument("--out", type=Path, help=tr(
+            "The output mod folder. The default is <MO2>\\mods\\Corpus Integrum Output with --mo2, else "
+            "Documents\\Corpus Omnia\\Corpus Integrum Output."))
         s.add_argument("--skqe", type=Path, help=tr(
             "SkQE's plugin database (skyrim.db), which the NPC records are read from. The default is the SKQE_DB "
             "environment variable, else SkQE's own folder."))
@@ -73,6 +80,15 @@ def parser():
     return p
 
 
+def default_out(args):
+    import outdir
+    mods = None
+    if args.mo2:
+        from integrum.shared import hph
+        mods = hph("gamefiles").GameFiles(mo2=str(args.mo2), profile=args.profile).mods_dir
+    return outdir.default_output(mods, pipeline.OUTPUT_MOD)
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     from integrum import records
@@ -80,6 +96,9 @@ def main(argv=None):
     if args.skqe:
         records.SKQE_DB = args.skqe
     try:
+        if args.step == "bake" and args.out is None:    # where the window puts it: see outdir.default_output
+            args.out = default_out(args)
+            print(tr("The output mod goes to {folder} (--out chooses another folder).").format(folder=args.out))
         pipeline.STEPS[args.step](args)
     except NoSource:
         print(tr("Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."),
