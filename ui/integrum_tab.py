@@ -62,8 +62,12 @@ class StepWorker(QThread):
                 self.step.emit(i, name)
                 try:
                     rc = cli.main(argv)
-                except SystemExit as e:
-                    rc = e.code if isinstance(e.code, int) else 1
+                except SystemExit as e:             # argparse, or a step stopping with its (translated) reason
+                    if isinstance(e.code, int) or e.code is None:
+                        rc = e.code or 0
+                    else:
+                        print(e.code, file=sys.stderr)
+                        rc = 1
                 except Exception:  # noqa: BLE001 (shown to the user, with the traceback in the log)
                     traceback.print_exc()
                     rc = 1

@@ -158,6 +158,11 @@ def test_default_output_matches_the_window():
     assert outdir.default_output(None, "X") == outdir.documents() / "Corpus Omnia" / "X"
 
 
+def test_a_step_that_stops_says_why():
+    rc, out, err = run(["integrum", "model", "--min-group-size", "5", "--work", "nowhere"])
+    assert rc == 1 and "--min-group-size must be 10 or more." in err, (rc, out, err)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
