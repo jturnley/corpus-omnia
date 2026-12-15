@@ -37,6 +37,7 @@ class Found:
     plugins_txt: str = None     # the load order read
     profile: str = None         # MO2: the profile read, and every profile there is
     profiles: list = field(default_factory=list)
+    enabled: list = field(default_factory=list)    # the enabled mods, highest priority first (MO2, Vortex)
     error: str = None
 
     @property
@@ -54,6 +55,7 @@ def detect(mo2=None, profile=None, data=None):
         return r
     r.mods_dir = str(g.mods_dir) if g.mods_dir else None
     r.manager = g.manager
+    r.enabled = [n for n, _ in g.enabled_roots] if g.mods_dir else []
     r.plugins_txt = str(g.plugins_txt) if g.plugins_txt else None
     if g.manager == "mo2":
         r.profile = g.profile

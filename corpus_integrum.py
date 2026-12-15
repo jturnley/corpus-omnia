@@ -75,6 +75,28 @@ def parser():
             if name == "model":
                 s.add_argument("--keep-variance", type=float, default=0.98,
                                help=tr("The share of the corpus's variation the model keeps."))
+    text = tr("List your installed mods with how many faces each gives the corpus, or add and remove mods in the "
+              "corpus list. Not a step: it runs only when named.")
+    m = sub.add_parser("mods", help=text, description=text)
+    src = m.add_mutually_exclusive_group()
+    src.add_argument("--mo2", type=Path, help=tr("The MO2 instance folder."))
+    src.add_argument("--data", type=Path, help=tr(
+        "The Skyrim Data folder, with Vortex. Choosing mods by name needs Mod Organizer 2 or Vortex."))
+    m.add_argument("--profile", help=tr("The MO2 profile to read. The default is the profile MO2 has selected."))
+    m.add_argument("--renovatum", type=Path, help=tr(
+        "Corpus Renovatum's output folder, whose reports give the face counts. The default is found in the mods "
+        "folder."))
+    m.add_argument("--corpus", type=Path, default=Path("corpus.toml"), help=tr(
+        "The corpus list to show or change; --add makes it when it doesn't exist."))
+    m.add_argument("--search", metavar=tr("TEXT"), help=tr("Only list mods whose name contains this text."))
+    m.add_argument("--with-faces", action="store_true", help=tr("Only list mods with faces to learn from."))
+    m.add_argument("--add", nargs="+", default=[], metavar=tr("MOD"), help=tr(
+        "Put these mods in the corpus list, by their names as MO2 or Vortex shows them."))
+    m.add_argument("--add-matching", nargs="+", default=[], metavar=tr("TEXT"), help=tr(
+        "Put every installed mod whose name contains this text in the corpus list (with --with-faces, only those "
+        "with faces to learn from)."))
+    m.add_argument("--remove", nargs="+", default=[], metavar=tr("MOD"), help=tr(
+        "Take these mods out of the corpus list."))
     return p
 
 
@@ -90,13 +112,16 @@ def default_out(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     from integrum.shared import NoModsFolder, NoSource
-    if args.skqe:
+    if getattr(args, "skqe", None):
         print(tr("--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."),
               file=sys.stderr)
     try:
         if args.step == "bake" and args.out is None:    # where the window puts it: see outdir.default_output
             args.out = default_out(args)
             print(tr("The output mod goes to {folder} (--out chooses another folder).").format(folder=args.out))
+        if args.step == "mods":
+            from integrum import corpuslist
+            return corpuslist.run(args)
         pipeline.STEPS[args.step](args)
     except NoSource:
         print(tr("Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."),

@@ -35,24 +35,68 @@ msgstr ""
 msgid "Check the output against the plugins and write the report."
 msgstr ""
 
+#: corpus_integrum.py:78
+msgid "List your installed mods with how many faces each gives the corpus, or add and remove mods in the corpus list. Not a step: it runs only when named."
+msgstr ""
+
 #: corpus_integrum.py:32
 msgid "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."
 msgstr ""
 
-#: corpus_integrum.py:94
-msgid "--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."
+#: corpus_integrum.py:82 corpus_integrum.py:39
+msgid "The MO2 instance folder."
 msgstr ""
 
-#: corpus_integrum.py:39
-msgid "The MO2 instance folder."
+#: corpus_integrum.py:83
+msgid "The Skyrim Data folder, with Vortex. Choosing mods by name needs Mod Organizer 2 or Vortex."
+msgstr ""
+
+#: corpus_integrum.py:85 corpus_integrum.py:42
+msgid "The MO2 profile to read. The default is the profile MO2 has selected."
+msgstr ""
+
+#: corpus_integrum.py:86
+msgid "Corpus Renovatum's output folder, whose reports give the face counts. The default is found in the mods folder."
+msgstr ""
+
+#: corpus_integrum.py:89
+msgid "The corpus list to show or change; --add makes it when it doesn't exist."
+msgstr ""
+
+#: corpus_integrum.py:91 corpus_integrum.py:95
+msgid "TEXT"
+msgstr ""
+
+#: corpus_integrum.py:91
+msgid "Only list mods whose name contains this text."
+msgstr ""
+
+#: corpus_integrum.py:92
+msgid "Only list mods with faces to learn from."
+msgstr ""
+
+#: corpus_integrum.py:93 corpus_integrum.py:98
+msgid "MOD"
+msgstr ""
+
+#: corpus_integrum.py:93
+msgid "Put these mods in the corpus list, by their names as MO2 or Vortex shows them."
+msgstr ""
+
+#: corpus_integrum.py:95
+msgid "Put every installed mod whose name contains this text in the corpus list (with --with-faces, only those with faces to learn from)."
+msgstr ""
+
+#: corpus_integrum.py:98
+msgid "Take these mods out of the corpus list."
+msgstr ""
+
+#: corpus_integrum.py:116
+msgid "--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."
 msgstr ""
 
 #: corpus_integrum.py:40
 msgid "The Skyrim Data folder, for Vortex or a game with no mod manager. With Vortex, deploy your mods first."
-msgstr ""
-
-#: corpus_integrum.py:42
-msgid "The MO2 profile to read. The default is the profile MO2 has selected."
 msgstr ""
 
 #: corpus_integrum.py:43
@@ -71,11 +115,11 @@ msgstr ""
 msgid "How many heads to work on at once. The default is every logical CPU but two, so the system stays responsive; 1 does everything in this process."
 msgstr ""
 
-#: corpus_integrum.py:102
+#: corpus_integrum.py:127
 msgid "Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."
 msgstr ""
 
-#: corpus_integrum.py:106
+#: corpus_integrum.py:131
 msgid "This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla head, each as a folder (kind = \"folder\" with its path)."
 msgstr ""
 
@@ -123,11 +167,11 @@ msgstr ""
 msgid "The share of the corpus's variation the model keeps."
 msgstr ""
 
-#: corpus_integrum.py:99
+#: corpus_integrum.py:121
 msgid "The output mod goes to {folder} (--out chooses another folder)."
 msgstr ""
 
-#: corpus_integrum.py:111
+#: corpus_integrum.py:136
 msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
 msgstr ""
 
@@ -242,6 +286,86 @@ msgstr[1] ""
 #: integrum/corpus.py:265 integrum/vanilla.py:184
 msgid "Skipped {n} head: {reason}."
 msgid_plural "Skipped {n} heads: {reason}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:51
+msgid "{path} can't be used as a corpus list: its mod entries aren't [[mod]] tables."
+msgstr ""
+
+#: integrum/corpuslist.py:52
+msgid "{path} can't be used as a corpus list: a [[mod]] entry has no name."
+msgstr ""
+
+#: integrum/corpuslist.py:53
+msgid "{path} can't be used as a corpus list: it isn't saved as UTF-8 text."
+msgstr ""
+
+#: integrum/corpuslist.py:54
+msgid "{path} can't be used as a corpus list: it isn't valid TOML ({detail})."
+msgstr ""
+
+#: integrum/corpuslist.py:55
+msgid "{path} wasn't changed: it couldn't be edited safely. Add or remove its [[mod]] entries by hand."
+msgstr ""
+
+#: integrum/corpuslist.py:57
+msgid "{path} couldn't be saved ({detail})."
+msgstr ""
+
+#: integrum/corpuslist.py:286
+msgid "{mod} (not installed)"
+msgstr ""
+
+#: integrum/corpuslist.py:288
+msgid "{mod} (disabled in this profile)"
+msgstr ""
+
+#: integrum/corpuslist.py:290
+msgid "{mod} ({n} face)"
+msgid_plural "{mod} ({n} faces)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:344
+msgid "Not in the corpus list, so not removed: {mods}"
+msgstr ""
+
+#: integrum/corpuslist.py:352
+msgid "{path} already lists these mods, so it wasn't changed."
+msgstr ""
+
+#: integrum/corpuslist.py:357
+msgid "{path} now lists {n} mod."
+msgid_plural "{path} now lists {n} mods."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:326
+msgid "{path} lists {n} mod, marked [x]."
+msgid_plural "{path} lists {n} mods, marked [x]."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:335
+msgid "{mod} isn't one of your mods. Check its name with the mods command (it must match MO2's left pane or Vortex's staging folder)."
+msgstr ""
+
+#: integrum/corpuslist.py:326
+msgid "{n} mod shown."
+msgid_plural "{n} mods shown."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:356
+msgid "{n} mod removed."
+msgid_plural "{n} mods removed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:355
+msgid "{n} mod added."
+msgid_plural "{n} mods added."
 msgstr[0] ""
 msgstr[1] ""
 
