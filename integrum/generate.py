@@ -91,10 +91,12 @@ def _generate_one(task):
     from .mapping import FaceMapping
     from .records import base_race
     from .seed import npc_rng
+    from .fingerprint import stamp
     t, map_file, style, scale = task
-    if map_file not in _MAPS:
-        _MAPS[map_file] = FaceMapping.load(map_file)
-    m = _MAPS[map_file]
+    at = (map_file, tuple(stamp(map_file) or ()))      # a refit file is loaded again, also in a long-lived process
+    if at not in _MAPS:
+        _MAPS[at] = FaceMapping.load(map_file)
+    m = _MAPS[at]
     plugin, oid = t["form"].split(":")
     try:
         donor = donor_face(t["src"]) if (m.use_vanilla or m.delta) else None
@@ -112,10 +114,16 @@ def run(args):
     """New face per survey target: the mapping's prediction from the record (weight, mod style, and for a delta or
     vanilla mapping the NPC's current face) plus detail drawn from its residual model with the NPC's own seed
     (SCOPE.md, step 4). An NPC the corpus itself has a face for keeps that face, carried onto HPH+, unless
-    --remake-corpus-npcs. Writes work/generate/. Faces are made on every core (--workers)."""
+    --remake-corpus-npcs. Writes work/generate/. Faces are made on every core (--workers).
+
+    A face whose inputs haven't changed since the last run (its fingerprint: the mapping's numbers or the corpus
+    face, the record values, the options, and the stamp of the head it starts from) is kept as it is, unless
+    --rebuild-all; faces of NPCs that are no longer targets are deleted from work/generate."""
     import json
 
+    from .fingerprint import GENERATE_VERSION, array_digest, digest, npz_digest, same_file, stamp
     from .i18n import tr, trn
+    from .mapping import FaceMapping
     from .parallel import pimap
 
     work = Path(args.work)
@@ -124,32 +132,72 @@ def run(args):
     out.mkdir(parents=True, exist_ok=True)
     style, scale = getattr(args, "style", "blend"), getattr(args, "detail", 1.0)
     keep = {} if getattr(args, "remake_corpus_npcs", False) else corpus_faces(work)
-    slots, make = [], []                  # survey order: a kept entry, or the index of a face to make
+    prev = {}
+    if not getattr(args, "rebuild_all", False):
+        try:
+            prev = {e["form"]: e for e in json.loads((out / "generate.json").read_text(encoding="utf-8"))["targets"]
+                    if e.get("key")}
+        except (OSError, ValueError, KeyError, TypeError):
+            prev = {}
+    maps = {}
+
+    def mapping_info(name):                       # (numbers' digest, reads the NPC's own face)
+        if name not in maps:
+            f = work / "mappings" / f"{name}.npz"
+            m = FaceMapping.load(f)
+            maps[name] = (npz_digest(f), bool(m.use_vanilla or m.delta))
+        return maps[name]
+
+    slots, make, reused = [], [], 0      # survey order: a finished entry, or the index of a face to make
     for t in survey["targets"]:
         plugin, oid = t["form"].split(":")
         name = f"{plugin.lower()}_{oid.upper()}.npy"
         if t["form"] in keep:
             face, mod = keep[t["form"]]
-            np.save(out / name, face.reshape(-1, 3).astype(np.float32))
-            slots.append({**t, "verts": name, "style": "corpus", "corpus_mod": mod, "detail": 0.0})
+            key = digest("corpus", GENERATE_VERSION, t["form"], array_digest({"face": face}), mod)
+            entry = {**t, "verts": name, "style": "corpus", "corpus_mod": mod, "detail": 0.0, "key": key}
+        else:
+            mdig, donor = mapping_info(t["mapping"])
+            key = digest("made", GENERATE_VERSION, t["form"], t.get("weight"), t.get("race"), t["mapping"], mdig,
+                         style, scale, t.get("src") if donor else None, stamp(t["src"]) if donor else None)
+            entry = {**t, "verts": name, "style": style, "detail": scale, "key": key}
+        old = prev.get(t["form"])
+        if old and old["key"] == key and old.get("verts") == name and same_file(out / name, old.get("verts_stamp")):
+            slots.append({**entry, "verts_stamp": old["verts_stamp"], "verts_digest": old.get("verts_digest")})
+            reused += 1
+        elif t["form"] in keep:
+            face = keep[t["form"]][0].reshape(-1, 3).astype(np.float32)
+            np.save(out / name, face)
+            slots.append({**entry, "verts_stamp": stamp(out / name), "verts_digest": array_digest({"verts": face})})
         else:
             slots.append(len(make))
-            make.append((t, name))
-    tasks = [(t, str(work / "mappings" / f"{t['mapping']}.npz"), style, scale) for t, _ in make]
+            make.append((t, name, entry))
+    tasks = [(t, str(work / "mappings" / f"{t['mapping']}.npz"), style, scale) for t, _, _ in make]
     made = []
-    for (face, why), (t, name) in zip(pimap(_generate_one, tasks, getattr(args, "workers", None),
-                                            progress=tr("Making faces")), make):
+    for (face, why), (t, name, entry) in zip(pimap(_generate_one, tasks, getattr(args, "workers", None),
+                                                   progress=tr("Making faces")), make):
         if face is None:
             print(why)
             made.append(None)
             continue
         np.save(out / name, face)
-        made.append({**t, "verts": name, "style": style, "detail": scale})
+        made.append({**entry, "verts_stamp": stamp(out / name), "verts_digest": array_digest({"verts": face})})
     done = [s if isinstance(s, dict) else made[s] for s in slots]
     done = [d for d in done if d is not None]
     (out / "generate.json").write_text(json.dumps({"targets": done}, indent=1), encoding="utf-8")
+    wanted = {d["verts"] for d in done}
+    gone = [f for f in out.glob("*.npy") if f.name not in wanted]
+    for f in gone:                                # this folder is the step's own: faces of former targets go
+        f.unlink()
     print(trn("Generated {n} face.", "Generated {n} faces.", len(done)).format(n=len(done)))
+    if reused:
+        print(trn("{n} of them was kept from the last run, since nothing it is made from changed.",
+                  "{n} of them were kept from the last run, since nothing they are made from changed.",
+                  reused).format(n=reused))
     kept = sum(1 for d in done if d["style"] == "corpus")
     if kept:
         print(trn("{n} of them is the corpus's own face for that NPC, carried onto HPH+.",
                   "{n} of them are the corpus's own faces for those NPCs, carried onto HPH+.", kept).format(n=kept))
+    if gone:
+        print(trn("Deleted {n} face of an NPC that is no longer a target.",
+                  "Deleted {n} faces of NPCs that are no longer targets.", len(gone)).format(n=len(gone)))

@@ -6,6 +6,7 @@ Corpus Renovatum's: the head is brought into HPH+'s frame through both shapes' s
 measured against Bethesda's own vanilla head mesh, and that sculpt is carried onto HPH+
 (hph_male_plus.facegen.male_vanilla_fit, for both sexes). Nothing is written to the game.
 """
+import json
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -162,6 +163,11 @@ def capture(args):
     vdir, pdir = work / "vanilla", work / "pairs"
     vdir.mkdir(parents=True, exist_ok=True)
     pdir.mkdir(parents=True, exist_ok=True)
+    try:                                         # the pairs the last run wrote: the only ones this run may delete
+        earlier = [n for n, s in json.loads((vdir / "summary.json").read_text(encoding="utf-8"))["groups"].items()
+                   if s.get("pairs")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        earlier = []
     summary = {}
     for name, grp in sorted(groups.items()):
         V = np.stack(grp["rows"])
@@ -180,6 +186,11 @@ def capture(args):
                 n_pairs = len(both)
         summary[name] = {"vanilla": len(V), "pairs": n_pairs}
         print(tr("{group}: {n} vanilla heads, {p} paired with a corpus head.").format(group=name, n=len(V), p=n_pairs))
+    import os
+    now = {os.path.normcase(n) for n, s in summary.items() if s["pairs"]}
+    for name in earlier:                         # a group the corpus no longer has: its old pairs mustn't be fitted
+        if os.path.normcase(name) not in now:
+            (pdir / f"{name}.npz").unlink(missing_ok=True)
     for key, n in skipped.items():
         print(trn("Skipped {n} head: {reason}.", "Skipped {n} heads: {reason}.", n).format(
             n=n, reason=tr(SKIP_TEXT.get(key, key))))

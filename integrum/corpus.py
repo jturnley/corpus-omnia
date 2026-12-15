@@ -308,7 +308,84 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
     return groups, skipped
 
 
+CORPUS_VERSION = 1     # raise when the way heads are read, grouped or aligned changes: the next run reads them all
+CACHE = "corpus.json"
+
+
+def _task_path(task):
+    """The head file a read_item task reads (None for a pack entry without one)."""
+    return task[1] if task[0] == "head" else task[-1]
+
+
+def reference_files(cfg, g):
+    """The files the corpus packs' heads are carried through, besides the heads themselves: the HPH+ heads, a COtR
+    pack's base TRIs, a Recast pack's plugin and patch files and the HPH reference meshes, and the base game's
+    archive the vanilla head comes from (folder packs). Their stamps are part of the corpus fingerprint."""
+    from .vanilla import BASE_BSA, HPHP_HEAD
+    packs = cfg.get("packs") or {}
+    if not packs:
+        return []
+    files = [g.find(HPHP_HEAD[s]) for s in ("F", "M")]
+    for pack in packs.values():
+        kind = pack.get("kind")
+        if kind == "cotr":
+            files += [pack.get("base_female"), pack.get("base_male")]
+        elif kind == "folder":
+            files.append(Path(g.game_data) / BASE_BSA if getattr(g, "game_data", None) else None)
+        else:
+            heads = hph("heads")
+            files += [g.find(heads.HPHP_NIF_REL), g.find(heads.PREDATOR_REF_REL)]
+            root = Path(pack["path"])
+            files += sorted(p for p in root.glob("*") if p.is_file()) if root.is_dir() else []
+    return [Path(f) for f in files if f]
+
+
+def corpus_fingerprint(cfg, plan, base_heads):
+    """What the corpus is made from, as one digest: the corpus list's settings that choose and read heads, every head
+    file (path and stamp) with the NPC record it belongs to (form, race, sex), the files the packs' heads are carried
+    through (reference_files), and CORPUS_VERSION. `plan`: [(mod, [(npc or None, task)])] from _items."""
+    from .fingerprint import digest, stamp
+    heads = []
+    for mod, items in plan:
+        for npc, task in items:
+            path = _task_path(task)
+            heads.append([mod, None if npc is None else [npc.form, npc.race, bool(npc.female)], task[0],
+                          path, stamp(path) if path else None])
+    keep = {k: cfg.get(k) for k in ("mods", "packs", "base", "converted_by", "one_face_per_npc")}
+    return digest("corpus", CORPUS_VERSION, keep, heads, [[str(p), stamp(p)] for p in base_heads])
+
+
+def _cached(out, key):
+    """The last run's corpus when it was made from the same inputs (`key`) and its files are as that run left them,
+    else None: {"groups": summary.json's groups, "skipped": ...}."""
+    from .fingerprint import same_file
+    try:
+        c = json.loads((out / CACHE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if c.get("key") != key or not c.get("files"):
+        return None
+    if not all(same_file(out / name, st) for name, st in c["files"].items()):
+        return None
+    try:
+        return json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _recorded_groups(out):
+    """The groups the last corpus run wrote (its summary.json): the only .npz files a rebuild may delete."""
+    try:
+        return list(json.loads((out / "summary.json").read_text(encoding="utf-8"))["groups"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def run(args):
+    """Read every corpus head (on every core), group them by race, sex and head layout and write work/corpus/. The
+    result is kept with a fingerprint of what it is made from (corpus_fingerprint); a later run made from the same
+    inputs uses it instead of reading every head again, unless --rebuild-all."""
+    from .fingerprint import stamp
     cfg = load_config(args.corpus)
     out = Path(args.work) / "corpus"
     out.mkdir(parents=True, exist_ok=True)
@@ -316,21 +393,40 @@ def run(args):
     g = game_files(src)
     print(tr("Reading NPC records from the plugins."))
     npcs = load_npcs(g, getattr(args, "workers", None))
-    groups, skipped = collect(g.mods_dir, cfg["mods"], npcs, cfg, workers=getattr(args, "workers", None), src=src,
-                              renovatum=renovatum_dir(args, g))
-    summary = {}
-    for name, g in sorted(groups.items()):
-        X = align_group(g["rows"])
-        # verts: aligned within the group, for the shape model; raw: as read (every head shares the head-bone frame),
-        # for pairing with the same NPCs' vanilla heads
-        np.savez_compressed(out / f"{name}.npz", verts=X.astype(np.float32), tris=g["tris"],
-                            raw=np.stack(g["rows"]).astype(np.float32),
-                            ids=np.array(g["ids"]), mods=np.array(g["mods"]))
-        summary[name] = {"heads": len(X), "mods": dict(Counter(g["mods"]))}
-    (out / "summary.json").write_text(json.dumps({"groups": summary, "skipped": dict(skipped)}, indent=1),
-                                      encoding="utf-8")
-    for name, s in summary.items():
+    renovatum = renovatum_dir(args, g)
+    by_edid = {n.edid.lower(): n for n in npcs.values() if n.edid}
+    plan = [(mod, list(_items(src, g.mods_dir, mod, cfg, npcs, by_edid, renovatum))) for mod in cfg["mods"]]
+    key = corpus_fingerprint(cfg, plan, reference_files(cfg, g))
+    summary = None if getattr(args, "rebuild_all", False) else _cached(out, key)
+    if summary is not None:
+        print(tr("The corpus hasn't changed since the last run, so its heads are taken from {folder} as they "
+                 "are.").format(folder=out))
+        groups_summary, skipped = summary["groups"], summary.get("skipped", {})
+    else:
+        earlier = _recorded_groups(out)
+        groups, skipped = collect(g.mods_dir, cfg["mods"], npcs, cfg, workers=getattr(args, "workers", None),
+                                  src=src, renovatum=renovatum)
+        groups_summary = {}
+        for name, grp in sorted(groups.items()):
+            X = align_group(grp["rows"])
+            # verts: aligned within the group, for the shape model; raw: as read (every head shares the head-bone
+            # frame), for pairing with the same NPCs' vanilla heads
+            np.savez_compressed(out / f"{name}.npz", verts=X.astype(np.float32), tris=grp["tris"],
+                                raw=np.stack(grp["rows"]).astype(np.float32),
+                                ids=np.array(grp["ids"]), mods=np.array(grp["mods"]))
+            groups_summary[name] = {"heads": len(X), "mods": dict(Counter(grp["mods"]))}
+        import os
+        now = {os.path.normcase(n) for n in groups_summary}
+        for name in earlier:                      # a group the corpus no longer has mustn't be read by later steps
+            if os.path.normcase(name) not in now:
+                (out / f"{name}.npz").unlink(missing_ok=True)
+        (out / "summary.json").write_text(json.dumps({"groups": groups_summary, "skipped": dict(skipped)},
+                                                     indent=1), encoding="utf-8")
+        files = {f"{name}.npz": stamp(out / f"{name}.npz") for name in groups_summary}
+        files["summary.json"] = stamp(out / "summary.json")
+        (out / CACHE).write_text(json.dumps({"key": key, "files": files}, indent=1), encoding="utf-8")
+    for name, s in groups_summary.items():
         print(trn("{group}: {n} head.", "{group}: {n} heads.", s["heads"]).format(group=name, n=s["heads"]))
-    for key, n in skipped.items():
+    for k, n in skipped.items():
         print(trn("Skipped {n} head: {reason}.", "Skipped {n} heads: {reason}.", n).format(
-            n=n, reason=tr(SKIP_TEXT.get(key, key))))
+            n=n, reason=tr(SKIP_TEXT.get(k, k))))

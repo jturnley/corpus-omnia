@@ -101,6 +101,25 @@ corpus:
   `mappings\report.json`) say which groups borrowed and from which races; each run works the borrowing out afresh,
   so taking a race out of `[related]` takes its borrowed mapping away.
 
+**Running again only makes what changed.** `corpus` keeps its result (in `work\corpus`, with a fingerprint in
+`corpus.json`) and uses it again when nothing it is made from changed: the corpus list's mods and settings, every head
+file it reads (its size and time stamp), the NPC record each head belongs to (race and sex), and the files the packs'
+heads are carried through (the HPH+ heads, a COtR pack's base TRIs, a Recast pack's files and reference meshes, the
+game's archive the vanilla head comes from). A group the corpus no longer has is deleted, and `vanilla` deletes its
+pairs, so the mapping step doesn't fit it from old heads; files the steps didn't write there are left alone. `generate` keeps a face when nothing it is made from has
+changed since the last run: the mapping's numbers (or the corpus face), the NPC's record values (weight, race), the
+style and detail options, and the head it starts from. `bake` keeps a head when its face and the NIF it is built
+from are the same and the baked file is still as it left it. So after a corpus change only the groups whose mapping
+changed are made again, and a refit that comes out the same makes nothing new. Heads an earlier bake wrote into
+the same output folder for NPCs that are no longer targets (say, a run for women only after one for everyone) are
+deleted; a head you changed after it was baked, and every file Integrum didn't bake, is left alone, and a head that
+can't be deleted (open in another program) is tried again next time. Bake puts `CorpusIntegrum.json` in the output
+folder: `survey` passes over a mod with it, so once you install the output, its heads don't count as another mod's and
+their NPCs stay targets. Bake into a folder of its own: a folder that already held other files isn't marked (bake
+says so), so its heads stay another mod's. **Make every
+head again** on the Faces page (`--rebuild-all` for `corpus`, `generate` and `bake`) skips the check. The vanilla,
+model and mapping steps still work everything out again on each run.
+
 Install the baked folder as a new MO2 mod. If ParallaxGen (PG_Output) is in the load order, run it again afterwards:
 it copies FaceGen heads and must copy the new ones.
 

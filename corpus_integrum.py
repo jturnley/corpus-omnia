@@ -70,6 +70,12 @@ def parser():
                 "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none."))
             s.add_argument("--remake-corpus-npcs", action="store_true", help=tr(
                 "Give the corpus's own NPCs a new face too, instead of their corpus face carried onto HPH+."))
+        if name == "corpus":
+            s.add_argument("--rebuild-all", action="store_true", help=tr(
+                "Read every corpus head again, even when the corpus hasn't changed since the last run."))
+        if name in ("generate", "bake"):
+            s.add_argument("--rebuild-all", action="store_true", help=tr(
+                "Make every head again, even those whose inputs haven't changed since the last run."))
         if name in ("model", "mapping"):
             s.add_argument("--group", help=tr("Fit only the groups whose name contains this text."))
             s.add_argument("--min-group-size", type=int, default=None, help=tr(

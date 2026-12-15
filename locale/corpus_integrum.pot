@@ -35,7 +35,7 @@ msgstr ""
 msgid "Check the output against the plugins and write the report."
 msgstr ""
 
-#: corpus_integrum.py:81
+#: corpus_integrum.py:87
 msgid "List your installed mods with how many faces each gives the corpus, or add and remove mods in the corpus list. Not a step: it runs only when named."
 msgstr ""
 
@@ -43,55 +43,55 @@ msgstr ""
 msgid "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."
 msgstr ""
 
-#: corpus_integrum.py:85 corpus_integrum.py:39
+#: corpus_integrum.py:91 corpus_integrum.py:39
 msgid "The MO2 instance folder."
 msgstr ""
 
-#: corpus_integrum.py:86
+#: corpus_integrum.py:92
 msgid "The Skyrim Data folder, with Vortex. Choosing mods by name needs Mod Organizer 2 or Vortex."
 msgstr ""
 
-#: corpus_integrum.py:88 corpus_integrum.py:42
+#: corpus_integrum.py:94 corpus_integrum.py:42
 msgid "The MO2 profile to read. The default is the profile MO2 has selected."
 msgstr ""
 
-#: corpus_integrum.py:89
+#: corpus_integrum.py:95
 msgid "Corpus Renovatum's output folder, whose reports give the face counts. The default is found in the mods folder."
 msgstr ""
 
-#: corpus_integrum.py:92
+#: corpus_integrum.py:98
 msgid "The corpus list to show or change; --add makes it when it doesn't exist."
 msgstr ""
 
-#: corpus_integrum.py:94 corpus_integrum.py:98
+#: corpus_integrum.py:100 corpus_integrum.py:104
 msgid "TEXT"
 msgstr ""
 
-#: corpus_integrum.py:94
+#: corpus_integrum.py:100
 msgid "Only list mods whose name contains this text."
 msgstr ""
 
-#: corpus_integrum.py:95
+#: corpus_integrum.py:101
 msgid "Only list mods with faces to learn from."
 msgstr ""
 
-#: corpus_integrum.py:96 corpus_integrum.py:101
+#: corpus_integrum.py:102 corpus_integrum.py:107
 msgid "MOD"
 msgstr ""
 
-#: corpus_integrum.py:96
+#: corpus_integrum.py:102
 msgid "Put these mods in the corpus list, by their names as MO2 or Vortex shows them."
 msgstr ""
 
-#: corpus_integrum.py:98
+#: corpus_integrum.py:104
 msgid "Put every installed mod whose name contains this text in the corpus list (with --with-faces, only those with faces to learn from)."
 msgstr ""
 
-#: corpus_integrum.py:101
+#: corpus_integrum.py:107
 msgid "Take these mods out of the corpus list."
 msgstr ""
 
-#: corpus_integrum.py:119
+#: corpus_integrum.py:125
 msgid "--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."
 msgstr ""
 
@@ -115,11 +115,11 @@ msgstr ""
 msgid "How many heads to work on at once. The default is every logical CPU but two, so the system stays responsive; 1 does everything in this process."
 msgstr ""
 
-#: corpus_integrum.py:130
+#: corpus_integrum.py:136
 msgid "Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."
 msgstr ""
 
-#: corpus_integrum.py:134
+#: corpus_integrum.py:140
 msgid "This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla head, each as a folder (kind = \"folder\" with its path)."
 msgstr ""
 
@@ -152,10 +152,18 @@ msgid "Give the corpus's own NPCs a new face too, instead of their corpus face c
 msgstr ""
 
 #: corpus_integrum.py:74
+msgid "Read every corpus head again, even when the corpus hasn't changed since the last run."
+msgstr ""
+
+#: corpus_integrum.py:77
+msgid "Make every head again, even those whose inputs haven't changed since the last run."
+msgstr ""
+
+#: corpus_integrum.py:80
 msgid "Fit only the groups whose name contains this text."
 msgstr ""
 
-#: corpus_integrum.py:75
+#: corpus_integrum.py:81
 msgid "The fewest heads a group needs for a model of its own; a smaller group borrows from its related races. The default is the corpus list's min_group_size, else 40."
 msgstr ""
 
@@ -163,29 +171,61 @@ msgstr ""
 msgid "The folder for intermediate files. The default is %LOCALAPPDATA%\\Corpus Omnia\\Corpus Integrum work, which the window uses too."
 msgstr ""
 
-#: corpus_integrum.py:80
+#: corpus_integrum.py:86
 msgid "The share of the corpus's variation the model keeps."
 msgstr ""
 
-#: corpus_integrum.py:124
+#: corpus_integrum.py:130
 msgid "The output mod goes to {folder} (--out chooses another folder)."
 msgstr ""
 
-#: corpus_integrum.py:139
+#: corpus_integrum.py:145
 msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
 msgstr ""
 
-#: integrum/bake.py:136
+#: integrum/bake.py:268
 msgid "Baking heads"
 msgstr ""
 
-#: integrum/bake.py:140
+#: integrum/bake.py:284
 msgid "Baked {n} head into {out}."
 msgid_plural "Baked {n} heads into {out}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:143
+#: integrum/bake.py:287
+msgid "{n} of them was kept from the last bake, since nothing it is made from changed."
+msgid_plural "{n} of them were kept from the last bake, since nothing they are made from changed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/bake.py:292
+msgid "Deleted {n} head an earlier run baked for an NPC that is no longer a target."
+msgid_plural "Deleted {n} heads an earlier run baked for NPCs that are no longer targets."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/bake.py:296
+msgid "Couldn't delete {n} head an earlier run baked (it may be open in another program); the next bake tries again."
+msgid_plural "Couldn't delete {n} heads an earlier run baked (they may be open in another program); the next bake tries again."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/bake.py:301
+msgid "Left {n} head an earlier run baked in place, since it changed after that run."
+msgid_plural "Left {n} heads an earlier run baked in place, since they changed after that run."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/bake.py:305
+msgid "{out} already held other files, so it isn't marked as Corpus Integrum's output: survey counts its heads as another mod's. Bake into a folder of its own."
+msgstr ""
+
+#: integrum/bake.py:308
+msgid "The last bake wrote to {old}; its heads there are left as they are."
+msgstr ""
+
+#: integrum/bake.py:310
 msgid "{n} head failed; see bake.json."
 msgid_plural "{n} heads failed; see bake.json."
 msgstr[0] ""
@@ -211,11 +251,11 @@ msgstr[1] ""
 msgid "No problems found. Review the sheets in {folder}."
 msgstr ""
 
-#: integrum/corpus.py:33 integrum/survey.py:25 integrum/vanilla.py:87
+#: integrum/corpus.py:33 integrum/survey.py:25 integrum/vanilla.py:88
 msgid "no winning NPC record"
 msgstr ""
 
-#: integrum/corpus.py:34 integrum/vanilla.py:88
+#: integrum/corpus.py:34 integrum/vanilla.py:89
 msgid "a child, or no race"
 msgstr ""
 
@@ -235,11 +275,11 @@ msgstr ""
 msgid "not on High Poly Head's layout"
 msgstr ""
 
-#: integrum/corpus.py:39 integrum/vanilla.py:89
+#: integrum/corpus.py:39 integrum/vanilla.py:90
 msgid "not on the vanilla human head (beast races and custom heads)"
 msgstr ""
 
-#: integrum/corpus.py:40 integrum/vanilla.py:90
+#: integrum/corpus.py:40 integrum/vanilla.py:91
 msgid "head not skinned to the head bone"
 msgstr ""
 
@@ -263,7 +303,7 @@ msgstr ""
 msgid "the COtR head lies too far from HPH+ to carry a face across"
 msgstr ""
 
-#: integrum/corpus.py:317 integrum/mapstep.py:52 integrum/survey.py:98 integrum/vanilla.py:136
+#: integrum/corpus.py:394 integrum/mapstep.py:52 integrum/survey.py:117 integrum/vanilla.py:137
 msgid "Reading NPC records from the plugins."
 msgstr ""
 
@@ -285,13 +325,17 @@ msgid_plural "{mod}: {n} heads to read."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:333
+#: integrum/corpus.py:402
+msgid "The corpus hasn't changed since the last run, so its heads are taken from {folder} as they are."
+msgstr ""
+
+#: integrum/corpus.py:429
 msgid "{group}: {n} head."
 msgid_plural "{group}: {n} heads."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:335 integrum/vanilla.py:184
+#: integrum/corpus.py:431 integrum/vanilla.py:195
 msgid "Skipped {n} head: {reason}."
 msgid_plural "Skipped {n} heads: {reason}."
 msgstr[0] ""
@@ -385,23 +429,35 @@ msgid_plural "{n} mods added."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:141
+#: integrum/generate.py:178
 msgid "Making faces"
 msgstr ""
 
-#: integrum/generate.py:151
+#: integrum/generate.py:192
 msgid "Generated {n} face."
 msgid_plural "Generated {n} faces."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:154
+#: integrum/generate.py:194
+msgid "{n} of them was kept from the last run, since nothing it is made from changed."
+msgid_plural "{n} of them were kept from the last run, since nothing they are made from changed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/generate.py:199
 msgid "{n} of them is the corpus's own face for that NPC, carried onto HPH+."
 msgid_plural "{n} of them are the corpus's own faces for those NPCs, carried onto HPH+."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:104
+#: integrum/generate.py:202
+msgid "Deleted {n} face of an NPC that is no longer a target."
+msgid_plural "Deleted {n} faces of NPCs that are no longer targets."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/generate.py:106
 msgid "{npc}: skipped, its current head can't be read ({reason})."
 msgstr ""
 
@@ -577,19 +633,19 @@ msgstr ""
 msgid "another mod's head wins in the load order"
 msgstr ""
 
-#: integrum/survey.py:130
+#: integrum/survey.py:150
 msgid "{n} target NPC."
 msgid_plural "{n} target NPCs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/survey.py:132
+#: integrum/survey.py:152
 msgid "Not a target, {n} head: {reason}."
 msgid_plural "Not targets, {n} heads: {reason}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/survey.py:135
+#: integrum/survey.py:155
 msgid "After installing the new heads, run again the tool that builds {mods}: it copies these heads and must copy the new ones."
 msgstr ""
 
@@ -597,16 +653,16 @@ msgstr ""
 msgid "{file} isn't in Corpus Renovatum's output; run that side of the tool first."
 msgstr ""
 
-#: integrum/vanilla.py:153
+#: integrum/vanilla.py:154
 msgid "Converting vanilla heads"
 msgstr ""
 
-#: integrum/vanilla.py:139
+#: integrum/vanilla.py:140
 msgid "{n} vanilla head to convert."
 msgid_plural "{n} vanilla heads to convert."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/vanilla.py:182
+#: integrum/vanilla.py:188
 msgid "{group}: {n} vanilla heads, {p} paired with a corpus head."
 msgstr ""
