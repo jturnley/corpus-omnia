@@ -85,6 +85,25 @@ def mapped_groups(report):
     return out
 
 
+def integrum_outputs(g, work):
+    """The mods holding Corpus Integrum's own baked heads, which survey passes over (they replace Corpus Renovatum's
+    heads on purpose): those with bake's marker file, and the folder the last bake wrote to when it holds nothing but
+    that bake's heads (an output baked before the marker existed; bake.is_ours)."""
+    from .bake import MARKER, is_ours
+    from .fingerprint import norm
+    ours = set(g.generated_outputs((MARKER,)))
+    try:
+        prev = json.loads((Path(work) / "bake.json").read_text(encoding="utf-8"))
+        out = prev.get("out")
+    except (OSError, ValueError, AttributeError):
+        prev, out = None, None
+    if out:
+        for name, root in getattr(g, "enabled_roots", []):
+            if norm(root) == norm(out) and is_ours(root, prev):
+                ours.add(name)
+    return ours
+
+
 def run(args):
     work = Path(args.work)
     report = json.loads((work / "mappings" / "report.json").read_text(encoding="utf-8"))
@@ -98,6 +117,7 @@ def run(args):
     print(tr("Reading NPC records from the plugins."))
     targets = candidates(out_dir, load_npcs(g, getattr(args, "workers", None)), mapped, keeps)
     generated = set(g.generated_outputs(GENERATED_MARKERS)) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
+    ours = integrum_outputs(g, work) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
 
     def renovatums(win, rel):
         """The winning head is Corpus Renovatum's: from its output mod (by name), or the same file as its output's
@@ -107,7 +127,7 @@ def run(args):
     for t in targets:
         if "skip" in t:
             continue
-        win = next((p for _, p in g.copies(t["file"], skip=generated)), None)
+        win = next((p for _, p in g.copies(t["file"], skip=generated | ours)), None)
         if win is None or not renovatums(win, t["file"]):
             t["skip"] = "another mod's head wins"
             t["winner"] = g.origin(win) if win else None

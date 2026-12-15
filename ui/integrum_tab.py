@@ -177,6 +177,9 @@ class IntegrumTab(Section):
                            "about 0.5 with a small corpus.")))
         self.remake = g.add(OptionRow(tr("New faces for the corpus's own NPCs too"),
                                       tr("Normally they keep their face mod's face, carried onto High Poly Head+.")))
+        self.rebuild = g.add(OptionRow(tr("Make every head again"),
+                                       tr("Normally the corpus and every new head are kept when nothing they are "
+                                          "made from has changed since the last run.")))
         p.finish()
         return p
 
@@ -328,6 +331,8 @@ class IntegrumTab(Section):
                 a += ["--style", self.style.text().strip() or "blend", "--detail", f"{self.detail.value():g}"]
                 if self.remake.isChecked():
                     a.append("--remake-corpus-npcs")
+            if n in ("corpus", "generate", "bake") and self.rebuild.isChecked():
+                a.append("--rebuild-all")
             out.append((n, a))
         return out
 
@@ -412,6 +417,7 @@ class IntegrumTab(Section):
         self.style.setText(s.get("style", "blend"))
         self.detail.setValue(float(s.get("detail", 1.0)))
         self.remake.setChecked(bool(s.get("remake", False)))
+        self.rebuild.setChecked(bool(s.get("rebuild_all", False)))
         self.refresh()
 
     def settings(self):
@@ -421,4 +427,5 @@ class IntegrumTab(Section):
                 "renovatum": self.renovatum.text(),
                 "renovatum_auto": same_path(self.renovatum.text(), self.auto_reno), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
                 "count": self.count.value(), "sex": self.sex.currentData(), "source": self.source.text(),
-                "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked()}
+                "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked(),
+                "rebuild_all": self.rebuild.isChecked()}
