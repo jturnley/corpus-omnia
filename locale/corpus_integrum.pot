@@ -465,69 +465,83 @@ msgid_plural "Pool {pool}: {n} pairs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:258
-msgid "Related races {set} ({sex}): {n} pair together is fewer than {min}. No mapping for: {races}."
-msgid_plural "Related races {set} ({sex}): {n} pairs together is fewer than {min}. No mapping for: {races}."
-msgstr[0] ""
-msgstr[1] ""
-
-#: integrum/mapstep.py:284
-msgid "It is used by the race without enough pairs of its own: {races}."
-msgid_plural "It is used by the races without enough pairs of their own: {races}."
-msgstr[0] ""
-msgstr[1] ""
-
-#: integrum/mapstep.py:287
-msgid "The pairs of the races with mappings of their own count {pct:.0%} each."
+#: integrum/mapstep.py:263
+msgid "{race} ({sex}): it has no pairs and no vanilla heads that show its head layout, so it gets no mapping."
 msgstr ""
 
-#: integrum/mapstep.py:282
+#: integrum/mapstep.py:273
+msgid "{race} ({sex}): {n} pair across every related race is fewer than {min}, so it gets no mapping."
+msgid_plural "{race} ({sex}): {n} pairs across every related race is fewer than {min}, so it gets no mapping."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/mapstep.py:298
 msgid "Best input: {best}, off by {err:.3f} units on unseen NPCs."
 msgstr ""
 
-#: integrum/mapstep.py:280
-msgid "Related races {set} ({sex}): one mapping over {n} pair."
-msgid_plural "Related races {set} ({sex}): one mapping over {n} pairs."
+#: integrum/mapstep.py:300
+msgid "The other races' pairs count {pct:.0%} each."
+msgstr ""
+
+#: integrum/mapstep.py:295
+msgid "{k} of them is its own."
+msgid_plural "{k} of them are its own."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:142
+#: integrum/mapstep.py:292
+msgid "{race} ({sex}): a mapping of its own over {n} pair of its related races."
+msgid_plural "{race} ({sex}): a mapping of its own over {n} pairs of its related races."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/mapstep.py:296
+msgid "Its first related set ({set}) had too few pairs, so every related race lent to it."
+msgstr ""
+
+#: integrum/modelstep.py:140
 msgid "{group}: {n} heads, {k} components; on unseen heads it leaves {pct:.0%} of the shape unexplained ({err:.3f} units against {base:.3f} for the average face)."
 msgstr ""
 
-#: integrum/modelstep.py:146
+#: integrum/modelstep.py:144
 msgid "{file} doesn't exist, so groups with too few heads can't borrow from related races."
 msgstr ""
 
-#: integrum/modelstep.py:163
+#: integrum/modelstep.py:166
 msgid "{group}: {n} head is fewer than {min}, so it gets no model of its own yet."
 msgid_plural "{group}: {n} heads is fewer than {min}, so it gets no model of its own yet."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:184
+#: integrum/modelstep.py:169
+msgid "Its related races don't have enough heads together either, even counting every related set."
+msgstr ""
+
+#: integrum/modelstep.py:192
 msgid "It has {k} component."
 msgid_plural "It has {k} components."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:185
-msgid "The heads of the races with enough of their own count {pct:.0%} each."
-msgstr ""
-
-#: integrum/modelstep.py:166
-msgid "Its related races ({set}) don't have enough heads together either."
+#: integrum/modelstep.py:193
+msgid "The other races' heads count {pct:.0%} each."
 msgstr ""
 
 #: integrum/modelstep.py:180
-msgid "Its model takes the ways faces differ from its related races ({set}: {total} head) and keeps its own average face."
-msgid_plural "Its model takes the ways faces differ from its related races ({set}: {total} heads) and keeps its own average face."
+msgid "{group}: {n} head of its own is too few for a model of its own."
+msgid_plural "{group}: {n} heads of its own are too few for a model of its own."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:177
-msgid "{group}: {n} head of its own is too few for a model of its own."
-msgid_plural "{group}: {n} heads of its own are too few for a model of its own."
+#: integrum/modelstep.py:183
+msgid "Its first related set ({set}) had too few heads, so its model takes the ways faces differ from every related race ({total} head) and keeps its own average face."
+msgid_plural "Its first related set ({set}) had too few heads, so its model takes the ways faces differ from every related race ({total} heads) and keeps its own average face."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/modelstep.py:188
+msgid "Its model takes the ways faces differ from its related races ({set}: {total} head) and keeps its own average face."
+msgid_plural "Its model takes the ways faces differ from its related races ({set}: {total} heads) and keeps its own average face."
 msgstr[0] ""
 msgstr[1] ""
 
