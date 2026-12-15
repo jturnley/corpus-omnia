@@ -276,8 +276,13 @@ def main(argv):
         print(tr("{command} isn't a command of Corpus Omnia.").format(command=cmd), file=sys.stderr)
         print(usage(), file=sys.stderr)
         return 2
-    except SystemExit as e:                 # argparse: --help, or wrong arguments
-        return e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    except SystemExit as e:                 # argparse (--help, wrong arguments), or a step stopping with its reason
+        if isinstance(e.code, int):
+            return e.code
+        if e.code is None:
+            return 0
+        print(e.code, file=sys.stderr)      # the step's message, already translated
+        return 1
     except KeyboardInterrupt:
         print(tr("Stopped."), file=sys.stderr)
         return 130
