@@ -83,13 +83,51 @@ def test_small_group_borrows_variation_keeps_its_average():
     imperial = corpus(n=6, seed=1)[0][:6] + 4.0                  # same ways of differing, another average face
     mods = np.array(["M"] * 60)
     parts = {"NordRace": (nord, mods), "ImperialRace": (imperial, mods[:6])}
-    m, used, (err, avg) = borrowed_model("ImperialRace_F_L", imperial, parts, 0.99999, 40)
+    m, used, (err, avg), lw = borrowed_model("ImperialRace_F_L", imperial, parts, 0.99999, 40, "ImperialRace")
     assert used == {"ImperialRace": 6, "NordRace": 60} and m.group == "ImperialRace_F_L"
+    assert abs(lw - 34 / 60) < 1e-12                             # 6 + 0.5 x 60 = 36 < 40: raised so 6 + w x 60 = 40
+    m2, _, _, lw2 = borrowed_model("ImperialRace_F_L", imperial, parts, 0.99999, 20, "ImperialRace")
+    assert lw2 == 0.5 and not np.allclose(m2.stdev[:3], m.stdev[:3])   # a different weight, a different model
     assert np.allclose(m.mean, imperial.mean(axis=0))
     for i in range(2):                                          # the leading modes are Nord's and Imperial's shared ones
         assert abs(m.components[i] @ dirs[i]) > 0.95, (i, m.components[i] @ dirs[i])
     assert err < avg
     assert borrowed_model("ImperialRace_F_L", imperial, parts, 0.99999, 100) is None
+
+
+def test_weighted_face_model_counts_a_face_like_copies_of_it():
+    from integrum.modelstep import held_out_error
+    X = corpus(n=30, seed=4)[0]
+    w = np.where(np.arange(30) < 10, 2.0, 1.0)
+    rep = np.concatenate([np.arange(30), np.arange(10)])
+    a = FaceModel.fit(X, "w", keep_variance=0.99999, weights=w)
+    b = FaceModel.fit(X[rep], "d", keep_variance=0.99999)
+    assert np.allclose(a.mean, b.mean)
+    k = 3
+    for i in range(k):
+        assert abs(abs(a.components[i] @ b.components[i]) - 1) < 1e-8
+    # weights average 1 (sum 30) where the copies sum to 40 rows: variances differ by (30/40) x (39/29) exactly
+    assert np.allclose(a.stdev[:k] ** 2, b.stdev[:k] ** 2 * (30 / 40) * (39 / 29))
+    assert held_out_error(X, 0.98) == held_out_error(X, 0.98, weights=np.ones(30))
+    assert held_out_error(X, 0.98) != held_out_error(X, 0.98, weights=w)
+
+
+def test_co_borrowers_count_fully():
+    from integrum.modelstep import borrowed_model
+    nord = corpus(n=60, seed=1)[0]
+    imp = corpus(n=6, seed=2)[0] + 1.0
+    bre = corpus(n=8, seed=3)[0] - 1.0
+    mods = np.array(["M"] * 60)
+    parts = {"NordRace": (nord, mods), "ImperialRace": (imp, mods[:6]), "BretonRace": (bre, mods[:8])}
+    _, used, _, alone = borrowed_model("ImperialRace_F_L", imp, parts, 0.99, 42, "ImperialRace")
+    _, used2, _, with_breton = borrowed_model("ImperialRace_F_L", imp, parts, 0.99, 42, "ImperialRace",
+                                              {"BretonRace"})
+    from integrum.corpus import lender_weight
+    total = sum(used.values())
+    assert alone == lender_weight(used["ImperialRace"], total - used["ImperialRace"], 42)
+    mine = used2["ImperialRace"] + used2["BretonRace"]
+    assert with_breton == lender_weight(mine, total - mine, 42)
+    assert with_breton < alone                     # Breton's own heads now favour the short races: less to raise
 
 
 def test_model_step_borrows_from_related_races():

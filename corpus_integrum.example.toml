@@ -32,8 +32,9 @@ name = "Modpocalypse NPCs v4"
 # from the others in its set, on the same head layout. The mapping step fits one mapping over the set with the race
 # as an input, so each race keeps its own change as far as its heads show it, and a race with none gets the set's
 # average change added to its own face; the model step takes the ways faces differ from the set and keeps the race's
-# own average face. A race with enough heads keeps its own, and in the mapping step a [[pool]] naming a race wins over
+# own average face. The heads of the races with enough of their own count half as much as the borrowing races' own
+# (more when that leaves fewer than min_group_size). A race with enough heads keeps its own, and in the mapping step a [[pool]] naming a race wins over
 # this. A race in two sets borrows from the first and lends to both.
 [related]
-human = ["NordRace", "ImperialRace", "BretonRace"]
-elf = ["HighElfRace", "WoodElfRace", "DarkElfRace"]
+human = ["NordRace", "ImperialRace", "BretonRace", "ElderRace"]
+elf = ["HighElfRace", "WoodElfRace", "DarkElfRace", "OrcRace"]

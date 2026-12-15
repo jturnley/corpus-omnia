@@ -251,8 +251,8 @@ def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
     import integrum.mapstep as ms
     fitted = []
 
-    def fake_fit(name, files, out, by_form, least, allowed=None, same_as=None, workers=None):
-        fitted.append((name, sorted(f.stem for f in files), allowed))
+    def fake_fit(name, files, out, by_form, least, allowed=None, same_as=None, workers=None, race_weight=None):
+        fitted.append((name, sorted(f.stem for f in files), allowed, race_weight))
         return {"pool": True, "pairs": 0, "best": (allowed or ["weight"])[0], "error": 0.1, "references": {}}
 
     real = ms._fit_pooled
@@ -284,6 +284,9 @@ def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
             assert "NordRace_M" not in mg             # borrows from its first set only, whose 34 pairs are too few
             reach = next(f for f in fitted if f[0] == "related-reach-M-A")
             assert reach[1] == ["NordRace_M_A", "ReachmanRace_M_A"] and reach[2] is None   # Nord lends to both
+            assert reach[3] == {"NordRace": 28 / 34}               # 12 + 0.5 x 34 = 29 < 40: raised to 28/34
+            assert report["related-reach-M-A"]["lenders"] == ["NordRace"]
+            assert human[3] == {"NordRace": 35 / 50}                # Imperial's 5 + 0.5 x 50 < 40: raised to 35/50
 
             ms.forget_borrowing(report)                                            # [related] taken out later
             assert not any(v.get("related") for v in report.values())
@@ -305,6 +308,39 @@ def test_group_size_floor():
         else:
             raise AssertionError(bad)
     assert min_group_size(SimpleNamespace(min_group_size=10), None) == 10
+
+
+def test_lender_weight_rule():
+    from integrum.corpus import lender_weight
+    assert lender_weight(25, 302, 40) == 0.5                   # plenty: lent pairs count half
+    assert abs(lender_weight(5, 50, 40) - 0.7) < 1e-12         # 5 + 0.5 x 50 = 30 < 40: raised to reach 40
+    assert lender_weight(5, 30, 40) == 1.0                     # even at full weight short: never above 1
+    assert lender_weight(0, 80, 40) == 1.0 and lender_weight(10, 0, 40) == 1.0   # nothing of their own / nothing lent
+
+
+def test_weighted_fit_counts_a_pair_like_copies_of_it():
+    V, O, weight, mods = data(n=60)
+    w = np.where(np.arange(60) < 20, 2.0, 1.0)                 # the first 20 pairs count twice
+    rep = np.concatenate([np.arange(60), np.arange(20)])        # ... as if they were there twice
+    a = FaceMapping.fit(O, "w", numeric={"weight": weight}, categories={"mod": mods}, alpha=1e-9, weights=w)
+    b = FaceMapping.fit(O[rep], "d", numeric={"weight": weight[rep]}, categories={"mod": mods[rep]}, alpha=1e-9)
+    for i in (0, 30, 59):
+        assert np.allclose(a.predict(weight=weight[i], mod=mods[i]), b.predict(weight=weight[i], mod=mods[i]),
+                           atol=1e-6)
+    plain = FaceMapping.fit(O, "p", numeric={"weight": weight}, categories={"mod": mods}, alpha=1.0)
+    ones = FaceMapping.fit(O, "o", numeric={"weight": weight}, categories={"mod": mods}, alpha=1.0,
+                           weights=np.full(60, 3.0))
+    assert np.allclose(plain.predict(weight=40, mod="A"), ones.predict(weight=40, mod="A"))
+    cv1 = cross_validate(V, O, {"weight": weight}, {"mod": mods}, alphas=(1, 10), folds=3, workers=1)
+    cv2 = cross_validate(V, O, {"weight": weight}, {"mod": mods}, alphas=(1, 10), folds=3, workers=1,
+                         weights=np.ones(60))
+    assert cv1["variants"] == cv2["variants"] and cv1["refs"] == cv2["refs"]
+    try:
+        FaceMapping.fit(O, "x", weights=np.zeros(60))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("all-zero weights must be refused")
 
 
 if __name__ == "__main__":

@@ -101,7 +101,7 @@ msgstr ""
 msgid "No --mo2 or --data given: using {folder}, where Corpus Omnia is installed."
 msgstr ""
 
-#: omnia_cli.py:282
+#: omnia_cli.py:287
 msgid "Stopped."
 msgstr ""
 
@@ -243,267 +243,267 @@ msgstr ""
 msgid "Men only"
 msgstr ""
 
-#: ui/integrum_tab.py:83 ui/window.py:156
+#: ui/integrum_tab.py:87 ui/window.py:156
 msgid "NPC Style Unifier"
 msgstr ""
 
-#: ui/integrum_tab.py:99 ui/integrum_tab.py:88
+#: ui/integrum_tab.py:103 ui/integrum_tab.py:92
 msgid "Setup"
 msgstr ""
 
-#: ui/integrum_tab.py:99
+#: ui/integrum_tab.py:103
 msgid "Corpus Integrum learns from the face mods you trust and bakes new faces for the NPCs they don't cover. It uses the game and profile from Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:102 ui/window.py:196
+#: ui/integrum_tab.py:106 ui/window.py:196
 msgid "No mod manager"
 msgstr ""
 
-#: ui/integrum_tab.py:103
+#: ui/integrum_tab.py:107
 msgid "Corpus Integrum tells face mods apart by their mod folders, which only Mod Organizer 2 and Vortex keep. Without one, it can learn only from face mods made on the vanilla head, each given in the corpus list as a folder of its own (kind = \"folder\" and its path). Check that Corpus Renovatum's output folder below is where it wrote its heads."
 msgstr ""
 
-#: ui/integrum_tab.py:110
+#: ui/integrum_tab.py:114
 msgid "Choose a corpus list"
 msgstr ""
 
-#: ui/integrum_tab.py:110
+#: ui/integrum_tab.py:114
 msgid "Corpus lists (*.toml)"
 msgstr ""
 
-#: ui/integrum_tab.py:111
+#: ui/integrum_tab.py:115
 msgid "Choose mods…"
 msgstr ""
 
-#: ui/integrum_tab.py:128
+#: ui/integrum_tab.py:132
 msgid "Choose Corpus Renovatum's output folder"
 msgstr ""
 
-#: ui/integrum_tab.py:140 ui/integrum_tab.py:88
+#: ui/integrum_tab.py:144 ui/integrum_tab.py:92
 msgid "Steps"
 msgstr ""
 
-#: ui/integrum_tab.py:140
+#: ui/integrum_tab.py:144
 msgid "Each step uses what the ones before it wrote into the work folder, so the first run needs all of them. Later, run only the steps from the one you changed."
 msgstr ""
 
-#: ui/integrum_tab.py:149
+#: ui/integrum_tab.py:153
 msgid "All of them"
 msgstr ""
 
-#: ui/integrum_tab.py:158
+#: ui/integrum_tab.py:162
 msgid "Every source"
 msgstr ""
 
-#: ui/integrum_tab.py:180 ui/integrum_tab.py:89 ui/window.py:335 ui/window.py:104
+#: ui/integrum_tab.py:184 ui/integrum_tab.py:93 ui/window.py:335 ui/window.py:104
 msgid "Run"
 msgstr ""
 
-#: ui/integrum_tab.py:180
+#: ui/integrum_tab.py:184
 msgid "The first full run takes a long time: hours on a large corpus. Later runs of single steps are quicker."
 msgstr ""
 
-#: ui/integrum_tab.py:185 ui/window.py:344
+#: ui/integrum_tab.py:189 ui/window.py:344
 msgid "Start"
 msgstr ""
 
-#: ui/integrum_tab.py:207 ui/window.py:368
+#: ui/integrum_tab.py:211 ui/window.py:368
 msgid "Open output"
 msgstr ""
 
-#: ui/integrum_tab.py:208
+#: ui/integrum_tab.py:212
 msgid "Open the check sheets"
 msgstr ""
 
-#: ui/integrum_tab.py:109
+#: ui/integrum_tab.py:113
 msgid "What to learn from"
 msgstr ""
 
-#: ui/integrum_tab.py:114
+#: ui/integrum_tab.py:118
 msgid "Corpus list"
 msgstr ""
 
-#: ui/integrum_tab.py:123
+#: ui/integrum_tab.py:127
 msgid "Folders"
 msgstr ""
 
-#: ui/integrum_tab.py:125
+#: ui/integrum_tab.py:129
 msgid "Work folder"
 msgstr ""
 
-#: ui/integrum_tab.py:126
+#: ui/integrum_tab.py:130
 msgid "Holds what each step makes for the next: several gigabytes. Keep one work folder per corpus list."
 msgstr ""
 
-#: ui/integrum_tab.py:129
+#: ui/integrum_tab.py:133
 msgid "Corpus Renovatum's output"
 msgstr ""
 
-#: ui/integrum_tab.py:130
+#: ui/integrum_tab.py:134
 msgid "The folder Corpus Renovatum wrote its heads into, filled in from its Output page. Choose another folder only if its heads are somewhere else."
 msgstr ""
 
-#: ui/integrum_tab.py:133 ui/window.py:255
+#: ui/integrum_tab.py:137 ui/window.py:255
 msgid "Output mod"
 msgstr ""
 
-#: ui/integrum_tab.py:134
+#: ui/integrum_tab.py:138
 msgid "The bake step writes the new FaceGen heads here. Install or enable it in your mod manager afterwards, below Corpus Renovatum's output."
 msgstr ""
 
-#: ui/integrum_tab.py:142
+#: ui/integrum_tab.py:146
 msgid "Steps to run"
 msgstr ""
 
-#: ui/integrum_tab.py:146
+#: ui/integrum_tab.py:150
 msgid "Which NPCs"
 msgstr ""
 
-#: ui/integrum_tab.py:151
+#: ui/integrum_tab.py:155
 msgid "How many NPCs"
 msgstr ""
 
-#: ui/integrum_tab.py:152
+#: ui/integrum_tab.py:156
 msgid "For a first try, 20 makes a small pilot, half women and half men."
 msgstr ""
 
-#: ui/integrum_tab.py:156
+#: ui/integrum_tab.py:160
 msgid "Women or men"
 msgstr ""
 
-#: ui/integrum_tab.py:159
+#: ui/integrum_tab.py:163
 msgid "Only NPCs whose head comes from"
 msgstr ""
 
-#: ui/integrum_tab.py:160
+#: ui/integrum_tab.py:164
 msgid "A mod or archive name as Corpus Renovatum's report gives it."
 msgstr ""
 
-#: ui/integrum_tab.py:161
+#: ui/integrum_tab.py:165
 msgid "The new faces"
 msgstr ""
 
-#: ui/integrum_tab.py:163
+#: ui/integrum_tab.py:167
 msgid "Style"
 msgstr ""
 
-#: ui/integrum_tab.py:164
+#: ui/integrum_tab.py:168
 msgid "blend for the average of every face mod in the corpus, or one face mod's name for its look alone."
 msgstr ""
 
-#: ui/integrum_tab.py:171
+#: ui/integrum_tab.py:175
 msgid "Detail"
 msgstr ""
 
-#: ui/integrum_tab.py:172
+#: ui/integrum_tab.py:176
 msgid "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none. Use about 0.5 with a small corpus."
 msgstr ""
 
-#: ui/integrum_tab.py:174
+#: ui/integrum_tab.py:178
 msgid "New faces for the corpus's own NPCs too"
 msgstr ""
 
-#: ui/integrum_tab.py:175
+#: ui/integrum_tab.py:179
 msgid "Normally they keep their face mod's face, carried onto High Poly Head+."
 msgstr ""
 
-#: ui/integrum_tab.py:182 ui/window.py:336
+#: ui/integrum_tab.py:186 ui/window.py:336
 msgid "This run"
 msgstr ""
 
-#: ui/integrum_tab.py:193 ui/window.py:353
+#: ui/integrum_tab.py:197 ui/window.py:353
 msgid "Progress"
 msgstr ""
 
-#: ui/integrum_tab.py:194 ui/window.py:354
+#: ui/integrum_tab.py:198 ui/window.py:354
 msgid "Not started."
 msgstr ""
 
-#: ui/integrum_tab.py:227
+#: ui/integrum_tab.py:231
 msgid "Choosing mods needs Mod Organizer 2 or Vortex, and your setup read in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:234 ui/window.py:663
+#: ui/integrum_tab.py:238 ui/window.py:663
 msgid "Nothing is selected."
 msgstr ""
 
-#: ui/integrum_tab.py:291
+#: ui/integrum_tab.py:295
 msgid "Choose your game in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:294 ui/window.py:605
+#: ui/integrum_tab.py:298 ui/window.py:605
 msgid "Still checking your setup."
 msgstr ""
 
-#: ui/integrum_tab.py:296 ui/window.py:607
+#: ui/integrum_tab.py:300 ui/window.py:607
 msgid "This setup couldn't be read. Check the folder in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:299
+#: ui/integrum_tab.py:303
 msgid "Nothing is selected: turn on at least one step on the Steps page."
 msgstr ""
 
-#: ui/integrum_tab.py:301
+#: ui/integrum_tab.py:305
 msgid "Choose a corpus list on the Setup page."
 msgstr ""
 
-#: ui/integrum_tab.py:303
+#: ui/integrum_tab.py:307
 msgid "With no mod manager, choose Corpus Renovatum's output folder on the Setup page."
 msgstr ""
 
-#: ui/integrum_tab.py:305
+#: ui/integrum_tab.py:309
 msgid "Choose a folder for the output mod on the Setup page."
 msgstr ""
 
-#: ui/integrum_tab.py:339
+#: ui/integrum_tab.py:343
 msgid "Corpus Renovatum is running. Start Corpus Integrum when it has finished."
 msgstr ""
 
-#: ui/integrum_tab.py:380 ui/window.py:754
+#: ui/integrum_tab.py:384 ui/window.py:754
 msgid "Stopped with an error."
 msgstr ""
 
-#: ui/integrum_tab.py:382 ui/window.py:757
+#: ui/integrum_tab.py:386 ui/window.py:757
 msgid "Finished."
 msgstr ""
 
-#: ui/integrum_tab.py:390 ui/window.py:772
+#: ui/integrum_tab.py:394 ui/window.py:772
 msgid "Done"
 msgstr ""
 
-#: ui/integrum_tab.py:120
+#: ui/integrum_tab.py:124
 msgid "Choose mods… lists your installed mods with a search box: tick the face mods and save, and it writes the list for you (into the work folder, unless you chose a list here first). The more face mods it lists, the more varied the new faces."
 msgstr ""
 
-#: ui/integrum_tab.py:366 ui/window.py:720
+#: ui/integrum_tab.py:370 ui/window.py:720
 msgid "Step {step} of {count}: {what}"
 msgstr ""
 
-#: ui/integrum_tab.py:386
+#: ui/integrum_tab.py:390
 msgid "Install or enable the output mod in your mod manager, below Corpus Renovatum's output, then run PGPatcher again if you use it."
 msgstr ""
 
-#: ui/integrum_tab.py:389
+#: ui/integrum_tab.py:393
 msgid "The check sheets show each NPC before and after."
 msgstr ""
 
-#: ui/integrum_tab.py:391
+#: ui/integrum_tab.py:395
 msgid "The steps finished."
 msgstr ""
 
-#: ui/integrum_tab.py:115
+#: ui/integrum_tab.py:119
 msgid "A text file (.toml) listing the NPC face overhauls to learn from: mods that give NPCs new faces, such as Ordinary People or Pandorable's NPCs, not hair, skin or body mods. Each mod gets two lines, its name exactly as Mod Organizer 2's left pane (or Vortex's staging folder) shows it:"
 msgstr ""
 
-#: ui/integrum_tab.py:254
+#: ui/integrum_tab.py:258
 msgid "Fix it, or clear the corpus list box to start a new list in the work folder."
 msgstr ""
 
-#: ui/integrum_tab.py:374
+#: ui/integrum_tab.py:378
 msgid "The step “{step}” stopped with an error; the log has the details."
 msgstr ""
 
-#: ui/integrum_tab.py:263
+#: ui/integrum_tab.py:267
 msgid "Your mods couldn't be listed ({error}). Check the game in Corpus Omnia's Settings."
 msgstr ""
 

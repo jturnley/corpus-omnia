@@ -88,6 +88,12 @@ and mapping. A group with fewer heads or pairs than `min_group_size` (under `[se
   names (only the mapping step reads `[[pool]]`).
 - `model` takes the ways faces differ from the set's races on the same layout (each race measured from its own
   average face) and keeps the group's own average face.
+- Lent faces count half: the races of the set with enough faces of their own lend theirs at 50% each, while the
+  races that are short (the borrowing race, and any other race borrowing with it) count fully, so the shared parts
+  lean toward the borrowing races. When that leaves the pool counting fewer than `min_group_size`, the lent faces
+  count just enough more to reach it, up to 100%; when the borrowing races have no faces of their own there, there is
+  nothing to favour and everything counts fully. The reports give the weight used (`lender_weight`), and the model
+  step's held-out figures are for the weighted model it saves.
 - A race listed in two sets borrows from the first, and lends its faces to all of them. If the set together still
   has fewer than `min_group_size`, the race gets nothing yet, as before. The reports (`models\report.json`,
   `mappings\report.json`) say which groups borrowed and from which races; each run works the borrowing out afresh,
