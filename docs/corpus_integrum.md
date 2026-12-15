@@ -16,10 +16,14 @@ checked offline; it hasn't been tried in game yet. The design, milestones and op
 In Corpus Omnia, choose your game under **Corpus Omnia, Settings** (Mod Organizer 2, Vortex or no mod manager), then
 open the **Corpus Integrum** tab:
 
-1. **Setup:** choose the corpus list (the face mods to learn from; `corpus_integrum.example.toml` shows how to write
-   one), a work folder (one per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
-   `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). With no mod manager, also choose Corpus Renovatum's
-   output folder.
+1. **Setup:** choose the corpus list, the face mods to learn from. **Choose mods…** lists your installed mods with a
+   search box and how many faces each gives the corpus (the heads Corpus Renovatum converted from it): search, for
+   example, `nithi`, tick the results and save, and it writes the list (`corpus.toml` in the work folder, or the list
+   you chose). Mods disabled in the profile are listed too, marked as disabled. A list you already have is changed
+   only in its plain `[[mod]]` entries: comments, settings, folder and pack entries, pools and related races stay as
+   they are. `corpus_integrum.example.toml` explains the list's settings. Then a work folder (one per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
+   `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). Corpus Renovatum's output folder is filled in from
+   the Corpus Renovatum tab's Output page; change it only if its heads are somewhere else.
 2. **Steps:** the first run needs every step. Later, run only the steps from the one you changed. Choose how many NPCs
    (20 for a pilot), the style (`blend`, or one face mod's name) and how much free detail to draw.
 3. **Run:** start, and follow the log. The steps stop at the first that fails.
@@ -42,6 +46,12 @@ and stopping at the first that fails, as the window does. Intermediate files go 
 `%LOCALAPPDATA%\Corpus Omnia\Corpus Integrum work` (the window's work folder; `--work` for another), and `bake`
 writes to `<MO2>\mods\Corpus Integrum Output` with MO2, otherwise `Documents\Corpus Omnia\Corpus Integrum Output`
 (`--out` for another).
+
+`corpus-omnia-cli integrum mods` is the mod picker on the command line, and not a step: it lists your installed mods
+with their face counts (`--search TEXT`, `--with-faces`, `[x]` marking the ones in the list) and changes the corpus
+list (`--corpus`, default `corpus.toml`): `--add "Mod name"`, `--add-matching nithi` (with `--with-faces`, only mods
+with faces), `--remove "Mod name"`. Names match without regard to case. As in the window, only the plain `[[mod]]` entries change;
+the rest of the file, comments included, stays as written, and a list that already names those mods isn't rewritten.
 
 ```powershell
 python -I corpus_integrum.py corpus     # gather the heads to learn from (corpus.toml)

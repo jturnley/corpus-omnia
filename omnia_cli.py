@@ -38,6 +38,7 @@ Commands:
   morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.
   integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,
                    mapping, survey, generate, bake, check. Each needs what the ones before it wrote.
+                   "integrum mods" lists your mods with their faces and adds them to the corpus list.
 
 Choose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)
 or --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus

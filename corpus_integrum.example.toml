@@ -1,4 +1,5 @@
-# Which mods' heads the face model may learn from. Copy to corpus.toml and edit.
+# Which mods' heads the face model may learn from. Copy to corpus.toml and edit, or let Corpus Omnia's Choose mods...
+# (or "corpus-omnia-cli integrum mods --add") add and remove the [[mod]] entries; they leave the rest as written.
 # Only heads from these mods are read. Names are mod folder names, exactly as MO2 shows them (with Vortex, the folder
 # names in its staging folder).
 

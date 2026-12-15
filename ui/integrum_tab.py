@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLineEdit
 import corpus_integrum as cli
 from integrum import __version__
 from integrum.pipeline import ORDER as STEPS, OUTPUT_MOD    # shared with the command line
+from integrum.shared import RENOVATUM_STAMPS, renovatum_output
+from integrum import corpuslist
 
 from .i18n import noop, tr
 from .shell import Page, Section
@@ -75,6 +77,7 @@ class StepWorker(QThread):
 
 class IntegrumTab(Section):
     auto_out = None             # the output folder's default as last filled in (see window.follow_default)
+    auto_reno = None            # the same for Corpus Renovatum's output folder
     ran_out = None              # the output folder of the last run started, for its result banner
     def __init__(self, win, name, guide):
         super().__init__(name, tr("NPC Style Unifier"), __version__, guide=guide)
@@ -87,6 +90,7 @@ class IntegrumTab(Section):
         self.on_show[PAGE_RUN] = self.refresh
         for f in (self.work, self.out_dir, self.corpus):
             f.changed.connect(lambda _: self.refresh())
+        win.out_dir.changed.connect(lambda _: self.refresh())       # Corpus Renovatum's output, on its own tab
         for row in self.step_rows.values():
             row.toggled.connect(lambda _: self.refresh())
 
@@ -99,23 +103,32 @@ class IntegrumTab(Section):
         self.no_manager.text.setText(tr(
             "Corpus Integrum tells face mods apart by their mod folders, which only Mod Organizer 2 and Vortex "
             "keep. Without one, it can learn only from face mods made on the vanilla head, each given in the corpus "
-            "list as a folder of its own (kind = \"folder\" and its path). Choose Corpus Renovatum's output "
-            "folder below too."))
+            "list as a folder of its own (kind = \"folder\" and its path). Check that Corpus Renovatum's output "
+            "folder below is where it wrote its heads."))
         self.no_manager.hide()
         c = p.add(Card(tr("What to learn from")))
         self.corpus = PathField(tr("Choose a corpus list"), tr("Corpus lists (*.toml)"))
+        self.pick_btn = QPushButton(tr("Choose mods…"))
+        self.pick_btn.clicked.connect(self.pick_mods)
+        self.corpus.layout().addWidget(self.pick_btn)
         c.add(field_row(tr("Corpus list"), self.corpus,
-                        tr("The face mods whose heads the model may learn from, by their names in MO2 or Vortex. "
-                           "corpus_integrum.example.toml, beside the exe, shows how to write one.")))
+                        tr("A text file (.toml) listing the NPC face overhauls to learn from: mods that give NPCs new "
+                           "faces, such as Ordinary People or Pandorable's NPCs, not hair, skin or body mods. Each "
+                           "mod gets two lines, its name exactly as Mod Organizer 2's left pane (or Vortex's staging "
+                           "folder) shows it:")
+                        + "\n\n[[mod]]\nname = \"Ordinary People - NPC Overhaul\"\n\n"
+                        + tr("Choose mods… lists your installed mods with a search box: tick the face mods and save, "
+                             "and it writes the list for you (into the work folder, unless you chose a list here "
+                             "first). The more face mods it lists, the more varied the new faces.")))
         f = p.add(Card(tr("Folders")))
         self.work = PathField(default_work())
         f.add(field_row(tr("Work folder"), self.work,
                         tr("Holds what each step makes for the next: several gigabytes. Keep one work folder per "
                            "corpus list.")))
-        self.renovatum = PathField(tr("Found in your mods by itself"))
+        self.renovatum = PathField(tr("Choose Corpus Renovatum's output folder"))
         f.add(field_row(tr("Corpus Renovatum's output"), self.renovatum,
-                        tr("The folder Corpus Renovatum wrote its heads into. Mod Organizer 2 and Vortex find it by "
-                           "themselves; with no mod manager, choose it here.")))
+                        tr("The folder Corpus Renovatum wrote its heads into, filled in from its Output page. "
+                           "Choose another folder only if its heads are somewhere else.")))
         self.out_dir = PathField()
         f.add(field_row(tr("Output mod"), self.out_dir,
                         tr("The bake step writes the new FaceGen heads here. Install or enable it in your mod "
@@ -210,9 +223,13 @@ class IntegrumTab(Section):
         f = w.found
         plain = bool(f and not f.error and f.manager == "data")
         self.no_manager.setVisible(plain)
+        self.pick_btn.setEnabled(bool(f and not f.error and not plain))
+        self.pick_btn.setToolTip("" if self.pick_btn.isEnabled() else tr(
+            "Choosing mods needs Mod Organizer 2 or Vortex, and your setup read in Corpus Omnia's Settings."))
         if f and not f.error and not self.busy():   # a running job keeps the folder it was started with
             from .window import default_output, follow_default
             self.auto_out = follow_default(self.out_dir, self.auto_out, default_output(f, OUTPUT_MOD))
+            self.auto_reno = follow_default(self.renovatum, self.auto_reno, self.renovatum_default(f))
         chosen = [n for n in STEPS if self.step_rows[n].isChecked()]
         self.summary.setText("\n".join("•  " + tr(TITLES[n]) for n in chosen) if chosen else tr("Nothing is selected."))
         try:
@@ -222,6 +239,50 @@ class IntegrumTab(Section):
             why = str(e)
         self.run_btn.setEnabled(not why and not self.busy())
         self.why_not.setText(why)
+
+    def pick_mods(self):
+        """The mod picker: tick installed mods and save them as the corpus list (the one chosen, else corpus.toml in
+        the work folder). A list that exists is edited in place (corpuslist.save)."""
+        from integrum.shared import game_files
+        from .mod_picker import ModPicker
+        w = self.win
+        key = ("mo2", w.folder.text(), w.profile.currentText() or None) if w.is_mo2() else ("data", w.folder.text(), None)
+        path = Path(self.corpus.text()) if self.corpus.text() else Path(self.work_dir()) / "corpus.toml"
+        try:
+            _, old = corpuslist.read(path)
+        except corpuslist.BadList as e:
+            QMessageBox.warning(self, w.windowTitle(), corpuslist.message(path, e) + "\n\n" + tr(
+                "Fix it, or clear the corpus list box to start a new list in the work folder."))
+            return
+        except OSError as e:
+            QMessageBox.warning(self, w.windowTitle(), corpuslist.message(path, e))
+            return
+        try:
+            mods = corpuslist.installed_mods(game_files(key))
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, w.windowTitle(), tr("Your mods couldn't be listed ({error}). Check the game in "
+                                                          "Corpus Omnia's Settings.").format(error=e))
+            return
+        dlg = ModPicker(self, mods, corpuslist.face_counts(self.renovatum.text()), corpuslist.listed(old))
+        if not dlg.exec():
+            return
+        try:
+            corpuslist.save(path, dlg.chosen(), [n for n, _ in mods])
+        except (corpuslist.BadList, OSError) as e:
+            QMessageBox.warning(self, w.windowTitle(), corpuslist.message(path, e))
+            return
+        self.corpus.setText(str(path))
+        self.refresh()
+
+    def renovatum_default(self, f):
+        """Corpus Renovatum's output as its Output page names it, when a run has written there; else the one found
+        in the mods folder (its 2.x name too, or Vortex's name for it); else the Output page's folder."""
+        reno = self.win.out_dir.text()
+        if reno and any((Path(reno) / s).is_file() for s in RENOVATUM_STAMPS):
+            return reno
+        if f.mods_dir and f.manager != "data":
+            return str(renovatum_output(f.mods_dir, f.enabled))      # an enabled one first, as the steps choose
+        return reno
 
     def steps(self):
         """[(step, argv)] for the chosen steps, or raises ValueError with a sentence for the user."""
@@ -333,11 +394,12 @@ class IntegrumTab(Section):
 
     # ================================================================ settings
     def restore(self, s):
-        self.work.setText(s.get("work", ""))
+        self.work.setText(s.get("work") or str(default_work()))     # shown, not just a hint, so it isn't blank
         self.out_dir.setText(s.get("output", ""))
         self.auto_out = s.get("output", "") if s.get("output_auto") else None
         self.corpus.setText(s.get("corpus", ""))
         self.renovatum.setText(s.get("renovatum", ""))
+        self.auto_reno = s.get("renovatum", "") if s.get("renovatum_auto") else None
         for n, row in self.step_rows.items():
             row.setChecked(n in s.get("steps", STEPS))
         self.count.setValue(int(s.get("count", 0)))
@@ -352,6 +414,7 @@ class IntegrumTab(Section):
         from .window import same_path
         return {"work": self.work.text(), "output": self.out_dir.text(),
                 "output_auto": same_path(self.out_dir.text(), self.auto_out), "corpus": self.corpus.text(),
-                "renovatum": self.renovatum.text(), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
+                "renovatum": self.renovatum.text(),
+                "renovatum_auto": same_path(self.renovatum.text(), self.auto_reno), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
                 "count": self.count.value(), "sex": self.sex.currentData(), "source": self.source.text(),
                 "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked()}

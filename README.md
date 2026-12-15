@@ -95,6 +95,7 @@ its pages. Every command takes `--help`, and `corpus-omnia-cli --help` lists the
 | `men` | Corpus Renovatum, the male HPH+ head; `--facegen` converts men's heads too | Men's heads page |
 | `morphs` | Corpus Renovatum: adds mouth morphs (DeepFit, PPA) installed since the last run, without rebuilding the heads | Women's heads page, **Update morph extensions only** |
 | `integrum <step>...` | Corpus Integrum: one step, several (`model mapping`), or `all`, run in order | Corpus Integrum's Steps page |
+| `integrum mods` | List your mods with their faces (`--search`), and add or remove them in the corpus list (`--add`, `--add-matching`, `--remove`) | Corpus Integrum's Choose mods… |
 
 Choose the game with `--mo2 FOLDER` (and `--profile NAME` for another profile than the selected one), or with
 `--data FOLDER` for Vortex or no mod manager. With neither, the game is the one Corpus Omnia is installed in (a

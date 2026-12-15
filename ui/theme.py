@@ -1,4 +1,7 @@
 """Colours and the style sheet. Light or dark follows Windows' app mode."""
+import tempfile
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
@@ -53,10 +56,26 @@ def apply(app: QApplication):
     f.setFamilies(["Segoe UI Variable Text", "Segoe UI", "Arial"])
     f.setPointSizeF(10)
     app.setFont(f)
-    app.setStyleSheet(QSS.format(**C))
+    app.setStyleSheet(QSS.format(**C, check=_check_mark(C["accent_text"])))
+
+
+def _check_mark(colour):
+    """A check mark in `colour` as an SVG file, for ticked check boxes (a style sheet takes images by path)."""
+    path = Path(tempfile.gettempdir()) / f"corpus_omnia_check_{colour.lstrip('#')}.svg"
+    if not path.is_file():
+        path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14">'
+                        f'<path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="{colour}" stroke-width="2" '
+                        'stroke-linecap="round" stroke-linejoin="round"/></svg>', encoding="utf-8")
+    return path.as_posix()
 
 
 QSS = """
+QCheckBox::indicator, QListView::indicator {{ width: 14px; height: 14px; border: 1px solid {muted};
+    border-radius: 3px; background: {field}; }}
+QCheckBox::indicator:hover, QListView::indicator:hover {{ border-color: {gold}; }}
+QCheckBox::indicator:checked, QListView::indicator:checked {{ background: {accent}; border-color: {accent};
+    image: url("{check}"); }}
+QCheckBox::indicator:disabled {{ border-color: {border}; background: transparent; }}
 QWidget {{ color: {text}; }}
 QMainWindow, #content {{ background: {bg}; }}
 #sidebar {{ background: {side}; border-right: 1px solid {border}; }}
