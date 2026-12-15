@@ -3,8 +3,8 @@ fit the winner on every pair, and render a review sheet (work/mappings/).
 
 A pool (corpus.toml, [[pool]]) fits one mapping over several race groups of one sex, with the race as a category,
 for a corpus too small for a mapping per race. Each member race then uses the pool's mapping, unless it has enough
-pairs of its own and the pool says prefer_own. A group still without a mapping borrows from its related races
-(corpus.toml, [related]): one mapping over the set, the same way (borrow_related)."""
+pairs of its own and the pool says prefer_own. A race and sex still without a mapping gets one of its own, fitted
+the same way over its related races' pairs (corpus.toml, [related]; borrow_related)."""
 import json
 import re
 from pathlib import Path
@@ -222,67 +222,79 @@ def _has_mapping(report, race, sex):
     return False
 
 
+def _related_pool(files, races, sex):
+    """{layout: [pair files]} of `races` and `sex`."""
+    per = {}
+    for f in files:
+        r, s, lay = group_parts(f.stem)
+        if r in races and s == sex:
+            per.setdefault(lay, []).append(f)
+    return per
+
+
 def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
-    """Mappings for the races that have none after their own fits and the [[pool]]s. For each [related] set and sex:
-    one mapping per head layout over every race of the set with pairs there (race as a category, as a pool), named
-    "related-<set>-<sex>-<layout>". It is used by the set's races of that sex with no mapping on any layout: a race on
-    the layouts it has pairs on, a race with no pairs of that sex at all on the set's layout with the most pairs. A
-    race borrows from the first set it is in, and lends to every set it is in. When a borrower has no pairs of its
-    own, the mapping may only use the delta inputs, so its NPCs keep their own faces plus the set's average change.
-    The pooled pairs must reach min_pairs (and POOL_MIN_PAIRS). The lending races' pairs count LENDER_SHARE (50%)
-    each, more when that leaves the pool counting fewer than min_pairs (corpus.lender_weight)."""
+    """A mapping of its own for every [related] race and sex that has none after the own fits and the [[pool]]s,
+    named "related-<race>-<sex>-<layout>": fitted over the pairs of its related races (race as a category, so the
+    race keeps its own average change), its own pairs counting fully and the other races' at corpus.lender_weight
+    (LENDER_SHARE, 50%, more when the pool would count fewer than min_pairs). The related races are the first set the
+    race is in; when they have fewer than min_pairs (and POOL_MIN_PAIRS) pairs on that head layout, every race in any
+    set lends (on the same layout, so only races sharing the head). A race gets one on each layout it has pairs on,
+    or with no pairs of that sex at all, on the layout of its vanilla heads (work/vanilla), else on the layout of its
+    first set with the most pairs; then the mapping may only use the delta inputs, so its NPCs keep their own faces
+    plus the related races' average change."""
     least = max(min_pairs, POOL_MIN_PAIRS)
     files = sorted(src.glob("*.npz"))
     counts = {f: len(np.load(f)["ids"]) for f in files}
+    everyone = list(dict.fromkeys(r for rs in related.values() for r in rs))
+    heads = sorted((src.parent / "vanilla").glob("*.npz"))    # the vanilla step's groups: each race's own head
     taken = set()
-    for label, races in related.items():
+    for race in everyone:
+        label, races = related_races(related, race)
         for sex in ("F", "M"):
-            lend = [f for f in files if group_parts(f.stem)[0] in races and group_parts(f.stem)[1] == sex]
-            if not lend:
+            if _has_mapping(report, race, sex):
                 continue
-            borrow = [r for r in races if related_races(related, r)[0] == label and not _has_mapping(report, r, sex)]
-            if not borrow:
-                continue
-            per_layout = {}
-            for f in lend:
-                per_layout.setdefault(group_parts(f.stem)[2], []).append(f)
-            biggest = max(sorted(per_layout), key=lambda lay: sum(counts[f] for f in per_layout[lay]))
-            has = {group_parts(f.stem)[0] for f in lend}
-            for layout, here in sorted(per_layout.items()):
-                own = {group_parts(f.stem)[0] for f in here}
-                need = [r for r in borrow if r in own or (r not in has and layout == biggest)]
-                if not need:
+            near, wide = _related_pool(files, races, sex), _related_pool(files, everyone, sex)
+            mine = {lay for lay, fs in wide.items() if any(group_parts(f.stem)[0] == race for f in fs)}
+            if not mine:                              # no pairs of its own: its vanilla heads' layout, else its set's
+                mine = set(_related_pool(heads, {race}, sex))
+                if not mine and near:
+                    mine = {max(sorted(near), key=lambda lay: sum(counts[f] for f in near[lay]))}
+                if not mine:
+                    print(tr("{race} ({sex}): it has no pairs and no vanilla heads that show its head layout, so it "
+                             "gets no mapping.").format(race=race, sex=sex))
                     continue
+            for layout in sorted(mine):
+                here, widened = near.get(layout, []), False
+                if sum(counts[f] for f in here) < least:
+                    here, widened = wide.get(layout, []), True
                 n = sum(counts[f] for f in here)
+                own = sum(counts[f] for f in here if group_parts(f.stem)[0] == race)
                 if n < least:
-                    print(trn("Related races {set} ({sex}): {n} pair together is fewer than {min}. No mapping for: "
-                              "{races}.",
-                              "Related races {set} ({sex}): {n} pairs together is fewer than {min}. No mapping for: "
-                              "{races}.", n).format(set=label, sex=sex, n=n, min=least, races=", ".join(need)))
+                    print(trn("{race} ({sex}): {n} pair across every related race is fewer than {min}, so it gets "
+                              "no mapping.",
+                              "{race} ({sex}): {n} pairs across every related race is fewer than {min}, so it gets "
+                              "no mapping.", n).format(race=race, sex=sex, n=n, min=least))
                     continue
-                name = base = f"related-{_slug(label)}-{sex}-{layout}"
+                name = base = f"related-{race}-{sex}-{layout}"
                 i = 2
                 while name in report or name in taken:
                     name, i = f"{base}-{i}", i + 1
                 taken.add(name)
-                unseen = [r for r in need if r not in own]
-                allowed = [k for k in VARIANTS if VARIANTS[k][2]] if unseen else None
-                mine = sum(counts[f] for f in here if group_parts(f.stem)[0] in need)
-                lw = lender_weight(mine, n - mine, least)
-                lenders = sorted(own - set(need))
+                allowed = None if own else [k for k in VARIANTS if VARIANTS[k][2]]
+                lw = lender_weight(own, n - own, least)
+                lenders = sorted({group_parts(f.stem)[0] for f in here} - {race})
                 entry = _fit_pooled(name, here, out, by_form, least, allowed, workers=workers,
                                     race_weight={r: lw for r in lenders})
-                report[name] = {**entry, "related": label, "borrowers": need, "lenders": lenders,
-                                "lender_weight": lw}
-                for r in need:
-                    group = f"{r}_{sex}_{layout}"
-                    report[group] = {**report.get(group, {"pairs": 0, "status": "too_few"}), "mapping": name}
-                print(trn("Related races {set} ({sex}): one mapping over {n} pair.",
-                          "Related races {set} ({sex}): one mapping over {n} pairs.", n).format(set=label, sex=sex, n=n)
+                report[name] = {**entry, "related": label, "borrower": race, "lenders": lenders,
+                                "lender_weight": lw, "widened": widened}
+                group = f"{race}_{sex}_{layout}"
+                report[group] = {**report.get(group, {"pairs": 0, "status": "too_few"}), "mapping": name}
+                print(trn("{race} ({sex}): a mapping of its own over {n} pair of its related races.",
+                          "{race} ({sex}): a mapping of its own over {n} pairs of its related races.", n).format(
+                    race=race, sex=sex, n=n)
+                      + " " + trn("{k} of them is its own.", "{k} of them are its own.", own).format(k=own)
+                      + (" " + tr("Its first related set ({set}) had too few pairs, so every related race lent "
+                                  "to it.").format(set=label) if widened else "")
                       + " " + tr("Best input: {best}, off by {err:.3f} units on unseen NPCs.").format(
                           best=entry["best"], err=entry["error"])
-                      + " " + trn("It is used by the race without enough pairs of its own: {races}.",
-                                  "It is used by the races without enough pairs of their own: {races}.",
-                                  len(need)).format(races=", ".join(need))
-                      + ("" if lw >= 1 else " " + tr("The pairs of the races with mappings of their own count "
-                                                      "{pct:.0%} each.").format(pct=lw)))
+                      + ("" if lw >= 1 else " " + tr("The other races' pairs count {pct:.0%} each.").format(pct=lw)))

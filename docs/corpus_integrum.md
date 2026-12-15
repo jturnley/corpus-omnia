@@ -78,24 +78,26 @@ Give `model` and `mapping` the same `--corpus` file, and keep each corpus in its
 **Small groups borrow from related races.** Each race and sex (on one head layout) is a group with its own face model
 and mapping. A group with fewer heads or pairs than `min_group_size` (under `[settings]`, 40 by default, 10 at least;
 `--min-group-size` overrides it) borrows from its `[related]` races, for example
-`human = ["NordRace", "ImperialRace", "BretonRace"]`:
+`human = ["NordRace", "ImperialRace", "BretonRace", "RedguardRace"]`. Every race and sex in a set gets a
+mapping of its own whenever any related race has pairs on its head, and a model of its own when it has heads in the
+corpus:
 
-- `mapping` fits one mapping per set, sex and head layout over every race of the set with pairs there, with the race
-  as an input, and the races of that sex with no mapping on any layout use it. Each still gets its own race's change
-  as far as its few pairs show it, on the layouts it has pairs on. A race with no pairs at all uses the set's layout
-  with the most pairs and gets the set's average change added to its own face: when a set has such a race, its
-  mapping may only use the delta inputs. A race with a mapping of its own keeps it, and so does a race a `[[pool]]`
-  names (only the mapping step reads `[[pool]]`).
-- `model` takes the ways faces differ from the set's races on the same layout (each race measured from its own
+- `mapping` fits each such race and sex a mapping of its own (`related-<race>-<sex>-<layout>`) over the pairs of
+  its related races on its head layout, with the race as an input, so the race keeps its own change as far as its
+  pairs show it. A race with no pairs of that sex at all uses the head layout of its vanilla NPCs (from the
+  `vanilla` step; else its set's layout with the most pairs) and gets the related races' average change added to its
+  own face (only the delta inputs). A race with a mapping of its own
+  keeps it, and so does a race a `[[pool]]` names (only the mapping step reads `[[pool]]`).
+- `model` takes the ways faces differ from its related races on the same layout (each race measured from its own
   average face) and keeps the group's own average face.
-- Lent faces count half: the races of the set with enough faces of their own lend theirs at 50% each, while the
-  races that are short (the borrowing race, and any other race borrowing with it) count fully, so the shared parts
-  lean toward the borrowing races. When that leaves the pool counting fewer than `min_group_size`, the lent faces
-  count just enough more to reach it, up to 100%; when the borrowing races have no faces of their own there, there is
-  nothing to favour and everything counts fully. The reports give the weight used (`lender_weight`), and the model
-  step's held-out figures are for the weighted model it saves.
-- A race listed in two sets borrows from the first, and lends its faces to all of them. If the set together still
-  has fewer than `min_group_size`, the race gets nothing yet, as before. The reports (`models\report.json`,
+- Lent faces count half: the race's own faces count fully and every other race's at 50%. When that leaves the pool
+  counting fewer than `min_group_size`, the lent faces count just enough more to reach it, up to 100%; a race with no
+  faces of its own has nothing to favour, so everything counts fully. The reports give the weight used
+  (`lender_weight`), and the model step's held-out figures are for the weighted model it saves.
+- A race borrows from the first set it is in, and lends to every set it is in. When that set has fewer than
+  `min_group_size` faces on the race's head layout (for example four elf races with a few women each), every race in
+  any set lends instead, still on the same head layout, so only races sharing the head; the reports say so
+  (`widened`). If even that is too few, the race gets nothing yet. The reports (`models\report.json`,
   `mappings\report.json`) say which groups borrowed and from which races; each run works the borrowing out afresh,
   so taking a race out of `[related]` takes its borrowed mapping away.
 

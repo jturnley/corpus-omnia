@@ -33,7 +33,7 @@ max_share_per_mod = 0.4
 min_group_size = 40
 
 [related]
-human = ["NordRace", "ImperialRace", "BretonRace", "ElderRace"]
+human = ["NordRace", "ImperialRace", "BretonRace", "RedguardRace", "ElderRace"]
 elf = ["HighElfRace", "WoodElfRace", "DarkElfRace", "OrcRace"]
 """
 

@@ -185,21 +185,28 @@ def test_small_groups_borrow_from_related_races():
             borrow_related(related, src, out, report, {}, 40)
         finally:
             builtins.print = real_print
-        name = "related-people-F-L"
-        assert report["HighElfRace_F_L"] == {"pairs": 14, "status": "too_few", "mapping": name}, report
-        assert report["BretonRace_F_L"]["mapping"] == name            # no pairs at all: the set's average change
+        he, br, we = "related-HighElfRace-F-L", "related-BretonRace-F-L", "related-WoodElfRace-F-L"
+        assert report["HighElfRace_F_L"] == {"pairs": 14, "status": "too_few", "mapping": he}, report
+        assert report["BretonRace_F_L"]["mapping"] == br              # no pairs at all: its own, delta only
+        assert report["WoodElfRace_F_L"]["mapping"] == we             # its set is too small: every set lends
         assert "mapping" not in report["NordRace_F_L"]                # its own mapping stays
-        assert "WoodElfRace_F_L" not in report                        # HighElfRace borrows from its first set only
-        assert report[name]["related"] == "people" and report[name]["borrowers"] == ["HighElfRace", "BretonRace"]
-        assert report[name]["pairs"] == len(V) and (out / f"{name}.npz").is_file()
-        assert any("HighElfRace, BretonRace" in s for s in said), said
-        m = FaceMapping.load(out / f"{name}.npz")
+        assert report[he]["borrower"] == "HighElfRace" and report[he]["lenders"] == ["NordRace"]
+        assert not report[he]["widened"] and report[we]["widened"] and report[we]["related"] == "elves"
+        ne, nn = int((race == "Elf").sum()), int((race == "Human").sum())
+        assert abs(report[he]["lender_weight"] - max(0.5, (40 - ne) / nn)) < 1e-12   # raised if 50% is short of 40
+        assert report[br]["lender_weight"] == 1.0 and report[br]["allowed"] == ["delta", "delta+weight"]
+        assert report[he]["pairs"] == len(V) and (out / f"{he}.npz").is_file()
+        assert any(s.startswith("HighElfRace (F)") for s in said), said
+        m = FaceMapping.load(out / f"{he}.npz")
         assert sorted(m.levels["race"]) == ["HighElfRace", "NordRace"]
 
         from integrum.survey import mapped_groups
-        assert mapped_groups(report) == {"NordRace_F": "NordRace_F_L", "HighElfRace_F": name, "BretonRace_F": name}
+        assert mapped_groups(report) == {"NordRace_F": "NordRace_F_L", "HighElfRace_F": he, "BretonRace_F": br,
+                                         "WoodElfRace_F": we}
 
         again = json_roundtrip(report)                                # a later run (--group) redoes the borrowing
+        from integrum.mapstep import forget_borrowing
+        forget_borrowing(again)
         borrow_related(related, src, out, again, {}, 40)
         assert again == report
 
@@ -207,7 +214,7 @@ def test_small_groups_borrow_from_related_races():
         fit_pool({"name": "Women", "sex": "F", "races": ["HighElfRace"], "inputs": ["delta"]}, src, out, pooled, {}, 40)
         borrow_related(related, src, out, pooled, {}, 40)
         assert pooled["HighElfRace_F_L"]["mapping"] == "Women"          # an explicit pool wins over [related]
-        assert pooled["BretonRace_F_L"]["mapping"] == "related-people-F-L"
+        assert pooled["BretonRace_F_L"]["mapping"] == br
 
         few = {"NordRace_F_L": {"pairs": 32, "best": "delta"}}
         borrow_related(related, src, out, few, {}, 1000)              # not enough pairs even together
@@ -273,20 +280,47 @@ def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
             ms.borrow_related(related, src, src, report, {}, 40)
             from integrum.survey import mapped_groups
             mg = mapped_groups(report)
+            fit = {f[0]: f for f in fitted}
             assert mg["NordRace_F"] == "NordRace_F_A" and mg["BretonRace_F"] == "BretonRace_F_B"   # own ones stay
-            assert mg["ImperialRace_F"] == "related-human-F-A"                     # on its own layout only
-            assert mg["RedguardRace_F"] == "related-human-F-A"                     # no pairs: the biggest layout
+            assert mg["ImperialRace_F"] == "related-ImperialRace-F-A"              # its own, on its own layout
+            imp = fit["related-ImperialRace-F-A"]
+            assert imp[1] == ["ImperialRace_F_A", "NordRace_F_A"] and imp[2] is None
+            assert imp[3] == {"NordRace": 35 / 50}                 # Imperial's 5 + 0.5 x 50 < 40: raised to 35/50
+            assert mg["RedguardRace_F"] == "related-RedguardRace-F-A"              # no pairs: its set's biggest layout
+            assert fit["related-RedguardRace-F-A"][2] == ["delta", "delta+weight"]
             assert "BretonRace_F_A" not in report and "NordRace_F_B" not in report  # no layouts made up
             assert "KhajiitRace_F" not in mg and "KhajiitRace_F_C" not in report   # Argonian heads aren't Khajiit's
-            human = next(f for f in fitted if f[0] == "related-human-F-A")
-            assert human[2] == ["delta", "delta+weight"]                           # Redguard has no pairs
-            assert mg["ReachmanRace_M"] == "related-reach-M-A"
-            assert "NordRace_M" not in mg             # borrows from its first set only, whose 34 pairs are too few
-            reach = next(f for f in fitted if f[0] == "related-reach-M-A")
-            assert reach[1] == ["NordRace_M_A", "ReachmanRace_M_A"] and reach[2] is None   # Nord lends to both
-            assert reach[3] == {"NordRace": 28 / 34}               # 12 + 0.5 x 34 = 29 < 40: raised to 28/34
-            assert report["related-reach-M-A"]["lenders"] == ["NordRace"]
-            assert human[3] == {"NordRace": 35 / 50}                # Imperial's 5 + 0.5 x 50 < 40: raised to 35/50
+            assert "ArgonianRace_M" not in mg and "KhajiitRace_M" not in mg       # no beast men: no layout to use
+            assert mg["ReachmanRace_M"] == "related-ReachmanRace-M-A"
+            reach = fit["related-ReachmanRace-M-A"]
+            assert reach[1] == ["NordRace_M_A", "ReachmanRace_M_A"] and reach[3] == {"NordRace": 28 / 34}
+            assert report["related-ReachmanRace-M-A"]["lenders"] == ["NordRace"]
+            nord = report["related-NordRace-M-A"]                 # 34 human pairs are too few: every set lends
+            assert mg["NordRace_M"] == "related-NordRace-M-A" and nord["widened"] and nord["related"] == "human"
+            assert fit["related-NordRace-M-A"][3] == {"ReachmanRace": 0.5}
+            assert mg["BretonRace_M"] == "related-BretonRace-M-A"                 # widened onto the human layout
+
+            fitted.clear()                            # a human-only corpus: elf women's set has no pairs at all
+            src = Path(d) / "work" / "pairs"
+            src.mkdir(parents=True), (src.parent / "vanilla").mkdir()
+            for g, n in (("NordRace_F_A", 50), ("ImperialRace_F_A", 5)):
+                np.savez(src / f"{g}.npz", ids=np.arange(n))
+            np.savez(src.parent / "vanilla" / "HighElfRace_F_A.npz", ids=np.arange(3))   # their vanilla heads: A
+            elves = {"human": ["NordRace", "ImperialRace"], "elf": ["HighElfRace", "WoodElfRace"]}
+            alone = {"NordRace_F_A": {"pairs": 50, "best": "delta"}}
+            said = []
+            import builtins
+            real_print, builtins.print = builtins.print, lambda *a, **k: said.append(" ".join(map(str, a)))
+            try:
+                ms.borrow_related(elves, src, src, alone, {}, 40)
+            finally:
+                builtins.print = real_print
+            he = alone["related-HighElfRace-F-A"]
+            assert he["widened"] and he["lender_weight"] == 1.0
+            fit_he = next(f for f in fitted if f[0] == "related-HighElfRace-F-A")
+            assert fit_he[2] == ["delta", "delta+weight"] and fit_he[1] == ["ImperialRace_F_A", "NordRace_F_A"]
+            assert "WoodElfRace_F" not in mapped_groups(alone)                    # no vanilla heads, no set layout
+            assert any(s.startswith("WoodElfRace (F)") and "no vanilla heads" in s for s in said), said
 
             ms.forget_borrowing(report)                                            # [related] taken out later
             assert not any(v.get("related") for v in report.values())

@@ -29,12 +29,13 @@ name = "Modpocalypse NPCs v4"
 # path = 'C:\Mods\Some Vanilla-Head Face Mod'
 
 # Races that help each other out: a race with fewer than min_group_size heads (or pairs, for the mapping) borrows
-# from the others in its set, on the same head layout. The mapping step fits one mapping over the set with the race
-# as an input, so each race keeps its own change as far as its heads show it, and a race with none gets the set's
-# average change added to its own face; the model step takes the ways faces differ from the set and keeps the race's
-# own average face. The heads of the races with enough of their own count half as much as the borrowing races' own
-# (more when that leaves fewer than min_group_size). A race with enough heads keeps its own, and in the mapping step a [[pool]] naming a race wins over
-# this. A race in two sets borrows from the first and lends to both.
+# from the others in its set, on the same head layout, so it still gets a mapping and a model of its own.
+# Its mapping is fitted over the set with the race as an input, so the race keeps its own change as far as its pairs
+# show it, and a race with none gets the set's average change added to its own face; its model takes the ways faces
+# differ from the set and keeps the race's own average face. Its own heads count fully and the other races' half
+# (more when that leaves fewer than min_group_size). When its set is still too small, every race here lends (same
+# head layout only). A race with enough heads keeps its own, and in the mapping step a [[pool]] naming a race wins
+# over this. A race in two sets borrows from the first and lends to both.
 [related]
-human = ["NordRace", "ImperialRace", "BretonRace", "ElderRace"]
+human = ["NordRace", "ImperialRace", "BretonRace", "RedguardRace", "ElderRace"]
 elf = ["HighElfRace", "WoodElfRace", "DarkElfRace", "OrcRace"]

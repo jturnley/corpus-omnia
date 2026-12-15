@@ -112,22 +112,17 @@ def test_weighted_face_model_counts_a_face_like_copies_of_it():
     assert held_out_error(X, 0.98) != held_out_error(X, 0.98, weights=w)
 
 
-def test_co_borrowers_count_fully():
+def test_only_its_own_race_counts_fully():
+    from integrum.corpus import lender_weight
     from integrum.modelstep import borrowed_model
     nord = corpus(n=60, seed=1)[0]
     imp = corpus(n=6, seed=2)[0] + 1.0
     bre = corpus(n=8, seed=3)[0] - 1.0
     mods = np.array(["M"] * 60)
     parts = {"NordRace": (nord, mods), "ImperialRace": (imp, mods[:6]), "BretonRace": (bre, mods[:8])}
-    _, used, _, alone = borrowed_model("ImperialRace_F_L", imp, parts, 0.99, 42, "ImperialRace")
-    _, used2, _, with_breton = borrowed_model("ImperialRace_F_L", imp, parts, 0.99, 42, "ImperialRace",
-                                              {"BretonRace"})
-    from integrum.corpus import lender_weight
+    _, used, _, lw = borrowed_model("ImperialRace_F_L", imp, parts, 0.99, 42, "ImperialRace")
     total = sum(used.values())
-    assert alone == lender_weight(used["ImperialRace"], total - used["ImperialRace"], 42)
-    mine = used2["ImperialRace"] + used2["BretonRace"]
-    assert with_breton == lender_weight(mine, total - mine, 42)
-    assert with_breton < alone                     # Breton's own heads now favour the short races: less to raise
+    assert lw == lender_weight(used["ImperialRace"], total - used["ImperialRace"], 42)   # Breton lends like Nord
 
 
 def test_model_step_borrows_from_related_races():
@@ -140,19 +135,24 @@ def test_model_step_borrows_from_related_races():
     with tempfile.TemporaryDirectory() as d:
         work = Path(d)
         (work / "corpus").mkdir()
-        for race, n, seed in (("NordRace", 60, 1), ("ImperialRace", 6, 2), ("OrcRace", 5, 3)):
+        for race, n, seed in (("NordRace", 60, 1), ("ImperialRace", 6, 2), ("OrcRace", 5, 3),
+                              ("WoodElfRace", 7, 4)):
             X = corpus(n=n, verts=verts, seed=seed)[0]
             np.savez(work / "corpus" / f"{race}_F_L.npz", verts=X.reshape(n, -1, 3), mods=np.array(["M"] * n),
                      ids=np.array([f"T.esp:{race[:2]}{i:04X}" for i in range(n)]), tris=tris)
         lst = work / "corpus.toml"
-        lst.write_text('[settings]\nmin_group_size = 30\n[related]\nhuman = ["NordRace", "ImperialRace"]\n',
-                       encoding="utf-8")
+        lst.write_text('[settings]\nmin_group_size = 30\n[related]\nhuman = ["NordRace", "ImperialRace"]\n'
+                       'elf = ["WoodElfRace", "HighElfRace"]\n', encoding="utf-8")
         run(SimpleNamespace(work=work, corpus=lst, min_group_size=None, keep_variance=0.98, group=None))
         rep = json.loads((work / "models" / "report.json").read_text(encoding="utf-8"))
         assert "status" not in rep["NordRace_F_L"]
         assert rep["ImperialRace_F_L"]["status"] == "borrowed" and rep["ImperialRace_F_L"]["related"] == "human"
         assert rep["ImperialRace_F_L"]["borrowed_from"] == {"ImperialRace": 6, "NordRace": 60}
-        assert rep["OrcRace_F_L"] == {"heads": 5, "status": "too_few"}
+        assert not rep["ImperialRace_F_L"]["widened"]
+        assert rep["OrcRace_F_L"] == {"heads": 5, "status": "too_few"}          # in no set
+        wood = rep["WoodElfRace_F_L"]                                            # 7 elf heads: every set lends
+        assert wood["status"] == "borrowed" and wood["widened"] and wood["related"] == "elf"
+        assert wood["borrowed_from"] == {"ImperialRace": 6, "NordRace": 60, "WoodElfRace": 7}
         m = FaceModel.load(work / "models" / "ImperialRace_F_L.npz")
         X = np.load(work / "corpus" / "ImperialRace_F_L.npz")["verts"].reshape(6, -1)
         assert np.allclose(m.mean, X.mean(axis=0), atol=1e-3)
