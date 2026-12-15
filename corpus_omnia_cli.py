@@ -1,4 +1,4 @@
-"""Entry point of corpus-omnia.exe, Corpus Omnia's console program: every tool and check without the window, with
+"""Entry point of corpus-omnia-cli.exe, Corpus Omnia's console program: every tool and check without the window, with
 its output in the terminal. The commands are in omnia_cli.py; run with no arguments or --help to list them."""
 import multiprocessing
 import os

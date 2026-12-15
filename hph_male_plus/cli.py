@@ -16,7 +16,7 @@ from .i18n import tr, trn
 OUTPUT_MOD = "Corpus Renovatum Output"   # outdir.DEFAULT_NAME: shared with the women's side
 
 
-PROG = "hph_male_plus"     # the name in usage lines; Corpus Omnia's command line sets "corpus-omnia men"
+PROG = "hph_male_plus"     # the name in usage lines; Corpus Omnia's command line sets "corpus-omnia-cli men"
 
 
 def build_parser():

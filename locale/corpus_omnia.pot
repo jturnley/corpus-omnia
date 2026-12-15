@@ -3,199 +3,199 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: omnia_cli.py:81 ui/window.py:428
+#: omnia_cli.py:83 ui/window.py:428
 msgid "Steam"
 msgstr ""
 
-#: omnia_cli.py:81 ui/window.py:428
+#: omnia_cli.py:83 ui/window.py:428
 msgid "GOG"
 msgstr ""
 
-#: omnia_cli.py:81 ui/window.py:428
+#: omnia_cli.py:83 ui/window.py:428
 msgid "Epic Games"
 msgstr ""
 
-#: omnia_cli.py:99
+#: omnia_cli.py:101
 msgid "Reads your setup and lists what Corpus Renovatum needs and what was found, as the Settings page does. Changes nothing. The exit code is 0 when the tools can run, 1 when something must be fixed first."
 msgstr ""
 
-#: omnia_cli.py:103
+#: omnia_cli.py:105
 msgid "Reading the load order…"
 msgstr ""
 
-#: omnia_cli.py:179
+#: omnia_cli.py:181
 msgid "Adds DeepFit's or PPA's mouth morphs installed after the last run to the HPH+ heads already in Corpus Renovatum's output, without rebuilding them: only the morph extensions of its head parts change. PGPatcher's output may stay enabled for this."
 msgstr ""
 
-#: omnia_cli.py:27
+#: omnia_cli.py:29
 msgid "Usage: {prog} <command> [options]\n\nCommands:\n  find-game        List the Skyrim Special Edition installs found in Steam, GOG and Epic.\n  check            Read your setup and list what the tools need and what was found. Changes nothing.\n  smp              Corpus Renovatum: add SMP physics to women's heads, keeping High Poly Head.\n  hphp             Corpus Renovatum: convert women's heads to High Poly Head+, without physics.\n  both             Corpus Renovatum: convert women's heads to High Poly Head+ and add SMP physics.\n  men              Corpus Renovatum: build the male High Poly Head+ and, with --facegen, convert men's heads.\n  morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.\n  integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,\n                   mapping, survey, generate, bake, check. Each needs what the ones before it wrote.\n\nChoose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)\nor --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus\nOmnia is installed in (a portable MO2 or a Data folder), as the window guesses it. \"{prog} <command> --help\" lists a\ncommand's options. With no command, Corpus Omnia.exe opens the window.\n\nTo run women's and men's heads as the window's Start does, run both commands, for example:\n  {prog} both --mo2 FOLDER\n  {prog} men --mo2 FOLDER --facegen --smp\n\nThe exit code is 0 when the command did what it was asked; otherwise the last lines say why."
 msgstr ""
 
-#: omnia_cli.py:55
+#: omnia_cli.py:57
 msgid "Corpus Omnia {version} (Corpus Renovatum {version}, Corpus Integrum {integrum})"
 msgstr ""
 
-#: omnia_cli.py:62 omnia_cli.py:64 omnia_cli.py:183 omnia_cli.py:185
+#: omnia_cli.py:64 omnia_cli.py:66 omnia_cli.py:185 omnia_cli.py:187
 msgid "FOLDER"
 msgstr ""
 
-#: omnia_cli.py:62
+#: omnia_cli.py:64
 msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
 msgstr ""
 
-#: omnia_cli.py:64
+#: omnia_cli.py:66
 msgid "The game's Data folder, for Vortex or no mod manager."
 msgstr ""
 
-#: omnia_cli.py:66
+#: omnia_cli.py:68
 msgid "NAME"
 msgstr ""
 
-#: omnia_cli.py:66
+#: omnia_cli.py:68
 msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
-#: omnia_cli.py:79
+#: omnia_cli.py:81
 msgid "Skyrim Special Edition wasn't found in Steam, GOG or Epic. Give its Data folder with --data."
 msgstr ""
 
-#: omnia_cli.py:156
+#: omnia_cli.py:158
 msgid "With no mod manager, Corpus Integrum's survey step needs Corpus Renovatum's output folder (--renovatum), and its corpus list names each face mod as a folder."
 msgstr ""
 
-#: omnia_cli.py:161
+#: omnia_cli.py:163
 msgid "Ready: the tools can run on this setup."
 msgstr ""
 
-#: omnia_cli.py:162
+#: omnia_cli.py:164
 msgid "Not ready: fix what is listed above, then check again."
 msgstr ""
 
-#: omnia_cli.py:183
+#: omnia_cli.py:185
 msgid "Corpus Renovatum's output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Output."
 msgstr ""
 
-#: omnia_cli.py:185
+#: omnia_cli.py:187
 msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with Corpus Omnia."
 msgstr ""
 
-#: omnia_cli.py:82
+#: omnia_cli.py:84
 msgid "Found {n} copy of the game:"
 msgid_plural "Found {n} copies of the game:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: omnia_cli.py:121 ui/window.py:451
+#: omnia_cli.py:123 ui/window.py:451
 msgid "The Data folder is read as it is, as one folder."
 msgstr ""
 
-#: omnia_cli.py:133 omnia_cli.py:136 omnia_cli.py:139 omnia_cli.py:146
+#: omnia_cli.py:135 omnia_cli.py:138 omnia_cli.py:141 omnia_cli.py:148
 msgid "{mod}: installed."
 msgstr ""
 
-#: omnia_cli.py:134
+#: omnia_cli.py:136
 msgid "{mod}: required, and not found. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:232
+#: omnia_cli.py:234
 msgid "No --mo2 or --data given: using {folder}, where Corpus Omnia is installed."
 msgstr ""
 
-#: omnia_cli.py:279
+#: omnia_cli.py:281
 msgid "Stopped."
 msgstr ""
 
-#: omnia_cli.py:73
+#: omnia_cli.py:75
 msgid "Lists the Skyrim Special Edition installs found in Steam, GOG and Epic, the first one being the one the window's Find the game button picks. Give its Data folder to the other commands with --data."
 msgstr ""
 
-#: omnia_cli.py:84
+#: omnia_cli.py:86
 msgid "  {store}: {folder}"
 msgstr ""
 
-#: omnia_cli.py:113
+#: omnia_cli.py:115
 msgid "Mod Organizer 2: mods are read from {folder}."
 msgstr ""
 
-#: omnia_cli.py:114
+#: omnia_cli.py:116
 msgid "Profile: {profile} (--profile chooses another)."
 msgstr ""
 
-#: omnia_cli.py:137
+#: omnia_cli.py:139
 msgid "{mod}: not found. RaceMenu is needed to choose the male head. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:215
+#: omnia_cli.py:217
 msgid "Step {step} of {count}: {name}"
 msgstr ""
 
-#: omnia_cli.py:273
+#: omnia_cli.py:275
 msgid "{command} isn't a command of Corpus Omnia."
 msgstr ""
 
-#: omnia_cli.py:108
+#: omnia_cli.py:110
 msgid "{folder} has no Skyrim.esm. Give the game's Data folder."
 msgstr ""
 
-#: omnia_cli.py:110 ui/window.py:511
+#: omnia_cli.py:112 ui/window.py:511
 msgid "This setup couldn't be read: {error}"
 msgstr ""
 
-#: omnia_cli.py:116
+#: omnia_cli.py:118
 msgid "Profiles: {names}"
 msgstr ""
 
-#: omnia_cli.py:118 ui/window.py:445
+#: omnia_cli.py:120 ui/window.py:445
 msgid "Vortex's deployment was found. Mods are read from its staging folder, {folder}, as Vortex last deployed them, so deploy in Vortex before running."
 msgstr ""
 
-#: omnia_cli.py:125
+#: omnia_cli.py:127
 msgid "Load order: {file}"
 msgstr ""
 
-#: omnia_cli.py:127 omnia_cli.py:91 ui/window.py:453
+#: omnia_cli.py:129 omnia_cli.py:93 ui/window.py:453
 msgid "The game's plugin list, {file}, wasn't found: start the game's launcher once so it writes one."
 msgstr ""
 
-#: omnia_cli.py:140
+#: omnia_cli.py:142
 msgid "{mod}: not active. High Poly Head+'s expressions are made for it. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:174
+#: omnia_cli.py:176
 msgid "ERROR: {message}"
 msgstr ""
 
-#: omnia_cli.py:87
+#: omnia_cli.py:89
 msgid "Vortex deployed {n} mod into it; its staging folder is {folder}."
 msgid_plural "Vortex deployed {n} mods into it; its staging folder is {folder}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: omnia_cli.py:142
+#: omnia_cli.py:144
 msgid "{mod}: installed, so physics can be added."
 msgstr ""
 
-#: omnia_cli.py:143
+#: omnia_cli.py:145
 msgid "{mod}: not installed, so the physics options (smp, both, men --smp) are off. It's on LoversLab, an adult site: {url}"
 msgstr ""
 
-#: omnia_cli.py:150
+#: omnia_cli.py:152
 msgid "{mod}: installed. It moves women's and men's mouths."
 msgstr ""
 
-#: omnia_cli.py:147
+#: omnia_cli.py:149
 msgid "{mod}: not found. SMP physics needs it in the game. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:148
+#: omnia_cli.py:150
 msgid "{mod}: not installed. Only needed for physics."
 msgstr ""
 
-#: omnia_cli.py:151
+#: omnia_cli.py:153
 msgid "{mod}: installed. It moves men's mouths only (MalesOnly = 1)."
 msgstr ""
 
-#: omnia_cli.py:152
+#: omnia_cli.py:154
 msgid "{mod}: not installed."
 msgstr ""
 

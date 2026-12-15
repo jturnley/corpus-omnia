@@ -65,7 +65,7 @@ def check(args):
     check.run(args)
 
 
-# The order the steps run in, as the window runs them and "corpus-omnia integrum all" does.
+# The order the steps run in, as the window runs them and "corpus-omnia-cli integrum all" does.
 ORDER = ("corpus", "vanilla", "model", "mapping", "survey", "generate", "bake", "check")
 OUTPUT_MOD = "Corpus Integrum Output"
 

@@ -1,7 +1,7 @@
 @echo off
 rem Builds Corpus Omnia's two programs and the mod-manager zip next to them:
-rem   dist\Corpus Omnia.exe    the window (both tools and their settings)
-rem   dist\corpus-omnia.exe    the command line: every tool and check, printing to the terminal (no Qt inside)
+rem   dist\Corpus Omnia.exe        the window (both tools and their settings)
+rem   dist\corpus-omnia-cli.exe    the command line: every tool and check, printing to the terminal (no Qt inside)
 rem Needs: python -m venv .buildvenv, then .buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller
 rem PyNifly (third_party\pynifly, GPLv3) is bundled as data and imported from the unpack folder at run time.
 rem Arguments are passed to package.py (--force replaces a zip of the same version).
@@ -25,7 +25,7 @@ set COMMON=--noconfirm --onefile --workpath build --distpath dist --specpath bui
   --add-data "%~dp0ui\assets;ui\assets" --collect-submodules ui ^
   gui.py
 if errorlevel 1 exit /b 1
-%PY% -m PyInstaller %COMMON% --console --name "corpus-omnia" ^
+%PY% -m PyInstaller %COMMON% --console --name "corpus-omnia-cli" ^
   --exclude-module PySide6 --exclude-module shiboken6 --exclude-module ui ^
   corpus_omnia_cli.py
 if errorlevel 1 exit /b 1

@@ -1,12 +1,14 @@
 """Corpus Omnia's command line: everything the window does, without the window.
 
-    corpus-omnia find-game                                  the Skyrim Special Edition installs on this PC
-    corpus-omnia check (--mo2 FOLDER [--profile NAME] | --data FOLDER)
-                                                            what the setup has and lacks, as the Settings page shows it
-    corpus-omnia smp|hphp|both (--mo2 ... | --data ...)     Corpus Renovatum, women's heads
-    corpus-omnia men (--mo2 ... | --data ...) [--facegen]   Corpus Renovatum, the male head and men's NPC heads
-    corpus-omnia morphs (--mo2 ... | --data ...)            Corpus Renovatum, morph extensions only (new mouth morphs)
-    corpus-omnia integrum <step>... (--mo2 ... | --data ...) Corpus Integrum: one step, several, or all in order
+    corpus-omnia-cli find-game                             the Skyrim Special Edition installs on this PC
+    corpus-omnia-cli check (--mo2 FOLDER [--profile NAME] | --data FOLDER)
+                                                           what the setup has and lacks, as Settings shows it
+    corpus-omnia-cli smp|hphp|both (--mo2 ... | --data ...)
+                                                           Corpus Renovatum, women's heads
+    corpus-omnia-cli men (--mo2 ... | --data ...)          Corpus Renovatum, the male head (--facegen: men's heads)
+    corpus-omnia-cli morphs (--mo2 ... | --data ...)       Corpus Renovatum, new mouth morphs only
+    corpus-omnia-cli integrum <step>... (--mo2 ... | --data ...)
+                                                           Corpus Integrum: one step, several, or all in order
 
 Every command takes --help. The window runs exactly these commands with the options chosen on its pages. With neither
 --mo2 nor --data, the game is guessed from where Corpus Omnia is installed, as the window does.
@@ -19,7 +21,7 @@ from i18n import domain
 
 tr, trn = domain("corpus_omnia")
 
-PROG = "corpus-omnia"
+PROG = "corpus-omnia-cli"
 WOMEN = ("smp", "hphp", "both")
 
 

@@ -38,7 +38,7 @@ def test_every_command_has_help():
     for cmd in (["smp"], ["hphp"], ["both"], ["men"], ["morphs"], ["check"], ["find-game"], ["integrum"],
                 ["integrum", "survey"], ["integrum", "bake"]):
         rc, out, _ = run([*cmd, "--help"])
-        assert rc == 0 and "usage: corpus-omnia" in out, cmd
+        assert rc == 0 and "usage: corpus-omnia-cli" in out, cmd
 
 
 def test_wrong_arguments():

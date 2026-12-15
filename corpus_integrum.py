@@ -25,7 +25,7 @@ HELP = {
     "check": tr("Check the output against the plugins and write the report."),
 }
 
-PROG = "corpus_integrum"   # the name in usage lines; Corpus Omnia's command line sets "corpus-omnia integrum"
+PROG = "corpus_integrum"   # the name in usage lines; Corpus Omnia's command line sets "corpus-omnia-cli integrum"
 
 
 def parser():
