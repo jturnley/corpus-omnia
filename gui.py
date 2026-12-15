@@ -1,7 +1,7 @@
 """Entry point of Corpus Omnia.exe, the window: Corpus Omnia's overview and settings, and a tab for each tool.
 
-Everything it does can also be done from the command line with corpus-omnia.exe (corpus_omnia_cli.py), which prints
-to the terminal; "corpus-omnia --help" lists the commands (see omnia_cli.py). Corpus Omnia.exe given arguments runs
+Everything it does can also be done from the command line with corpus-omnia-cli.exe (corpus_omnia_cli.py), which prints
+to the terminal; "corpus-omnia-cli --help" lists the commands (see omnia_cli.py). Corpus Omnia.exe given arguments runs
 the same commands, but it has no console, so their output goes to corpus_omnia.log in %TEMP%."""
 import multiprocessing
 import os

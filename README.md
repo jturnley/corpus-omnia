@@ -83,9 +83,9 @@ reading and writing NIF files.
 
 ## Command line
 
-Everything the window does can be done from the command line with `corpus-omnia.exe`, which sits next to
+Everything the window does can be done from the command line with `corpus-omnia-cli.exe`, which sits next to
 `Corpus Omnia.exe` and prints to the terminal. The window runs exactly these commands with the options you chose on
-its pages. Every command takes `--help`, and `corpus-omnia --help` lists them all:
+its pages. Every command takes `--help`, and `corpus-omnia-cli --help` lists them all:
 
 | Command | What it does | In the window |
 |---|---|---|
@@ -104,14 +104,14 @@ window's too, `%LOCALAPPDATA%\Corpus Omnia\Corpus Integrum work`. Window options
 **Dry run** is `--dry-run`, **Worker processes** is `--workers N`, the output folder is `--out`.
 
 ```powershell
-corpus-omnia find-game
-corpus-omnia check --mo2 "D:\SkyrimSE-MO2"
-corpus-omnia both --mo2 "D:\SkyrimSE-MO2"                       # women's heads: HPH+ and physics
-corpus-omnia men --mo2 "D:\SkyrimSE-MO2" --facegen --smp        # the male head and men's heads
-corpus-omnia morphs --mo2 "D:\SkyrimSE-MO2"                     # after installing DeepFit or PPA
-corpus-omnia integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 # Corpus Integrum, one step
-corpus-omnia integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml  # every step, in order
-corpus-omnia both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data"
+corpus-omnia-cli find-game
+corpus-omnia-cli check --mo2 "D:\SkyrimSE-MO2"
+corpus-omnia-cli both --mo2 "D:\SkyrimSE-MO2"                         # women's heads: HPH+ and physics
+corpus-omnia-cli men --mo2 "D:\SkyrimSE-MO2" --facegen --smp          # the male head and men's heads
+corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2"                       # after installing DeepFit or PPA
+corpus-omnia-cli integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20   # Corpus Integrum, one step
+corpus-omnia-cli integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml # every step, in order
+corpus-omnia-cli both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data"
 ```
 
 The window's **Start** runs the women's and men's sides one after the other; on the command line that is two commands
@@ -127,7 +127,7 @@ python -m venv .buildvenv
 build_exe.bat
 ```
 
-The result is `dist\Corpus Omnia.exe` (the window), `dist\corpus-omnia.exe` (the command line, without Qt) and the
+The result is `dist\Corpus Omnia.exe` (the window), `dist\corpus-omnia-cli.exe` (the command line, without Qt) and the
 mod-manager zip `dist\Corpus Omnia <version>.zip` with both, the guides and the licences. PyNifly is bundled.
 `build_exe.bat --force` replaces a zip of the same version.
 

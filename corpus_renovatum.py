@@ -124,7 +124,7 @@ def _process(task):
 
 KEPT = "unchanged since the last run, kept"     # the report's detail for a head reused by incremental.Reuse
 
-PROG = None    # the command name in usage lines; Corpus Omnia's command line sets "corpus-omnia"
+PROG = None    # the command name in usage lines; Corpus Omnia's command line sets "corpus-omnia-cli"
 
 
 def parse_args(argv=None):
