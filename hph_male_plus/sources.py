@@ -71,7 +71,7 @@ def load_head(g, rel, nverts, ntris):
     import heads
     from .fit import Mesh
     found = []
-    for name, p in g.copies(rel):
+    for name, p in g.copies(rel, archives=True):
         nif = heads.pynifly.NifFile(str(p))
         s = nif.shapes[0]
         found.append(f"{name}: {len(s.verts)}/{len(s.tris)}")

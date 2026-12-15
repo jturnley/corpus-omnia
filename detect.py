@@ -62,7 +62,7 @@ def detect(mo2=None, profile=None, data=None):
         except OSError:
             pass
     f = r.found
-    f["hph"] = bool(g.find(tool.HPH_FEMALE_REL) and g.find(HPH_MALE_REL))
+    f["hph"] = g.has(tool.HPH_FEMALE_REL) and g.has(HPH_MALE_REL)       # MaleHead.nif is only in HPH's BSA
     f["hphp"] = bool(g.find(heads.HPHP_NIF_REL)) and all(g.find(p) for p in heads.HPHP_TRIS_REL.values())
     f["racemenu"] = bool(g.find("SKSE/Plugins/skee64.dll"))
     f["efm"] = any(n.lower() == "expressive facegen morphs.esl" for n, _ in g.plugins)

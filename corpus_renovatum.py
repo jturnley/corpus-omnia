@@ -300,7 +300,7 @@ HPH_FEMALE_VERTS = 3832
 def hph_reference(g):
     """High Poly Head's own female head, the HPH reference when [Predator]'s SMP head isn't installed: the highest
     priority copy with HPH's layout (a mod that reshapes it may drop vertices)."""
-    for _, p in g.copies(HPH_FEMALE_REL):
+    for _, p in g.copies(HPH_FEMALE_REL, archives=True):
         if len(heads.pynifly.NifFile(str(p)).shapes[0].verts) == HPH_FEMALE_VERTS:
             return p
     raise MissingRequirement(tr("{mod} is required, but {path} wasn't found in your load order.\n"
