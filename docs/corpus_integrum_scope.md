@@ -78,7 +78,8 @@ that character**, made from statistics of realistic faces you already have, and 
 
 1. **survey:** list the target NPCs: each NPC record whose winning FaceGen head is not from an overhaul you trust,
    with its race, sex, age (voice type, child race) and where its current head comes from. Reuses the coverage
-   logic from 2026-11-22 (SkQE `facegen` + `winning_forms`).
+   logic from 2026-11-22 (then SkQE's `facegen` + `winning_forms`; the NPC records are now read from the plugins,
+   `integrum/records.py`).
 2. **corpus:** gather the realistic heads to learn from, from mods you name in `corpus.toml` (allow-list, not
    everything). Each head is read from FaceGen, converted onto HPH+ when needed, aligned with a rigid fit (no scaling),
    and stored as one row of vertex positions, grouped by layout × race × sex × age. Heads with sculpts that are

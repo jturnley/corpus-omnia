@@ -95,8 +95,8 @@ def run(args):
     out_dir = renovatum_dir(args, g)
     if out_dir is None:
         raise NoModsFolder()
-    print(tr("Reading NPC records from SkQE."))
-    targets = candidates(out_dir, load_npcs(), mapped, keeps)
+    print(tr("Reading NPC records from the plugins."))
+    targets = candidates(out_dir, load_npcs(g, getattr(args, "workers", None)), mapped, keeps)
     generated = set(g.generated_outputs(GENERATED_MARKERS)) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
 
     def renovatums(win, rel):

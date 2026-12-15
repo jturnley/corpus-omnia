@@ -14,6 +14,7 @@ from .mapping import VARIANTS, FaceMapping, cross_validate
 from .records import base_race, load_npcs
 from .render import render, sheet
 from .seed import npc_rng
+from .shared import game_files, source_key
 
 
 POOL_MIN_PAIRS = 10     # held-out comparison needs training folds of 5 or more NPCs; below 10 it means little
@@ -44,8 +45,9 @@ def run(args):
     out.mkdir(parents=True, exist_ok=True)
     only = getattr(args, "group", None)
     min_pairs = getattr(args, "min_group_size", 40)
-    print(tr("Reading NPC records from SkQE."))
-    by_form = {n.form: n for n in load_npcs().values()}
+    print(tr("Reading NPC records from the plugins."))
+    g = game_files(source_key(args))
+    by_form = {n.form: n for n in load_npcs(g, getattr(args, "workers", None)).values()}
     rfile = out / "report.json"
     report = json.loads(rfile.read_text(encoding="utf-8")) if only and rfile.is_file() else {}   # --group updates
     for f in sorted(src.glob("*.npz")):

@@ -1,16 +1,25 @@
-"""Race, sex and voice type of every winning NPC record, read from SkQE's plugin database (read-only).
+"""Race, sex, voice type, weight and template use of every winning NPC record, read straight from the plugins the
+game loads (the load order GameFiles gives: MO2's profile, Vortex's or the game's plugins.txt). Nothing else needs
+to be installed or built first.
 
-Keep SkQE fresh first: python -I <SkQE>\\update.py --check (rebuild when it says STALE). The database is --skqe,
-else the SKQE_DB environment variable, else SkQE's default place below.
+Each plugin's NPC_, RACE and VTYP groups are read on a pool of threads (file reading leaves the GIL); the winners are
+then picked in load order, the last plugin holding a record winning, so the result doesn't depend on the thread
+count. Only the winners' fields are decoded. A plugin or record that can't be read is left out with a warning naming
+the plugin, rather than stopping the step.
 """
 import os
-import sqlite3
+import struct
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
 
-SKQE_DB = Path(os.environ.get("SKQE_DB") or r"E:\Code\Tools\SkQE\db\skyrim.db")     # set by --skqe
-FEMALE = 0x1
+from .i18n import tr
+
+FEMALE = 0x1         # ACBS flags
 USE_TRAITS = 0x1     # ACBS template flags: the face (traits) comes from the template
+COMPRESSED = 0x00040000
+DELETED = 0x20
+GROUPS = (b"NPC_", b"RACE", b"VTYP")
 
 
 @dataclass
@@ -24,38 +33,176 @@ class Npc:
     weight: float = None  # NAM7, 0-100: body weight, which also reshapes the head's neck and jaw
 
 
-def _key(form):
-    plugin, oid = form.rsplit(":", 1)
-    return plugin.lower(), int(oid, 16) & 0xFFFFFF
+def _subrecords(body):
+    """(type, data) per subrecord; an XXXX subrecord gives the size of the one after it."""
+    pos, big = 0, None
+    while pos + 6 <= len(body):
+        typ, size = struct.unpack_from("<4sH", body, pos)
+        pos += 6
+        if typ == b"XXXX":
+            big = struct.unpack_from("<I", body, pos)[0]
+            pos += size
+            continue
+        if big is not None:
+            size, big = big, None
+        yield typ, body[pos:pos + size]
+        pos += size
 
 
-class NoDatabase(Exception):
-    """SkQE's plugin database isn't at the path given."""
+def _zstr(b):
+    return b.split(b"\0", 1)[0].decode("cp1252", errors="replace")
 
 
-def load_npcs(db=None):
-    """{(plugin lower case, object id): Npc} for every winning NPC_ record."""
-    db = Path(db or SKQE_DB)
-    if not db.is_file():
-        raise NoDatabase(db)
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+def read_plugin(path):
+    """(masters, [(group type, raw FormID, record flags, body)]) for the NPC_, RACE and VTYP records of one plugin;
+    bodies are still compressed. ([], []) for a file that isn't a plugin."""
+    out = []
+    with open(path, "rb") as f:
+        hdr = f.read(24)
+        if len(hdr) < 24 or hdr[:4] != b"TES4":
+            return [], out
+        size = struct.unpack_from("<I", hdr, 4)[0]
+        masters = [_zstr(v) for t, v in _subrecords(f.read(size)) if t == b"MAST"]
+        pos = 24 + size
+        f.seek(0, 2)
+        end = f.tell()
+        while pos + 24 <= end:
+            f.seek(pos)
+            typ, gsize, label = struct.unpack("<4sI4s", f.read(12))
+            if typ != b"GRUP" or gsize < 24:
+                break
+            if label in GROUPS:
+                f.seek(pos + 24)
+                data = f.read(gsize - 24)
+                p = 0
+                while p + 24 <= len(data):
+                    rtyp, rsize, flags, fid = struct.unpack_from("<4sIII", data, p)
+                    if rtyp == b"GRUP":            # no subgroups in these top groups, but step over one safely
+                        p += max(rsize, 24)
+                        continue
+                    if rtyp == label:
+                        out.append((label, fid, flags, data[p + 24:p + 24 + rsize]))
+                    p += 24 + rsize
+            pos += gsize
+    return masters, out
+
+
+def default_workers():
+    """Every logical CPU but two, at least one."""
+    return max(1, (os.cpu_count() or 2) - 2)
+
+
+def _read_safe(path):
     try:
-        edids = dict(con.execute("select form, edid from winning_forms where type in ('RACE', 'VTYP')"))
-        refs = {}
-        for form, path, ref in con.execute(
-                "select form, path, ref from winning_refs where type = 'NPC_' and path in ('RNAM', 'VTCK', 'TPLT')"):
-            refs.setdefault(form, {})[path] = ref
-        out = {}
-        for form, edid, flags, weight, tflags in con.execute(
-                "select f.form, f.edid, n.acbs_flags, n.nam7, n.acbs_template_flags from winning_forms f "
-                "join winning_npc_ n on n.form_key = f.form_key"):
-            r = refs.get(form, {})
-            out[_key(form)] = Npc(form, edid or "", bool((flags or 0) & FEMALE), edids.get(r.get("RNAM"), ""),
-                                  edids.get(r.get("VTCK"), ""), "TPLT" in r and bool((tflags or 0) & USE_TRAITS),
-                                  weight)
-        return out
-    finally:
-        con.close()
+        return read_plugin(path), None
+    except (OSError, struct.error, ValueError) as e:
+        return ([], []), e
+
+
+def winners(plugins, workers=None, log=print):
+    """{group type: {(defining plugin lower case, object id): (plugin, names, flags, body)}}, the last plugin in
+    `plugins` ([(name, path)], load order) holding each record winning. `names`: the plugin's masters, then the plugin
+    itself, by which the record's FormIDs are numbered (spelled as the load order spells them). A plugin that can't be
+    read is left out, with a warning through `log`."""
+    plugins = [(n, p) for n, p in plugins if p]
+    with ThreadPoolExecutor(max_workers=workers or default_workers()) as pool:
+        read = list(pool.map(lambda item: _read_safe(item[1]), plugins))
+    canon = {n.lower(): n for n, _ in plugins}
+    win = {g: {} for g in GROUPS}
+    for (name, _), ((masters, recs), err) in zip(plugins, read):
+        if err is not None:
+            log(tr("{plugin} couldn't be read ({error}), so its NPC records are left out.").format(
+                plugin=name, error=err))
+            continue
+        names = [canon.get(m.lower(), m) for m in masters] + [name]
+        for label, fid, flags, body in recs:
+            idx = fid >> 24
+            owner = names[idx] if idx < len(names) else name
+            win[label][(owner.lower(), fid & 0xFFFFFF)] = (name, names, flags, body)
+    return win
+
+
+class Damaged(Exception):
+    """A winning record that can't be decoded; args: the plugin holding it."""
+
+
+def _decoded(rec):
+    plugin, names, flags, body = rec
+    try:
+        if flags & COMPRESSED:
+            body = zlib.decompress(body[4:])
+        list(_subrecords(body))
+    except (zlib.error, struct.error) as e:
+        raise Damaged(plugin, e) from e
+    return names, flags, body
+
+
+def _warn_damaged(log, key, e):
+    log(tr("A damaged record in {plugin} ({form}) is left out.").format(
+        plugin=e.args[0], form=f"{key[0]}:{key[1]:06X}"))
+
+
+def _ref(names, v):
+    """The (plugin lower case, object id) a FormID field points at, None for a null one."""
+    fid = struct.unpack_from("<I", v, 0)[0]
+    if not fid:
+        return None
+    idx = fid >> 24
+    return ((names[idx] if idx < len(names) else names[-1]).lower(), fid & 0xFFFFFF)
+
+
+def _edids(recs, log):
+    out = {}
+    for key, rec in recs.items():
+        try:
+            names, flags, body = _decoded(rec)
+        except Damaged as e:
+            _warn_damaged(log, key, e)
+            continue
+        if not flags & DELETED:
+            out[key] = next((_zstr(v) for t, v in _subrecords(body) if t == b"EDID"), "")
+    return out
+
+
+def npcs_from(plugins, workers=None, log=print):
+    """{(plugin lower case, object id): Npc} for every winning NPC_ record that isn't deleted. `plugins`:
+    [(name, path)] in load order. Warnings about plugins or records that can't be read go to `log`."""
+    win = winners(plugins, workers, log)
+    races, voices = _edids(win[b"RACE"], log), _edids(win[b"VTYP"], log)
+    canon = {n.lower(): n for n, _ in plugins}
+    out = {}
+    for key, rec in win[b"NPC_"].items():
+        try:
+            names, flags, body = _decoded(rec)
+        except Damaged as e:
+            _warn_damaged(log, key, e)
+            continue
+        if flags & DELETED:
+            continue
+        edid, female, tflags, weight, race, voice, template = "", False, 0, None, None, None, False
+        for t, v in _subrecords(body):
+            if t == b"EDID":
+                edid = _zstr(v)
+            elif t == b"ACBS" and len(v) >= 20:
+                female = bool(struct.unpack_from("<I", v, 0)[0] & FEMALE)
+                tflags = struct.unpack_from("<H", v, 18)[0]
+            elif t == b"NAM7" and len(v) >= 4:
+                weight = struct.unpack_from("<f", v, 0)[0]
+            elif t == b"RNAM" and len(v) >= 4:
+                race = _ref(names, v)
+            elif t == b"VTCK" and len(v) >= 4:
+                voice = _ref(names, v)
+            elif t == b"TPLT" and len(v) >= 4:
+                template = True
+        out[key] = Npc(f"{canon.get(key[0], key[0])}:{key[1]:06X}", edid, female, races.get(race, ""),
+                       voices.get(voice, ""), template and bool(tflags & USE_TRAITS), weight)
+    return out
+
+
+def load_npcs(g, workers=None, log=print):
+    """{(plugin lower case, object id): Npc} for every winning NPC_ record in the load order of `g`, a
+    gamefiles.GameFiles."""
+    return npcs_from(g.plugins, workers, log)
 
 
 def base_race(race):
