@@ -39,6 +39,10 @@ msgstr ""
 msgid "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."
 msgstr ""
 
+#: corpus_integrum.py:94
+msgid "--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."
+msgstr ""
+
 #: corpus_integrum.py:39
 msgid "The MO2 instance folder."
 msgstr ""
@@ -59,59 +63,55 @@ msgstr ""
 msgid "The output mod folder. The default is <MO2>\\mods\\Corpus Integrum Output with --mo2, else Documents\\Corpus Omnia\\Corpus Integrum Output."
 msgstr ""
 
-#: corpus_integrum.py:52
-msgid "SkQE's plugin database (skyrim.db), which the NPC records are read from. The default is the SKQE_DB environment variable, else SkQE's own folder."
-msgstr ""
-
-#: corpus_integrum.py:55
+#: corpus_integrum.py:53
 msgid "N"
 msgstr ""
 
-#: corpus_integrum.py:55
+#: corpus_integrum.py:53
 msgid "How many heads to work on at once. The default is every logical CPU but two, so the system stays responsive; 1 does everything in this process."
 msgstr ""
 
-#: corpus_integrum.py:104
+#: corpus_integrum.py:102
 msgid "Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."
 msgstr ""
 
-#: corpus_integrum.py:108
+#: corpus_integrum.py:106
 msgid "This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla head, each as a folder (kind = \"folder\" with its path)."
 msgstr ""
 
-#: corpus_integrum.py:60
+#: corpus_integrum.py:58
 msgid "The list of mods whose heads the model may learn from."
 msgstr ""
 
-#: corpus_integrum.py:62
+#: corpus_integrum.py:60
 msgid "Only NPCs whose current head comes from this source (as in Corpus Renovatum's report, for example a mod or a BSA)."
 msgstr ""
 
-#: corpus_integrum.py:64
+#: corpus_integrum.py:62
 msgid "Pick this many NPCs, half women and half men."
 msgstr ""
 
-#: corpus_integrum.py:65
+#: corpus_integrum.py:63
 msgid "Only women (F) or only men (M)."
 msgstr ""
 
-#: corpus_integrum.py:67
+#: corpus_integrum.py:65
 msgid "The overhaul style: a corpus mod's name, or blend for the average of every style."
 msgstr ""
 
-#: corpus_integrum.py:69
+#: corpus_integrum.py:67
 msgid "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none."
 msgstr ""
 
-#: corpus_integrum.py:71
+#: corpus_integrum.py:69
 msgid "Give the corpus's own NPCs a new face too, instead of their corpus face carried onto HPH+."
 msgstr ""
 
-#: corpus_integrum.py:74
+#: corpus_integrum.py:72
 msgid "Fit only the groups whose name contains this text."
 msgstr ""
 
-#: corpus_integrum.py:76
+#: corpus_integrum.py:74
 msgid "The fewest heads a group needs for a model of its own."
 msgstr ""
 
@@ -119,19 +119,15 @@ msgstr ""
 msgid "The folder for intermediate files. The default is %LOCALAPPDATA%\\Corpus Omnia\\Corpus Integrum work, which the window uses too."
 msgstr ""
 
-#: corpus_integrum.py:79
+#: corpus_integrum.py:77
 msgid "The share of the corpus's variation the model keeps."
 msgstr ""
 
-#: corpus_integrum.py:101
+#: corpus_integrum.py:99
 msgid "The output mod goes to {folder} (--out chooses another folder)."
 msgstr ""
 
-#: corpus_integrum.py:113
-msgid "SkQE's plugin database wasn't found at {path}. Build it with SkQE, or give its path with --skqe."
-msgstr ""
-
-#: corpus_integrum.py:117
+#: corpus_integrum.py:111
 msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
 msgstr ""
 
@@ -223,8 +219,8 @@ msgstr ""
 msgid "the COtR head lies too far from HPH+ to carry a face across"
 msgstr ""
 
-#: integrum/corpus.py:245 integrum/mapstep.py:47 integrum/survey.py:98 integrum/vanilla.py:136
-msgid "Reading NPC records from SkQE."
+#: integrum/corpus.py:247 integrum/mapstep.py:48 integrum/survey.py:98 integrum/vanilla.py:136
+msgid "Reading NPC records from the plugins."
 msgstr ""
 
 #: integrum/corpus.py:227
@@ -269,49 +265,49 @@ msgstr[1] ""
 msgid "{npc}: skipped, its current head can't be read ({reason})."
 msgstr ""
 
-#: integrum/mapstep.py:35
+#: integrum/mapstep.py:36
 msgid "Predicted"
 msgstr ""
 
-#: integrum/mapstep.py:35
+#: integrum/mapstep.py:36
 msgid "Predicted, with detail"
 msgstr ""
 
-#: integrum/mapstep.py:162
+#: integrum/mapstep.py:164
 msgid "Pool {pool}: {n} pairs over {k} races. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it is {van:.3f}, vanilla plus the average change {shift:.3f})."
 msgstr ""
 
-#: integrum/mapstep.py:86
+#: integrum/mapstep.py:88
 msgid "{group}: {n} pairs. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it is {van:.3f})."
 msgstr ""
 
-#: integrum/mapstep.py:102
+#: integrum/mapstep.py:104
 msgid "{file} doesn't exist, so no pool is fitted."
 msgstr ""
 
-#: integrum/mapstep.py:116
+#: integrum/mapstep.py:118
 msgid "Pool {pool}: no pairs for its races."
 msgstr ""
 
-#: integrum/mapstep.py:121
+#: integrum/mapstep.py:123
 msgid "Pool {pool} mixes head layouts ({layouts}); a pool's races must share one head."
 msgstr ""
 
-#: integrum/mapstep.py:129
+#: integrum/mapstep.py:131
 msgid "Pool {pool}: {n} pair is fewer than {min}, so it gets no mapping."
 msgid_plural "Pool {pool}: {n} pairs is fewer than {min}, so it gets no mapping."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:138
+#: integrum/mapstep.py:140
 msgid "Pool {pool} lists inputs the mapping doesn't have: {unknown}. It knows: {known}."
 msgstr ""
 
-#: integrum/mapstep.py:34
+#: integrum/mapstep.py:35
 msgid "Vanilla: {npc}"
 msgstr ""
 
-#: integrum/mapstep.py:58
+#: integrum/mapstep.py:60
 msgid "{group}: {n} pair is fewer than {min}, so it gets no mapping of its own yet."
 msgid_plural "{group}: {n} pairs is fewer than {min}, so it gets no mapping of its own yet."
 msgstr[0] ""
@@ -327,6 +323,14 @@ msgstr ""
 
 #: integrum/parallel.py:76 integrum/parallel.py:81
 msgid "{step}: {n} of {total}"
+msgstr ""
+
+#: integrum/records.py:141
+msgid "A damaged record in {plugin} ({form}) is left out."
+msgstr ""
+
+#: integrum/records.py:114
+msgid "{plugin} couldn't be read ({error}), so its NPC records are left out."
 msgstr ""
 
 #: integrum/survey.py:26

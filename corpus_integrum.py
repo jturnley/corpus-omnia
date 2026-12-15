@@ -49,9 +49,7 @@ def parser():
         s.add_argument("--out", type=Path, help=tr(
             "The output mod folder. The default is <MO2>\\mods\\Corpus Integrum Output with --mo2, else "
             "Documents\\Corpus Omnia\\Corpus Integrum Output."))
-        s.add_argument("--skqe", type=Path, help=tr(
-            "SkQE's plugin database (skyrim.db), which the NPC records are read from. The default is the SKQE_DB "
-            "environment variable, else SkQE's own folder."))
+        s.add_argument("--skqe", type=Path, help=argparse.SUPPRESS)   # no longer used: the plugins are read directly
         s.add_argument("--workers", type=int, metavar=tr("N"), help=tr(
             "How many heads to work on at once. The default is every logical CPU but two, so the system stays "
             "responsive; 1 does everything in this process."))
@@ -91,10 +89,10 @@ def default_out(args):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    from integrum import records
     from integrum.shared import NoModsFolder, NoSource
     if args.skqe:
-        records.SKQE_DB = args.skqe
+        print(tr("--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."),
+              file=sys.stderr)
     try:
         if args.step == "bake" and args.out is None:    # where the window puts it: see outdir.default_output
             args.out = default_out(args)
@@ -108,10 +106,6 @@ def main(argv=None):
         print(tr("This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give "
                  "Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla "
                  "head, each as a folder (kind = \"folder\" with its path)."), file=sys.stderr)
-        return 3
-    except records.NoDatabase as e:
-        print(tr("SkQE's plugin database wasn't found at {path}. Build it with SkQE, or give its path with --skqe.")
-              .format(path=e.args[0]), file=sys.stderr)
         return 3
     except pipeline.NotBuilt as e:
         print(tr("The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md.").format(

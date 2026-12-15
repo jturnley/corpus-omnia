@@ -17,8 +17,7 @@ In Corpus Omnia, choose your game under **Corpus Omnia, Settings** (Mod Organize
 open the **Corpus Integrum** tab:
 
 1. **Setup:** choose the corpus list (the face mods to learn from; `corpus_integrum.example.toml` shows how to write
-   one), SkQE's plugin database (`skyrim.db`, which the NPCs' race, sex and weight are read from), a work folder (one
-   per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
+   one), a work folder (one per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
    `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). With no mod manager, also choose Corpus Renovatum's
    output folder.
 2. **Steps:** the first run needs every step. Later, run only the steps from the one you changed. Choose how many NPCs
@@ -71,7 +70,8 @@ it copies FaceGen heads and must copy the new ones.
 
 Every step takes the game as `--mo2` (with `--profile`) or `--data` (the Data folder, for Vortex or no mod manager),
 and `--renovatum` (Corpus Renovatum's output folder; found by itself with MO2 and Vortex), `--work`, `--out`,
-`--workers` and `--skqe` (SkQE's `skyrim.db`; the default is the `SKQE_DB` environment variable). From source it needs Python 3.11+, `numpy` and `scipy`, and reuses Corpus
+and `--workers`. The NPCs' race, sex, voice type and weight are read straight from the plugins in your load order,
+on the worker threads; nothing else has to be installed or built first. From source it needs Python 3.11+, `numpy` and `scipy`, and reuses Corpus
 Renovatum's load-order, NIF and plugin code from the same folder.
 
 ## Speed: cores and AVX

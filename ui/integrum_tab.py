@@ -1,4 +1,4 @@
-"""Corpus Integrum's tab: Setup (its folders, the corpus list, SkQE's database), Steps (which steps to run and their
+"""Corpus Integrum's tab: Setup (its folders and the corpus list), Steps (which steps to run and their
 options) and Run. The game and profile, PyNifly and the worker count come from Corpus Omnia's Settings (the window).
 
 The steps run one after another on a thread through corpus_integrum.main, as the command line does, and stop at the
@@ -85,7 +85,7 @@ class IntegrumTab(Section):
         self.set_pages([(tr("Setup"), self.build_setup()), (tr("Steps"), self.build_steps()),
                         (tr("Run"), self.build_run())])
         self.on_show[PAGE_RUN] = self.refresh
-        for f in (self.work, self.out_dir, self.corpus, self.skqe):
+        for f in (self.work, self.out_dir, self.corpus):
             f.changed.connect(lambda _: self.refresh())
         for row in self.step_rows.values():
             row.toggled.connect(lambda _: self.refresh())
@@ -107,10 +107,6 @@ class IntegrumTab(Section):
         c.add(field_row(tr("Corpus list"), self.corpus,
                         tr("The face mods whose heads the model may learn from, by their names in MO2 or Vortex. "
                            "corpus_integrum.example.toml, beside the exe, shows how to write one.")))
-        self.skqe = PathField(tr("SkQE's own folder"), tr("SkQE database (*.db)"))
-        c.add(field_row(tr("SkQE plugin database"), self.skqe,
-                        tr("skyrim.db, built by SkQE from your load order: the race, sex and weight of every NPC "
-                           "come from it. Rebuild it after changing NPC mods.")))
         f = p.add(Card(tr("Folders")))
         self.work = PathField(default_work())
         f.add(field_row(tr("Work folder"), self.work,
@@ -249,8 +245,6 @@ class IntegrumTab(Section):
         common = [*w.source_args(), "--work", self.work_dir(), "--workers", str(w.workers.value())]
         if self.renovatum.text():
             common += ["--renovatum", self.renovatum.text()]
-        if self.skqe.text():
-            common += ["--skqe", self.skqe.text()]
         if self.out_dir.text():
             common += ["--out", self.out_dir.text()]
         out = []
@@ -343,7 +337,6 @@ class IntegrumTab(Section):
         self.out_dir.setText(s.get("output", ""))
         self.auto_out = s.get("output", "") if s.get("output_auto") else None
         self.corpus.setText(s.get("corpus", ""))
-        self.skqe.setText(s.get("skqe", ""))
         self.renovatum.setText(s.get("renovatum", ""))
         for n, row in self.step_rows.items():
             row.setChecked(n in s.get("steps", STEPS))
@@ -359,6 +352,6 @@ class IntegrumTab(Section):
         from .window import same_path
         return {"work": self.work.text(), "output": self.out_dir.text(),
                 "output_auto": same_path(self.out_dir.text(), self.auto_out), "corpus": self.corpus.text(),
-                "skqe": self.skqe.text(), "renovatum": self.renovatum.text(), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
+                "renovatum": self.renovatum.text(), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
                 "count": self.count.value(), "sex": self.sex.currentData(), "source": self.source.text(),
                 "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked()}

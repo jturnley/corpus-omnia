@@ -11,7 +11,8 @@ class NotBuilt(Exception):
 def survey(args):
     """Target NPCs: each NPC record whose winning FaceGen head isn't from a trusted overhaul, with race, sex, age
     (voice type, child race), the head's origin mod and layout (HPH, vanilla, other). Writes survey.json.
-    Sources: SkQE facegen + winning_forms (refresh with update.py first), the coverage rules of 2026-11-22."""
+    Sources: Corpus Renovatum's reports, the winning NPC records (records.load_npcs), the coverage rules of
+    2026-11-22."""
     from . import survey
     survey.run(args)
 

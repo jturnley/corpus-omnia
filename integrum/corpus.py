@@ -242,10 +242,10 @@ def run(args):
     cfg = load_config(args.corpus)
     out = Path(args.work) / "corpus"
     out.mkdir(parents=True, exist_ok=True)
-    print(tr("Reading NPC records from SkQE."))
-    npcs = load_npcs()
     src = source_key(args)
     g = game_files(src)
+    print(tr("Reading NPC records from the plugins."))
+    npcs = load_npcs(g, getattr(args, "workers", None))
     groups, skipped = collect(g.mods_dir, cfg["mods"], npcs, cfg, workers=getattr(args, "workers", None), src=src,
                               renovatum=renovatum_dir(args, g))
     summary = {}
