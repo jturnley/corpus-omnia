@@ -3,12 +3,15 @@ fit the winner on every pair, and render a review sheet (work/mappings/).
 
 A pool (corpus.toml, [[pool]]) fits one mapping over several race groups of one sex, with the race as a category,
 for a corpus too small for a mapping per race. Each member race then uses the pool's mapping, unless it has enough
-pairs of its own and the pool says prefer_own."""
+pairs of its own and the pool says prefer_own. A group still without a mapping borrows from its related races
+(corpus.toml, [related]): one mapping over the set, the same way (borrow_related)."""
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 
+from .corpus import group_parts, list_settings, min_group_size, related_races
 from .i18n import tr, trn
 from .mapping import VARIANTS, FaceMapping, cross_validate
 from .records import base_race, load_npcs
@@ -44,7 +47,8 @@ def run(args):
     src, out = work / "pairs", work / "mappings"
     out.mkdir(parents=True, exist_ok=True)
     only = getattr(args, "group", None)
-    min_pairs = getattr(args, "min_group_size", 40)
+    settings = list_settings(getattr(args, "corpus", None))
+    min_pairs = min_group_size(args, settings)
     print(tr("Reading NPC records from the plugins."))
     g = game_files(source_key(args))
     by_form = {n.form: n for n in load_npcs(g, getattr(args, "workers", None)).values()}
@@ -88,8 +92,11 @@ def run(args):
         print(tr("{group}: {n} pairs. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face "
                  "{avg:.3f}, vanilla as it is {van:.3f}).").format(group=group, n=n, best=best, err=err,
                                                                    avg=refs["average"], van=refs["vanilla_as_is"]))
+    forget_borrowing(report)
     for pool in load_pools(getattr(args, "corpus", None)):
         fit_pool(pool, src, out, report, by_form, min_pairs, getattr(args, "workers", None))
+    if settings and settings["related"]:
+        borrow_related(settings["related"], src, out, report, by_form, min_pairs, getattr(args, "workers", None))
     rfile.write_text(json.dumps(report, indent=1), encoding="utf-8")
 
 
@@ -108,52 +115,63 @@ def load_pools(corpus_file):
         return tomllib.load(f).get("pool", [])
 
 
-def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
-    """One mapping over the pool's member groups (race as a category), saved as mappings/<pool name>.npz; every
-    member group's report entry then names it under "mapping"."""
-    name, sex, races = pool["name"], pool["sex"], set(pool["races"])
-    files = [f for f in sorted(src.glob("*.npz"))
-             if f.stem.split("_")[0] in races and f.stem.split("_")[1] == sex]
-    if not files:
-        print(tr("Pool {pool}: no pairs for its races.").format(pool=name))
-        return
+def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, workers=None):
+    """One mapping over the pairs in `files` (one sex, one head layout), with the race as a category, saved as
+    mappings/<name>.npz with its review sheet. Returns its report entry, or None when the files hold fewer than
+    `least` pairs."""
     parts = [np.load(f) for f in files]
-    layouts = {f.stem.split("_", 2)[2] for f in files}
-    if len(layouts) != 1:
-        raise SystemExit(tr("Pool {pool} mixes head layouts ({layouts}); a pool's races must share one head.").format(
-            pool=name, layouts=", ".join(sorted(layouts))))
     V = np.concatenate([d["vanilla"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
     O = np.concatenate([d["overhaul"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
     ids = np.concatenate([d["ids"] for d in parts])
     mods = np.concatenate([d["mods"] for d in parts])
-    race = np.concatenate([[f.stem.split("_")[0]] * len(d["ids"]) for f, d in zip(files, parts)])
-    if len(ids) < POOL_MIN_PAIRS:
-        print(trn("Pool {pool}: {n} pair is fewer than {min}, so it gets no mapping.",
-                  "Pool {pool}: {n} pairs is fewer than {min}, so it gets no mapping.", len(ids)).format(
-            pool=name, n=len(ids), min=POOL_MIN_PAIRS))
-        return
+    race = np.concatenate([[group_parts(f.stem)[0]] * len(d["ids"]) for f, d in zip(files, parts)])
+    if len(ids) < least:
+        return None
     weights = np.array([by_form[str(i)].weight if str(i) in by_form else 50.0 for i in ids])
     cats = {"mod": mods, "race": race}
-    allowed = pool.get("inputs") or list(VARIANTS)
-    unknown = [k for k in allowed if k not in VARIANTS]
-    if unknown:
-        raise SystemExit(tr("Pool {pool} lists inputs the mapping doesn't have: {unknown}. It knows: {known}.").format(
-            pool=name, unknown=", ".join(unknown), known=", ".join(VARIANTS)))
+    allowed = allowed or list(VARIANTS)
     cv = cross_validate(V, O, {"weight": weights}, cats, groups=ids, workers=workers)
     best = min(allowed, key=lambda k: cv["variants"][k][0])
     err, alpha = cv["variants"][best]
     use_v, nums, delta = VARIANTS[best]
     m = FaceMapping.fit(O, name, V=V if (use_v or delta) else None, numeric={k: weights for k in nums},
                         categories=cats, alpha=alpha, delta=delta)
-    m.same_as = {"race": dict(pool.get("same_as", {}))}
+    m.same_as = {"race": dict(same_as or {})}
     m.save(out / f"{name}.npz")
     review_sheet(m, V, O, ids, mods, weights, None, parts[0]["tris"], use_v, races=race).save(
         out / f"{name}_review.png")
-    refs = cv["refs"]
-    report[name] = {"pool": True, "sex": sex, "pairs": len(ids), "best": best, "allowed": allowed, "alpha": alpha, "error": err,
-                    "references": refs, "races": {r: int((race == r).sum()) for r in sorted(set(race))},
-                    "variants": {k: {"error": e, "alpha": a} for k, (e, a) in cv["variants"].items()},
-                    "residual_components": 0 if m.r_sd is None else len(m.r_sd)}
+    return {"pool": True, "sex": group_parts(files[0].stem)[1], "pairs": len(ids), "best": best, "allowed": allowed,
+            "alpha": alpha, "error": err, "references": cv["refs"],
+            "races": {r: int((race == r).sum()) for r in sorted(set(race))},
+            "variants": {k: {"error": e, "alpha": a} for k, (e, a) in cv["variants"].items()},
+            "residual_components": 0 if m.r_sd is None else len(m.r_sd)}
+
+
+def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
+    """One mapping over the pool's member groups (race as a category), saved as mappings/<pool name>.npz; every
+    member group's report entry then names it under "mapping"."""
+    name, sex, races = pool["name"], pool["sex"], set(pool["races"])
+    files = [f for f in sorted(src.glob("*.npz")) if group_parts(f.stem)[0] in races and group_parts(f.stem)[1] == sex]
+    if not files:
+        print(tr("Pool {pool}: no pairs for its races.").format(pool=name))
+        return
+    layouts = {group_parts(f.stem)[2] for f in files}
+    if len(layouts) != 1:
+        raise SystemExit(tr("Pool {pool} mixes head layouts ({layouts}); a pool's races must share one head.").format(
+            pool=name, layouts=", ".join(sorted(layouts))))
+    allowed = pool.get("inputs") or list(VARIANTS)
+    unknown = [k for k in allowed if k not in VARIANTS]
+    if unknown:
+        raise SystemExit(tr("Pool {pool} lists inputs the mapping doesn't have: {unknown}. It knows: {known}.").format(
+            pool=name, unknown=", ".join(unknown), known=", ".join(VARIANTS)))
+    entry = _fit_pooled(name, files, out, by_form, POOL_MIN_PAIRS, allowed, pool.get("same_as"), workers)
+    if entry is None:
+        n = sum(len(np.load(f)["ids"]) for f in files)
+        print(trn("Pool {pool}: {n} pair is fewer than {min}, so it gets no mapping.",
+                  "Pool {pool}: {n} pairs is fewer than {min}, so it gets no mapping.", n).format(
+            pool=name, n=n, min=POOL_MIN_PAIRS))
+        return
+    report[name] = entry
     layout = layouts.pop()
     for r in sorted(races | set(pool.get("same_as", {}))):
         group = f"{r}_{sex}_{layout}"
@@ -161,7 +179,101 @@ def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
         if pool.get("prefer_own") and own.get("best") and own.get("pairs", 0) >= min_pairs:
             continue
         report[group] = {**own, "mapping": name}
-    print(tr("Pool {pool}: {n} pairs over {k} races. Best input: {best}, off by {err:.3f} units on unseen NPCs "
-             "(average face {avg:.3f}, vanilla as it is {van:.3f}, vanilla plus the average change {shift:.3f}).").format(
-        pool=name, n=len(ids), k=len(set(race)), best=best, err=err, avg=refs["average"],
-        van=refs["vanilla_as_is"], shift=refs["shift"]))
+    refs = entry["references"]
+    print(trn("Pool {pool}: {n} pair.", "Pool {pool}: {n} pairs.", entry["pairs"]).format(pool=name, n=entry["pairs"])
+          + " " + trn("They come from {k} race.", "They come from {k} races.", len(entry["races"])).format(
+              k=len(entry["races"]))
+          + " " + tr("Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it "
+                     "is {van:.3f}, vanilla plus the average change {shift:.3f}).").format(
+              best=entry["best"], err=entry["error"], avg=refs["average"], van=refs["vanilla_as_is"],
+              shift=refs["shift"]))
+
+
+def _slug(text):
+    return re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-") or "set"
+
+
+def forget_borrowing(report):
+    """Take an earlier run's [related] borrowing out of a report read back for --group: the related mappings'
+    entries, and every group's "mapping" that names a mapping no longer in the report. Done on every run, so
+    borrowing that [related] no longer asks for doesn't linger."""
+    for g, v in list(report.items()):
+        if v.get("related") is not None:
+            del report[g]
+    for g, v in list(report.items()):
+        if v.get("mapping") and v["mapping"] not in report:
+            rest = {k: x for k, x in v.items() if k != "mapping"}
+            if rest.get("pairs", 0) == 0 and rest.get("status") == "too_few" and len(rest) == 2:
+                del report[g]                         # a group only borrowing gave the report
+            else:
+                report[g] = rest
+
+
+def _has_mapping(report, race, sex):
+    """Whether any group of this race and sex has a mapping: its own, a pool's or a borrowed one, on any layout."""
+    for g, v in report.items():
+        try:
+            r, s, _ = group_parts(g)
+        except ValueError:                            # a pool's own entry ("Women")
+            continue
+        if (r, s) == (race, sex) and (v.get("best") or v.get("mapping")):
+            return True
+    return False
+
+
+def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
+    """Mappings for the races that have none after their own fits and the [[pool]]s. For each [related] set and sex:
+    one mapping per head layout over every race of the set with pairs there (race as a category, as a pool), named
+    "related-<set>-<sex>-<layout>". It is used by the set's races of that sex with no mapping on any layout: a race on
+    the layouts it has pairs on, a race with no pairs of that sex at all on the set's layout with the most pairs. A
+    race borrows from the first set it is in, and lends to every set it is in. When a borrower has no pairs of its
+    own, the mapping may only use the delta inputs, so its NPCs keep their own faces plus the set's average change.
+    The pooled pairs must reach min_pairs (and POOL_MIN_PAIRS)."""
+    least = max(min_pairs, POOL_MIN_PAIRS)
+    files = sorted(src.glob("*.npz"))
+    counts = {f: len(np.load(f)["ids"]) for f in files}
+    taken = set()
+    for label, races in related.items():
+        for sex in ("F", "M"):
+            lend = [f for f in files if group_parts(f.stem)[0] in races and group_parts(f.stem)[1] == sex]
+            if not lend:
+                continue
+            borrow = [r for r in races if related_races(related, r)[0] == label and not _has_mapping(report, r, sex)]
+            if not borrow:
+                continue
+            per_layout = {}
+            for f in lend:
+                per_layout.setdefault(group_parts(f.stem)[2], []).append(f)
+            biggest = max(sorted(per_layout), key=lambda lay: sum(counts[f] for f in per_layout[lay]))
+            has = {group_parts(f.stem)[0] for f in lend}
+            for layout, here in sorted(per_layout.items()):
+                own = {group_parts(f.stem)[0] for f in here}
+                need = [r for r in borrow if r in own or (r not in has and layout == biggest)]
+                if not need:
+                    continue
+                n = sum(counts[f] for f in here)
+                if n < least:
+                    print(trn("Related races {set} ({sex}): {n} pair together is fewer than {min}. No mapping for: "
+                              "{races}.",
+                              "Related races {set} ({sex}): {n} pairs together is fewer than {min}. No mapping for: "
+                              "{races}.", n).format(set=label, sex=sex, n=n, min=least, races=", ".join(need)))
+                    continue
+                name = base = f"related-{_slug(label)}-{sex}-{layout}"
+                i = 2
+                while name in report or name in taken:
+                    name, i = f"{base}-{i}", i + 1
+                taken.add(name)
+                unseen = [r for r in need if r not in own]
+                allowed = [k for k in VARIANTS if VARIANTS[k][2]] if unseen else None
+                entry = _fit_pooled(name, here, out, by_form, least, allowed, workers=workers)
+                report[name] = {**entry, "related": label, "borrowers": need}
+                for r in need:
+                    group = f"{r}_{sex}_{layout}"
+                    report[group] = {**report.get(group, {"pairs": 0, "status": "too_few"}), "mapping": name}
+                print(trn("Related races {set} ({sex}): one mapping over {n} pair.",
+                          "Related races {set} ({sex}): one mapping over {n} pairs.", n).format(set=label, sex=sex, n=n)
+                      + " " + tr("Best input: {best}, off by {err:.3f} units on unseen NPCs.").format(
+                          best=entry["best"], err=entry["error"])
+                      + " " + trn("It is used by the race without enough pairs of its own: {races}.",
+                                  "It is used by the races without enough pairs of their own: {races}.",
+                                  len(need)).format(races=", ".join(need)))

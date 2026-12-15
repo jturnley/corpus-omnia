@@ -103,7 +103,7 @@ def test_integrum_runs_several_steps_in_order_with_their_own_options():
         rc, out, _ = run(["integrum", "mapping", "model", "--mo2", "M", "--corpus", "c.toml",
                           "--keep-variance", "0.9", "--count", "5"])
         assert rc == 0 and "Step 1 of 2" in out
-        assert seen == [["model", "--mo2", "M", "--keep-variance", "0.9"],
+        assert seen == [["model", "--mo2", "M", "--corpus", "c.toml", "--keep-variance", "0.9"],
                         ["mapping", "--mo2", "M", "--corpus", "c.toml"]]
         seen.clear()
         rc, _, _ = run(["integrum", "all", "--data", "D", "--remake-corpus-npcs", "--style=blend"])

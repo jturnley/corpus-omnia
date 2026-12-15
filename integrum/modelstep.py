@@ -1,11 +1,12 @@
 """The model step: one FaceModel per corpus group, outliers dropped, checked on heads it hasn't seen, with review
-images (SCOPE.md, step 3)."""
+images (SCOPE.md, step 3). A group with too few heads borrows from its related races (corpus.toml, [related]): the
+ways faces differ come from all of them, its average face stays its own (borrowed_model)."""
 import json
 from pathlib import Path
 
 import numpy as np
 
-from .i18n import tr
+from .i18n import tr, trn
 from .model import FaceModel
 from .render import render, sheet
 
@@ -67,15 +68,44 @@ def eigen_sheet(m, tris, n=4, sd=3.0):
     return sheet(imgs, labels, cols=4)
 
 
+def borrowed_model(group, own, parts, keep, min_size):
+    """A FaceModel for a group with too few heads of its own (`own`: its rows), or None: the ways faces differ come
+    from every related race's heads in `parts` ({race: (rows, mods)}, its own race included), each race centred on its
+    own average face so that races' different averages don't count as variation; the average face is the group's
+    own. Returns (model, {race: heads used}, (held-out error, average-face error) on the centred heads), or None when
+    the related races together have fewer than `min_size` heads."""
+    rows, used, mods = [], {}, []
+    for race, (X, m) in sorted(parts.items()):
+        k = drop_outliers_by_mod(X, m, keep)
+        if len(k) < 2:
+            continue
+        rows.append(X[k] - X[k].mean(axis=0))
+        mods.append(m[k])
+        used[race] = len(k)
+    if sum(used.values()) < min_size:
+        return None
+    C = np.concatenate(rows)
+    mods = np.concatenate(mods)
+    sources = {str(a): int(b) for a, b in zip(*np.unique(mods, return_counts=True))}
+    m = FaceModel.fit(C, group, keep_variance=keep, sources=sources)
+    m.mean = np.asarray(own, dtype=np.float64).mean(axis=0)
+    return m, used, held_out_error(C, keep)
+
+
 def run(args):
+    from .corpus import group_parts, list_settings, min_group_size, related_races
     work = Path(args.work)
     src, out = work / "corpus", work / "models"
     out.mkdir(parents=True, exist_ok=True)
     keep = getattr(args, "keep_variance", 0.98)
-    min_size = getattr(args, "min_group_size", 40)
+    corpus_file = getattr(args, "corpus", None)
+    settings = list_settings(corpus_file)
+    min_size = min_group_size(args, settings)
+    related = (settings or {}).get("related", {})
     only = getattr(args, "group", None)
-    report = {}
-    for f in sorted(src.glob("*.npz")):
+    report, small = {}, []
+    files = sorted(src.glob("*.npz"))
+    for f in files:
         group = f.stem
         if only and only not in group:
             continue
@@ -83,8 +113,7 @@ def run(args):
         X = data["verts"].reshape(len(data["verts"]), -1).astype(np.float64)
         if len(X) < min_size:
             report[group] = {"heads": len(X), "status": "too_few"}
-            print(tr("{group}: {n} heads is fewer than {min}, so it gets no model of its own yet.").format(
-                group=group, n=len(X), min=min_size))
+            small.append(f)
             continue
         keep_idx = drop_outliers_by_mod(X, data["mods"], keep)
         mods = data["mods"][keep_idx]
@@ -100,4 +129,42 @@ def run(args):
         print(tr("{group}: {n} heads, {k} components; on unseen heads it leaves {pct:.0%} of the shape "
                  "unexplained ({err:.3f} units against {base:.3f} for the average face).").format(
             group=group, n=len(keep_idx), k=m.n_components, pct=err / base, err=err, base=base))
+    if small and settings is None and corpus_file:
+        print(tr("{file} doesn't exist, so groups with too few heads can't borrow from related races.").format(
+            file=corpus_file))
+    for f in small:
+        group = f.stem
+        race, sex, layout = group_parts(group)
+        data = np.load(f)
+        X = data["verts"].reshape(len(data["verts"]), -1).astype(np.float64)
+        label, races = related_races(related, race)
+        parts = {}
+        for g in files:
+            r, s, lay = group_parts(g.stem)
+            if r in races and (s, lay) == (sex, layout):
+                d = np.load(g)
+                parts[r] = (d["verts"].reshape(len(d["verts"]), -1).astype(np.float64), d["mods"])
+        got = borrowed_model(group, X, parts, keep, min_size) if label else None
+        if got is None:
+            print(trn("{group}: {n} head is fewer than {min}, so it gets no model of its own yet.",
+                      "{group}: {n} heads is fewer than {min}, so it gets no model of its own yet.", len(X)).format(
+                group=group, n=len(X), min=min_size)
+                  + ("" if not label else " " + tr("Its related races ({set}) don't have enough heads together "
+                                                   "either.").format(set=label)))
+            continue
+        m, used, (err, base) = got
+        m.save(out / f"{group}.npz")
+        eigen_sheet(m, data["tris"]).save(out / f"{group}_components.png")
+        report[group] = {"heads": len(X), "status": "borrowed", "related": label, "borrowed_from": used,
+                         "components": m.n_components, "held_out_error": err, "average_face_error": base,
+                         "unexplained_share": err / base if base else None}
+        total = sum(used.values())
+        print(trn("{group}: {n} head of its own is too few for a model of its own.",
+                  "{group}: {n} heads of its own are too few for a model of its own.", len(X)).format(
+            group=group, n=len(X))
+              + " " + trn("Its model takes the ways faces differ from its related races ({set}: {total} head) and "
+                          "keeps its own average face.",
+                          "Its model takes the ways faces differ from its related races ({set}: {total} heads) and "
+                          "keeps its own average face.", total).format(set=label, total=total)
+              + " " + trn("It has {k} component.", "It has {k} components.", m.n_components).format(k=m.n_components))
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")

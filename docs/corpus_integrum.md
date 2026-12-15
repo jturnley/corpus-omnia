@@ -73,7 +73,25 @@ its `delta` input adds the change the corpus makes to each NPC's own face, so ev
 Face mods on the COtR head (the Skyrim Refined series) work the same way with `kind = "cotr"`, which also names the
 COtR head part's TRIs (`base_female`, `base_male`) that their faces were sculpted on (`kind = "cotr"` with `base_female` and `base_male`). With
 `one_face_per_npc = true` under `[settings]`, an NPC that an earlier source already gave a face isn't read again.
-Give `mapping` the same `--corpus` file, and keep each corpus in its own `--work` folder.
+Give `model` and `mapping` the same `--corpus` file, and keep each corpus in its own `--work` folder.
+
+**Small groups borrow from related races.** Each race and sex (on one head layout) is a group with its own face model
+and mapping. A group with fewer heads or pairs than `min_group_size` (under `[settings]`, 40 by default, 10 at least;
+`--min-group-size` overrides it) borrows from its `[related]` races, for example
+`human = ["NordRace", "ImperialRace", "BretonRace"]`:
+
+- `mapping` fits one mapping per set, sex and head layout over every race of the set with pairs there, with the race
+  as an input, and the races of that sex with no mapping on any layout use it. Each still gets its own race's change
+  as far as its few pairs show it, on the layouts it has pairs on. A race with no pairs at all uses the set's layout
+  with the most pairs and gets the set's average change added to its own face: when a set has such a race, its
+  mapping may only use the delta inputs. A race with a mapping of its own keeps it, and so does a race a `[[pool]]`
+  names (only the mapping step reads `[[pool]]`).
+- `model` takes the ways faces differ from the set's races on the same layout (each race measured from its own
+  average face) and keeps the group's own average face.
+- A race listed in two sets borrows from the first, and lends its faces to all of them. If the set together still
+  has fewer than `min_group_size`, the race gets nothing yet, as before. The reports (`models\report.json`,
+  `mappings\report.json`) say which groups borrowed and from which races; each run works the borrowing out afresh,
+  so taking a race out of `[related]` takes its borrowed mapping away.
 
 Install the baked folder as a new MO2 mod. If ParallaxGen (PG_Output) is in the load order, run it again afterwards:
 it copies FaceGen heads and must copy the new ones.
