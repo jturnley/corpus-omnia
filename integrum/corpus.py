@@ -66,6 +66,60 @@ def load_config(path):
             "related": cfg.get("related", {})}
 
 
+DEFAULT_MIN_GROUP_SIZE = 40
+SMALLEST_GROUP = 10     # the held-out checks train on 4/5 of a group: fewer faces than this leaves too few to fit
+
+
+def group_parts(group):
+    """(race, sex, layout) of a group name (group_name). Split from the right: a race EditorID may hold underscores
+    (kgcSpirit_RACE_Breton), a layout key (facegen.layout_key, "5939-4068cca9") and the sex never do."""
+    race, sex, layout = group.rsplit("_", 2)
+    return race, sex, layout
+
+
+def list_settings(path):
+    """What the model and mapping steps read from a corpus list: {"min_group_size": int or None (not set),
+    "related": {set name: [race EditorID]}}, or None when the list doesn't exist. Stops the step with a message for a
+    list that can't be read or a [related] table that isn't sets of race names."""
+    if not path or not Path(path).is_file():
+        return None
+    try:
+        with open(path, "rb") as f:
+            cfg = tomllib.load(f)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        raise SystemExit(tr("{file} can't be read as a corpus list ({error}).").format(file=path, error=e))
+    related = cfg.get("related", {})
+    if not isinstance(related, dict) or not all(
+            isinstance(v, list) and v and all(isinstance(r, str) and r.strip() for r in v)
+            for v in related.values()):
+        raise SystemExit(tr("{file}: each entry of [related] must be a list of race EditorIDs, for example "
+                            "human = [\"NordRace\", \"ImperialRace\", \"BretonRace\"].").format(file=path))
+    size = cfg.get("settings", {}).get("min_group_size")
+    if size is not None and (not isinstance(size, int) or isinstance(size, bool) or size < SMALLEST_GROUP):
+        raise SystemExit(tr("{file}: min_group_size must be a whole number of {min} or more.").format(
+            file=path, min=SMALLEST_GROUP))
+    return {"min_group_size": size, "related": {str(k): list(dict.fromkeys(v)) for k, v in related.items()}}
+
+
+def min_group_size(args, settings):
+    """--min-group-size when given, else the corpus list's min_group_size, else 40. Below SMALLEST_GROUP the
+    held-out checks have too few faces to train on, so a smaller number stops the step."""
+    given = getattr(args, "min_group_size", None)
+    if given is not None:
+        if given < SMALLEST_GROUP:
+            raise SystemExit(tr("--min-group-size must be {min} or more.").format(min=SMALLEST_GROUP))
+        return given
+    return (settings or {}).get("min_group_size") or DEFAULT_MIN_GROUP_SIZE
+
+
+def related_races(related, race):
+    """(set name, [races]) of the first [related] set that lists `race`, or (None, [])."""
+    for name, races in related.items():
+        if race in races:
+            return name, races
+    return None, []
+
+
 def align_group(X, iterations=3):
     """Generalised Procrustes: every head rigidly fitted to the group's mean, a few times over."""
     X = [np.asarray(x, dtype=np.float64) for x in X]

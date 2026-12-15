@@ -151,6 +151,162 @@ def test_pca_fallback_matches_svd():
         assert abs(abs(a @ b) - 1) < 1e-8                  # same direction, either sign
 
 
+def test_unseen_level_is_the_training_average():
+    rng = np.random.default_rng(1)
+    race = np.array(["A"] * 60 + ["B"] * 30)
+    O = rng.normal(size=(90, 30)) * 0.1 + np.where(race[:, None] == "B", 2.0, 0.0)
+    m = FaceMapping.fit(O, "t", categories={"race": race}, alpha=1.0)
+    assert np.allclose(m.predict(race="Breton"), O.mean(axis=0))
+    assert np.abs(m.predict(race="A") - m.predict(race="B")).mean() > 1.5
+
+
+def _pairs(src, V, O, race, tris):
+    for r, nm in (("Elf", "HighElfRace"), ("Human", "NordRace")):
+        k = race == r
+        ids = np.array([f"T.esp:{i:06X}" for i in np.flatnonzero(k)])
+        np.savez(src / f"{nm}_F_L.npz", vanilla=V[k], overhaul=O[k], ids=ids, mods=np.array(["M"] * k.sum()),
+                 tris=tris)
+
+
+def test_small_groups_borrow_from_related_races():
+    from integrum.mapstep import borrow_related, fit_pool
+    V, O, race = delta_data()
+    tris = np.array([[0, 1, 2], [2, 3, 4], [5, 6, 7]])
+    with tempfile.TemporaryDirectory() as d:
+        src, out = Path(d) / "pairs", Path(d) / "mappings"
+        src.mkdir(), out.mkdir()
+        _pairs(src, V, O, race, tris)                        # about 32 Nord pairs, 14 High Elf pairs
+        related = {"people": ["NordRace", "HighElfRace", "BretonRace"], "elves": ["HighElfRace", "WoodElfRace"]}
+        report = {"NordRace_F_L": {"pairs": 32, "best": "delta"}, "HighElfRace_F_L": {"pairs": 14, "status": "too_few"}}
+        said = []
+        import builtins
+        real_print, builtins.print = builtins.print, lambda *a, **k: said.append(" ".join(map(str, a)))
+        try:
+            borrow_related(related, src, out, report, {}, 40)
+        finally:
+            builtins.print = real_print
+        name = "related-people-F-L"
+        assert report["HighElfRace_F_L"] == {"pairs": 14, "status": "too_few", "mapping": name}, report
+        assert report["BretonRace_F_L"]["mapping"] == name            # no pairs at all: the set's average change
+        assert "mapping" not in report["NordRace_F_L"]                # its own mapping stays
+        assert "WoodElfRace_F_L" not in report                        # HighElfRace borrows from its first set only
+        assert report[name]["related"] == "people" and report[name]["borrowers"] == ["HighElfRace", "BretonRace"]
+        assert report[name]["pairs"] == len(V) and (out / f"{name}.npz").is_file()
+        assert any("HighElfRace, BretonRace" in s for s in said), said
+        m = FaceMapping.load(out / f"{name}.npz")
+        assert sorted(m.levels["race"]) == ["HighElfRace", "NordRace"]
+
+        from integrum.survey import mapped_groups
+        assert mapped_groups(report) == {"NordRace_F": "NordRace_F_L", "HighElfRace_F": name, "BretonRace_F": name}
+
+        again = json_roundtrip(report)                                # a later run (--group) redoes the borrowing
+        borrow_related(related, src, out, again, {}, 40)
+        assert again == report
+
+        pooled = {"NordRace_F_L": {"pairs": 32, "best": "delta"}, "HighElfRace_F_L": {"pairs": 14, "status": "too_few"}}
+        fit_pool({"name": "Women", "sex": "F", "races": ["HighElfRace"], "inputs": ["delta"]}, src, out, pooled, {}, 40)
+        borrow_related(related, src, out, pooled, {}, 40)
+        assert pooled["HighElfRace_F_L"]["mapping"] == "Women"          # an explicit pool wins over [related]
+        assert pooled["BretonRace_F_L"]["mapping"] == "related-people-F-L"
+
+        few = {"NordRace_F_L": {"pairs": 32, "best": "delta"}}
+        borrow_related(related, src, out, few, {}, 1000)              # not enough pairs even together
+        assert few == {"NordRace_F_L": {"pairs": 32, "best": "delta"}}
+
+
+def json_roundtrip(x):
+    import json
+    return json.loads(json.dumps(x))
+
+
+def test_corpus_list_settings():
+    from types import SimpleNamespace
+
+    from integrum.corpus import list_settings, min_group_size, related_races
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "c.toml"
+        assert list_settings(p) is None and min_group_size(SimpleNamespace(min_group_size=None), None) == 40
+        p.write_text('[settings]\nmin_group_size = 25\n[related]\nhuman = ["NordRace", "BretonRace", "NordRace"]\n'
+                     '"dark elf" = ["DarkElfRace"]\n', encoding="utf-8")
+        s = list_settings(p)
+        assert s == {"min_group_size": 25, "related": {"human": ["NordRace", "BretonRace"], "dark elf": ["DarkElfRace"]}}
+        assert min_group_size(SimpleNamespace(min_group_size=None), s) == 25
+        assert min_group_size(SimpleNamespace(min_group_size=60), s) == 60
+        assert related_races(s["related"], "BretonRace") == ("human", ["NordRace", "BretonRace"])
+        assert related_races(s["related"], "OrcRace") == (None, [])
+        from integrum.corpus import group_parts
+        assert group_parts("kgcSpirit_RACE_Breton_F_5939-4068cca9") == ("kgcSpirit_RACE_Breton", "F", "5939-4068cca9")
+        for bad in ('[related]\nhuman = "NordRace"\n', '[related]\nhuman = []\n', '[related]\nx = [" "]\n',
+                    '[settings]\nmin_group_size = "40"\n', '[settings]\nmin_group_size = 9\n', "[[mod\n"):
+            p.write_text(bad, encoding="utf-8")
+            try:
+                list_settings(p)
+            except SystemExit as e:
+                assert str(p) in str(e), e
+            else:
+                raise AssertionError(bad)
+
+
+def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
+    import integrum.mapstep as ms
+    fitted = []
+
+    def fake_fit(name, files, out, by_form, least, allowed=None, same_as=None, workers=None):
+        fitted.append((name, sorted(f.stem for f in files), allowed))
+        return {"pool": True, "pairs": 0, "best": (allowed or ["weight"])[0], "error": 0.1, "references": {}}
+
+    real = ms._fit_pooled
+    ms._fit_pooled = fake_fit
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d)
+            for g, n in (("NordRace_F_A", 50), ("ImperialRace_F_A", 5), ("BretonRace_F_B", 45),
+                         ("ArgonianRace_F_C", 46), ("KhajiitRace_F_K", 10), ("ReachmanRace_M_A", 12),
+                         ("NordRace_M_A", 34)):
+                np.savez(src / f"{g}.npz", ids=np.arange(n))
+            related = {"human": ["NordRace", "ImperialRace", "BretonRace", "RedguardRace"],
+                       "beast": ["ArgonianRace", "KhajiitRace"], "reach": ["NordRace", "ReachmanRace"]}
+            report = {"NordRace_F_A": {"pairs": 50, "best": "delta"}, "BretonRace_F_B": {"pairs": 45, "best": "delta"},
+                      "ImperialRace_F_A": {"pairs": 5, "status": "too_few"},
+                      "ArgonianRace_F_C": {"pairs": 46, "best": "delta"}, "KhajiitRace_F_K": {"pairs": 10, "status": "too_few"},
+                      "NordRace_M_A": {"pairs": 34, "status": "too_few"}, "ReachmanRace_M_A": {"pairs": 12, "status": "too_few"}}
+            ms.borrow_related(related, src, src, report, {}, 40)
+            from integrum.survey import mapped_groups
+            mg = mapped_groups(report)
+            assert mg["NordRace_F"] == "NordRace_F_A" and mg["BretonRace_F"] == "BretonRace_F_B"   # own ones stay
+            assert mg["ImperialRace_F"] == "related-human-F-A"                     # on its own layout only
+            assert mg["RedguardRace_F"] == "related-human-F-A"                     # no pairs: the biggest layout
+            assert "BretonRace_F_A" not in report and "NordRace_F_B" not in report  # no layouts made up
+            assert "KhajiitRace_F" not in mg and "KhajiitRace_F_C" not in report   # Argonian heads aren't Khajiit's
+            human = next(f for f in fitted if f[0] == "related-human-F-A")
+            assert human[2] == ["delta", "delta+weight"]                           # Redguard has no pairs
+            assert mg["ReachmanRace_M"] == "related-reach-M-A"
+            assert "NordRace_M" not in mg             # borrows from its first set only, whose 34 pairs are too few
+            reach = next(f for f in fitted if f[0] == "related-reach-M-A")
+            assert reach[1] == ["NordRace_M_A", "ReachmanRace_M_A"] and reach[2] is None   # Nord lends to both
+
+            ms.forget_borrowing(report)                                            # [related] taken out later
+            assert not any(v.get("related") for v in report.values())
+            assert "RedguardRace_F_A" not in report and "mapping" not in report["ImperialRace_F_A"]
+            assert report["NordRace_F_A"] == {"pairs": 50, "best": "delta"}
+    finally:
+        ms._fit_pooled = real
+
+
+def test_group_size_floor():
+    from types import SimpleNamespace
+
+    from integrum.corpus import min_group_size
+    for bad in (5, 9):
+        try:
+            min_group_size(SimpleNamespace(min_group_size=bad), None)
+        except SystemExit as e:
+            assert "10" in str(e)
+        else:
+            raise AssertionError(bad)
+    assert min_group_size(SimpleNamespace(min_group_size=10), None) == 10
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

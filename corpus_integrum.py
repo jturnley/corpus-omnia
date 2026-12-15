@@ -53,9 +53,11 @@ def parser():
         s.add_argument("--workers", type=int, metavar=tr("N"), help=tr(
             "How many heads to work on at once. The default is every logical CPU but two, so the system stays "
             "responsive; 1 does everything in this process."))
-        if name in ("corpus", "mapping"):
+        if name in ("corpus", "model", "mapping"):
             s.add_argument("--corpus", type=Path, default=Path("corpus.toml"),
-                           help=tr("The list of mods whose heads the model may learn from."))
+                           help=tr("The list of mods whose heads the model may learn from. The model and mapping "
+                                   "steps read its min_group_size and [related] races, and the mapping step its "
+                                   "[[pool]] tables."))
         if name == "survey":
             s.add_argument("--source", help=tr("Only NPCs whose current head comes from this source (as in "
                                                "Corpus Renovatum's report, for example a mod or a BSA)."))
@@ -70,8 +72,9 @@ def parser():
                 "Give the corpus's own NPCs a new face too, instead of their corpus face carried onto HPH+."))
         if name in ("model", "mapping"):
             s.add_argument("--group", help=tr("Fit only the groups whose name contains this text."))
-            s.add_argument("--min-group-size", type=int, default=40,
-                           help=tr("The fewest heads a group needs for a model of its own."))
+            s.add_argument("--min-group-size", type=int, default=None, help=tr(
+                "The fewest heads a group needs for a model of its own; a smaller group borrows from its related "
+                "races. The default is the corpus list's min_group_size, else 40."))
             if name == "model":
                 s.add_argument("--keep-variance", type=float, default=0.98,
                                help=tr("The share of the corpus's variation the model keeps."))

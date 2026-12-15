@@ -117,13 +117,20 @@ class FaceMapping:
         return m
 
     def _inputs(self, V, numeric, categories, n):
+        """The input rows. A category level the mapping wasn't trained on (a race with no pairs of its own in a pool)
+        gets the training faces' mix of that category, so it is predicted as their average, not as no level at all."""
         cols = [np.zeros((n, 0))]
         if self.use_vanilla:
             cols.append((np.atleast_2d(V) - self.v_mean) @ self.v_comp.T / self.v_sd)
         for k, (mu, sd) in self.numeric.items():
             cols.append(((np.atleast_1d(numeric[k]).astype(np.float64) - mu) / sd)[:, None])
+        at = sum(c.shape[1] for c in cols)
         for k, lv in self.levels.items():
-            cols.append(_onehot(categories.get(k, [""] * n), lv))
+            hot = _onehot(categories.get(k, [""] * n), lv)
+            if self.x_mean is not None and len(lv):
+                hot[hot.sum(axis=1) == 0] = self.x_mean[at:at + len(lv)]
+            cols.append(hot)
+            at += len(lv)
         return np.hstack(cols)
 
     def _predict(self, X):
@@ -134,7 +141,7 @@ class FaceMapping:
     def predict(self, v=None, **fields):
         """The predicted face (d,) for one NPC: its vanilla face v (when the mapping uses it) and its record fields
         and categories by name, for example weight=50, mod="Visions NPCs Recasted". A category level the mapping
-        wasn't trained on gets no intercept of its own."""
+        wasn't trained on is predicted as the average of the levels it was trained on."""
         num = {k: [fields[k]] for k in self.numeric}
         alias = self.same_as or {}
         cat = {k: [alias.get(k, {}).get(str(fields.get(k, "")), str(fields.get(k, "")))] for k in self.levels}

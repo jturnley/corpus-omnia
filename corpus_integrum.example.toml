@@ -10,7 +10,7 @@ base = "HPH+"
 # converted_by = "Corpus Renovatum Output"   # default: Corpus Renovatum's output, also under its 2.x name HPHP_Tool_Output
 # Largest share of one group's heads that a single mod may give, so no one author's look takes over.
 max_share_per_mod = 0.4
-# Fewest heads a group needs before it gets its own model; smaller groups borrow from related races.
+# Fewest heads a group needs before it gets its own model (10 at least); smaller groups borrow from related races.
 min_group_size = 40
 
 [[mod]]
@@ -28,7 +28,12 @@ name = "Modpocalypse NPCs v4"
 # kind = "folder"
 # path = 'C:\Mods\Some Vanilla-Head Face Mod'
 
-# Races that share a model when one of them has too few heads.
+# Races that help each other out: a race with fewer than min_group_size heads (or pairs, for the mapping) borrows
+# from the others in its set, on the same head layout. The mapping step fits one mapping over the set with the race
+# as an input, so each race keeps its own change as far as its heads show it, and a race with none gets the set's
+# average change added to its own face; the model step takes the ways faces differ from the set and keeps the race's
+# own average face. A race with enough heads keeps its own, and in the mapping step a [[pool]] naming a race wins over
+# this. A race in two sets borrows from the first and lends to both.
 [related]
 human = ["NordRace", "ImperialRace", "BretonRace"]
 elf = ["HighElfRace", "WoodElfRace", "DarkElfRace"]

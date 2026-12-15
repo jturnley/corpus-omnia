@@ -77,6 +77,53 @@ def test_rigid_align():
     assert np.allclose(unflatten(flatten(P)), P)
 
 
+def test_small_group_borrows_variation_keeps_its_average():
+    from integrum.modelstep import borrowed_model
+    nord, base, dirs = corpus(n=60, seed=1)
+    imperial = corpus(n=6, seed=1)[0][:6] + 4.0                  # same ways of differing, another average face
+    mods = np.array(["M"] * 60)
+    parts = {"NordRace": (nord, mods), "ImperialRace": (imperial, mods[:6])}
+    m, used, (err, avg) = borrowed_model("ImperialRace_F_L", imperial, parts, 0.99999, 40)
+    assert used == {"ImperialRace": 6, "NordRace": 60} and m.group == "ImperialRace_F_L"
+    assert np.allclose(m.mean, imperial.mean(axis=0))
+    for i in range(2):                                          # the leading modes are Nord's and Imperial's shared ones
+        assert abs(m.components[i] @ dirs[i]) > 0.95, (i, m.components[i] @ dirs[i])
+    assert err < avg
+    assert borrowed_model("ImperialRace_F_L", imperial, parts, 0.99999, 100) is None
+
+
+def test_model_step_borrows_from_related_races():
+    import json
+    from types import SimpleNamespace
+
+    from integrum.modelstep import run
+    verts = 200
+    tris = np.array([[i, i + 1, i + 2] for i in range(0, verts - 2, 3)])
+    with tempfile.TemporaryDirectory() as d:
+        work = Path(d)
+        (work / "corpus").mkdir()
+        for race, n, seed in (("NordRace", 60, 1), ("ImperialRace", 6, 2), ("OrcRace", 5, 3)):
+            X = corpus(n=n, verts=verts, seed=seed)[0]
+            np.savez(work / "corpus" / f"{race}_F_L.npz", verts=X.reshape(n, -1, 3), mods=np.array(["M"] * n),
+                     ids=np.array([f"T.esp:{race[:2]}{i:04X}" for i in range(n)]), tris=tris)
+        lst = work / "corpus.toml"
+        lst.write_text('[settings]\nmin_group_size = 30\n[related]\nhuman = ["NordRace", "ImperialRace"]\n',
+                       encoding="utf-8")
+        run(SimpleNamespace(work=work, corpus=lst, min_group_size=None, keep_variance=0.98, group=None))
+        rep = json.loads((work / "models" / "report.json").read_text(encoding="utf-8"))
+        assert "status" not in rep["NordRace_F_L"]
+        assert rep["ImperialRace_F_L"]["status"] == "borrowed" and rep["ImperialRace_F_L"]["related"] == "human"
+        assert rep["ImperialRace_F_L"]["borrowed_from"] == {"ImperialRace": 6, "NordRace": 60}
+        assert rep["OrcRace_F_L"] == {"heads": 5, "status": "too_few"}
+        m = FaceModel.load(work / "models" / "ImperialRace_F_L.npz")
+        X = np.load(work / "corpus" / "ImperialRace_F_L.npz")["verts"].reshape(6, -1)
+        assert np.allclose(m.mean, X.mean(axis=0), atol=1e-3)
+        assert (work / "models" / "ImperialRace_F_L_components.png").is_file()
+        run(SimpleNamespace(work=work, corpus=work / "none.toml", min_group_size=None, keep_variance=0.98, group=None))
+        rep = json.loads((work / "models" / "report.json").read_text(encoding="utf-8"))
+        assert rep["ImperialRace_F_L"]["status"] == "too_few"        # no list: no related races, default size 40
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

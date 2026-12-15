@@ -311,7 +311,7 @@ class IntegrumTab(Section):
         out = []
         for n in chosen:
             a = [n, *common]
-            if n in ("corpus", "mapping"):
+            if n in ("corpus", "mapping") or (n == "model" and self.corpus.text()):
                 a += ["--corpus", self.corpus.text()]
             if n == "survey":
                 if self.count.value():
