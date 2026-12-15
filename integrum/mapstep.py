@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .corpus import group_parts, list_settings, min_group_size, related_races
+from .corpus import group_parts, lender_weight, list_settings, min_group_size, related_races
 from .i18n import tr, trn
 from .mapping import VARIANTS, FaceMapping, cross_validate
 from .records import base_race, load_npcs
@@ -115,10 +115,10 @@ def load_pools(corpus_file):
         return tomllib.load(f).get("pool", [])
 
 
-def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, workers=None):
+def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, workers=None, race_weight=None):
     """One mapping over the pairs in `files` (one sex, one head layout), with the race as a category, saved as
-    mappings/<name>.npz with its review sheet. Returns its report entry, or None when the files hold fewer than
-    `least` pairs."""
+    mappings/<name>.npz with its review sheet. race_weight: {race: how much each of its pairs counts} (1 for races
+    not named). Returns its report entry, or None when the files hold fewer than `least` pairs."""
     parts = [np.load(f) for f in files]
     V = np.concatenate([d["vanilla"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
     O = np.concatenate([d["overhaul"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
@@ -130,12 +130,13 @@ def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, wo
     weights = np.array([by_form[str(i)].weight if str(i) in by_form else 50.0 for i in ids])
     cats = {"mod": mods, "race": race}
     allowed = allowed or list(VARIANTS)
-    cv = cross_validate(V, O, {"weight": weights}, cats, groups=ids, workers=workers)
+    rw = None if not race_weight else np.array([race_weight.get(r, 1.0) for r in race])
+    cv = cross_validate(V, O, {"weight": weights}, cats, groups=ids, workers=workers, weights=rw)
     best = min(allowed, key=lambda k: cv["variants"][k][0])
     err, alpha = cv["variants"][best]
     use_v, nums, delta = VARIANTS[best]
     m = FaceMapping.fit(O, name, V=V if (use_v or delta) else None, numeric={k: weights for k in nums},
-                        categories=cats, alpha=alpha, delta=delta)
+                        categories=cats, alpha=alpha, delta=delta, weights=rw)
     m.same_as = {"race": dict(same_as or {})}
     m.save(out / f"{name}.npz")
     review_sheet(m, V, O, ids, mods, weights, None, parts[0]["tris"], use_v, races=race).save(
@@ -228,7 +229,8 @@ def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
     the layouts it has pairs on, a race with no pairs of that sex at all on the set's layout with the most pairs. A
     race borrows from the first set it is in, and lends to every set it is in. When a borrower has no pairs of its
     own, the mapping may only use the delta inputs, so its NPCs keep their own faces plus the set's average change.
-    The pooled pairs must reach min_pairs (and POOL_MIN_PAIRS)."""
+    The pooled pairs must reach min_pairs (and POOL_MIN_PAIRS). The lending races' pairs count LENDER_SHARE (50%)
+    each, more when that leaves the pool counting fewer than min_pairs (corpus.lender_weight)."""
     least = max(min_pairs, POOL_MIN_PAIRS)
     files = sorted(src.glob("*.npz"))
     counts = {f: len(np.load(f)["ids"]) for f in files}
@@ -265,8 +267,13 @@ def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
                 taken.add(name)
                 unseen = [r for r in need if r not in own]
                 allowed = [k for k in VARIANTS if VARIANTS[k][2]] if unseen else None
-                entry = _fit_pooled(name, here, out, by_form, least, allowed, workers=workers)
-                report[name] = {**entry, "related": label, "borrowers": need}
+                mine = sum(counts[f] for f in here if group_parts(f.stem)[0] in need)
+                lw = lender_weight(mine, n - mine, least)
+                lenders = sorted(own - set(need))
+                entry = _fit_pooled(name, here, out, by_form, least, allowed, workers=workers,
+                                    race_weight={r: lw for r in lenders})
+                report[name] = {**entry, "related": label, "borrowers": need, "lenders": lenders,
+                                "lender_weight": lw}
                 for r in need:
                     group = f"{r}_{sex}_{layout}"
                     report[group] = {**report.get(group, {"pairs": 0, "status": "too_few"}), "mapping": name}
@@ -276,4 +283,6 @@ def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
                           best=entry["best"], err=entry["error"])
                       + " " + trn("It is used by the race without enough pairs of its own: {races}.",
                                   "It is used by the races without enough pairs of their own: {races}.",
-                                  len(need)).format(races=", ".join(need)))
+                                  len(need)).format(races=", ".join(need))
+                      + ("" if lw >= 1 else " " + tr("The pairs of the races with mappings of their own count "
+                                                      "{pct:.0%} each.").format(pct=lw)))

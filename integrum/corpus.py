@@ -112,6 +112,22 @@ def min_group_size(args, settings):
     return (settings or {}).get("min_group_size") or DEFAULT_MIN_GROUP_SIZE
 
 
+LENDER_SHARE = 0.5     # how much a related race's lent face counts against a borrowing race's own
+
+
+def lender_weight(own, lent, least):
+    """How much each lent face counts when `own` faces of the borrowing races are pooled with `lent` faces of their
+    related races: LENDER_SHARE, raised just enough for the pool to count `least` faces (own + weight x lent), and
+    never above 1. 1 when nothing is lent, or when the borrowers have no faces of their own to favour (every face
+    in the pool is lent, so a weight would change nothing)."""
+    if lent <= 0 or own <= 0:
+        return 1.0
+    w = LENDER_SHARE
+    if own + w * lent < least:
+        w = min(1.0, (least - own) / lent)
+    return float(w)
+
+
 def related_races(related, race):
     """(set name, [races]) of the first [related] set that lists `race`, or (None, [])."""
     for name, races in related.items():

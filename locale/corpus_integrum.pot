@@ -263,11 +263,11 @@ msgstr ""
 msgid "the COtR head lies too far from HPH+ to carry a face across"
 msgstr ""
 
-#: integrum/corpus.py:301 integrum/mapstep.py:52 integrum/survey.py:98 integrum/vanilla.py:136
+#: integrum/corpus.py:317 integrum/mapstep.py:52 integrum/survey.py:98 integrum/vanilla.py:136
 msgid "Reading NPC records from the plugins."
 msgstr ""
 
-#: integrum/corpus.py:281
+#: integrum/corpus.py:297
 msgid "Reading heads"
 msgstr ""
 
@@ -279,19 +279,19 @@ msgstr ""
 msgid "{file}: min_group_size must be a whole number of {min} or more."
 msgstr ""
 
-#: integrum/corpus.py:264
+#: integrum/corpus.py:280
 msgid "{mod}: {n} head to read."
 msgid_plural "{mod}: {n} heads to read."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:317
+#: integrum/corpus.py:333
 msgid "{group}: {n} head."
 msgid_plural "{group}: {n} heads."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:319 integrum/vanilla.py:184
+#: integrum/corpus.py:335 integrum/vanilla.py:184
 msgid "Skipped {n} head: {reason}."
 msgid_plural "Skipped {n} heads: {reason}."
 msgstr[0] ""
@@ -421,25 +421,25 @@ msgstr ""
 msgid "{file} doesn't exist, so no pool is fitted."
 msgstr ""
 
-#: integrum/mapstep.py:156
+#: integrum/mapstep.py:157
 msgid "Pool {pool}: no pairs for its races."
 msgstr ""
 
-#: integrum/mapstep.py:160
+#: integrum/mapstep.py:161
 msgid "Pool {pool} mixes head layouts ({layouts}); a pool's races must share one head."
 msgstr ""
 
-#: integrum/mapstep.py:165
+#: integrum/mapstep.py:166
 msgid "Pool {pool} lists inputs the mapping doesn't have: {unknown}. It knows: {known}."
 msgstr ""
 
-#: integrum/mapstep.py:170
+#: integrum/mapstep.py:171
 msgid "Pool {pool}: {n} pair is fewer than {min}, so it gets no mapping."
 msgid_plural "Pool {pool}: {n} pairs is fewer than {min}, so it gets no mapping."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:186
+#: integrum/mapstep.py:187
 msgid "Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it is {van:.3f}, vanilla plus the average change {shift:.3f})."
 msgstr ""
 
@@ -453,71 +453,79 @@ msgid_plural "{group}: {n} pairs is fewer than {min}, so it gets no mapping of i
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:184
+#: integrum/mapstep.py:185
 msgid "They come from {k} race."
 msgid_plural "They come from {k} races."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:183
+#: integrum/mapstep.py:184
 msgid "Pool {pool}: {n} pair."
 msgid_plural "Pool {pool}: {n} pairs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:256
+#: integrum/mapstep.py:258
 msgid "Related races {set} ({sex}): {n} pair together is fewer than {min}. No mapping for: {races}."
 msgid_plural "Related races {set} ({sex}): {n} pairs together is fewer than {min}. No mapping for: {races}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:277
+#: integrum/mapstep.py:284
 msgid "It is used by the race without enough pairs of its own: {races}."
 msgid_plural "It is used by the races without enough pairs of their own: {races}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/mapstep.py:275
+#: integrum/mapstep.py:287
+msgid "The pairs of the races with mappings of their own count {pct:.0%} each."
+msgstr ""
+
+#: integrum/mapstep.py:282
 msgid "Best input: {best}, off by {err:.3f} units on unseen NPCs."
 msgstr ""
 
-#: integrum/mapstep.py:273
+#: integrum/mapstep.py:280
 msgid "Related races {set} ({sex}): one mapping over {n} pair."
 msgid_plural "Related races {set} ({sex}): one mapping over {n} pairs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:129
+#: integrum/modelstep.py:142
 msgid "{group}: {n} heads, {k} components; on unseen heads it leaves {pct:.0%} of the shape unexplained ({err:.3f} units against {base:.3f} for the average face)."
 msgstr ""
 
-#: integrum/modelstep.py:133
+#: integrum/modelstep.py:146
 msgid "{file} doesn't exist, so groups with too few heads can't borrow from related races."
 msgstr ""
 
-#: integrum/modelstep.py:169
-msgid "It has {k} component."
-msgid_plural "It has {k} components."
-msgstr[0] ""
-msgstr[1] ""
-
-#: integrum/modelstep.py:149
+#: integrum/modelstep.py:163
 msgid "{group}: {n} head is fewer than {min}, so it gets no model of its own yet."
 msgid_plural "{group}: {n} heads is fewer than {min}, so it gets no model of its own yet."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:165
+#: integrum/modelstep.py:184
+msgid "It has {k} component."
+msgid_plural "It has {k} components."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/modelstep.py:185
+msgid "The heads of the races with enough of their own count {pct:.0%} each."
+msgstr ""
+
+#: integrum/modelstep.py:166
+msgid "Its related races ({set}) don't have enough heads together either."
+msgstr ""
+
+#: integrum/modelstep.py:180
 msgid "Its model takes the ways faces differ from its related races ({set}: {total} head) and keeps its own average face."
 msgid_plural "Its model takes the ways faces differ from its related races ({set}: {total} heads) and keeps its own average face."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/modelstep.py:152
-msgid "Its related races ({set}) don't have enough heads together either."
-msgstr ""
-
-#: integrum/modelstep.py:162
+#: integrum/modelstep.py:177
 msgid "{group}: {n} head of its own is too few for a model of its own."
 msgid_plural "{group}: {n} heads of its own are too few for a model of its own."
 msgstr[0] ""

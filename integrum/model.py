@@ -24,14 +24,24 @@ class FaceModel:
 
     # ------------------------------------------------------------------ fit
     @classmethod
-    def fit(cls, faces, group, *, keep_variance=0.98, max_components=None, sources=None):
+    def fit(cls, faces, group, *, keep_variance=0.98, max_components=None, sources=None, weights=None):
         """PCA over `faces` (n, d). Keeps the fewest components that explain `keep_variance` of the variation, and
-        never more than n - 1 (the rest is noise with so few faces)."""
+        never more than n - 1 (the rest is noise with so few faces). weights (n,): how much each face counts (a
+        related race's lent head counts less than the group's own); None counts each once."""
         X = np.asarray(faces, dtype=np.float64)
         if X.ndim != 2 or len(X) < 3:
             raise ValueError("a face model needs at least three faces")
-        mean = X.mean(axis=0)
-        _, s, vt = np.linalg.svd(X - mean, full_matrices=False)
+        if weights is None:
+            mean = X.mean(axis=0)
+            Xc = X - mean
+        else:
+            w = np.asarray(weights, dtype=np.float64).reshape(-1)
+            if len(w) != len(X) or (w < 0).any() or w.sum() <= 0:
+                raise ValueError("face weights must be one non-negative number per face, not all zero")
+            w = w * (len(w) / w.sum())                # average 1: the variances stay on the scale of the face count
+            mean = (w[:, None] * X).sum(axis=0) / w.sum()
+            Xc = (X - mean) * np.sqrt(w)[:, None]
+        _, s, vt = np.linalg.svd(Xc, full_matrices=False)
         var = s ** 2 / (len(X) - 1)
         total = var.sum()
         if total <= 0:

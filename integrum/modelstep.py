@@ -36,19 +36,23 @@ def drop_outliers_by_mod(X, mods, keep_variance, limit=4.0, min_heads=15):
     return np.sort(np.asarray(keep, dtype=np.int64))
 
 
-def held_out_error(X, keep_variance, folds=5, seed=0):
+def held_out_error(X, keep_variance, folds=5, seed=0, weights=None):
     """Average vertex error (game units) of heads the model wasn't fitted on, against the error of using the plain
-    average face. Their ratio is the share of a new face's shape the model can't express."""
+    average face. Their ratio is the share of a new face's shape the model can't express. weights (n,): how much each
+    head counts, in the fits and in the averages, as in the model that is saved (borrowed_model)."""
     idx = np.random.default_rng(seed).permutation(len(X))
-    err, base = [], []
+    w = np.ones(len(X)) if weights is None else np.asarray(weights, dtype=np.float64)
+    err, base, ws = [], [], []
     for k in range(folds):
         test = idx[k::folds]
         train = np.setdiff1d(idx, test)
-        m = FaceModel.fit(X[train], "cv", keep_variance=keep_variance)
-        for x in X[test]:
-            err.append(np.linalg.norm(m.residual(x).reshape(-1, 3), axis=1).mean())
-            base.append(np.linalg.norm((x - m.mean).reshape(-1, 3), axis=1).mean())
-    return float(np.mean(err)), float(np.mean(base))
+        m = FaceModel.fit(X[train], "cv", keep_variance=keep_variance,
+                          weights=None if weights is None else w[train])
+        for i in test:
+            err.append(np.linalg.norm(m.residual(X[i]).reshape(-1, 3), axis=1).mean())
+            base.append(np.linalg.norm((X[i] - m.mean).reshape(-1, 3), axis=1).mean())
+            ws.append(w[i])
+    return float(np.average(err, weights=ws)), float(np.average(base, weights=ws))
 
 
 def eigen_sheet(m, tris, n=4, sd=3.0):
@@ -68,28 +72,37 @@ def eigen_sheet(m, tris, n=4, sd=3.0):
     return sheet(imgs, labels, cols=4)
 
 
-def borrowed_model(group, own, parts, keep, min_size):
-    """A FaceModel for a group with too few heads of its own (`own`: its rows), or None: the ways faces differ come
-    from every related race's heads in `parts` ({race: (rows, mods)}, its own race included), each race centred on its
-    own average face so that races' different averages don't count as variation; the average face is the group's
-    own. Returns (model, {race: heads used}, (held-out error, average-face error) on the centred heads), or None when
-    the related races together have fewer than `min_size` heads."""
-    rows, used, mods = [], {}, []
-    for race, (X, m) in sorted(parts.items()):
+def borrowed_model(group, own, parts, keep, min_size, race=None, short=()):
+    """A FaceModel for a group with too few heads of its own (`own`: its rows; `race`: its race in `parts`), or
+    None: the ways faces differ come from every related race's heads in `parts` ({race: (rows, mods)}, its own race
+    included), each race centred on its own average face so that races' different averages don't count as variation.
+    The races with enough heads of their own lend theirs at corpus.lender_weight each (50%, more for a small pool);
+    the group's own race and the others that are short too (`short`) count fully, as in the mapping step. The average
+    face is the group's own. Returns (model, {race: heads used}, (held-out error, average-face error) on the centred
+    heads, lender weight), or None when the related races together have fewer than `min_size` heads."""
+    from .corpus import lender_weight
+    rows, used, mods, names = [], {}, [], []
+    for r, (X, m) in sorted(parts.items()):
         k = drop_outliers_by_mod(X, m, keep)
         if len(k) < 2:
             continue
         rows.append(X[k] - X[k].mean(axis=0))
         mods.append(m[k])
-        used[race] = len(k)
+        names.append(np.full(len(k), r))
+        used[r] = len(k)
     if sum(used.values()) < min_size:
         return None
     C = np.concatenate(rows)
     mods = np.concatenate(mods)
+    names = np.concatenate(names)
+    full = {race, *short}
+    mine = sum(n for r, n in used.items() if r in full)
+    lw = lender_weight(mine, sum(used.values()) - mine, min_size)
+    w = np.where(np.isin(names, list(full)), 1.0, lw)
     sources = {str(a): int(b) for a, b in zip(*np.unique(mods, return_counts=True))}
-    m = FaceModel.fit(C, group, keep_variance=keep, sources=sources)
+    m = FaceModel.fit(C, group, keep_variance=keep, sources=sources, weights=w)
     m.mean = np.asarray(own, dtype=np.float64).mean(axis=0)
-    return m, used, held_out_error(C, keep)
+    return m, used, held_out_error(C, keep, weights=w), lw
 
 
 def run(args):
@@ -144,7 +157,8 @@ def run(args):
             if r in races and (s, lay) == (sex, layout):
                 d = np.load(g)
                 parts[r] = (d["verts"].reshape(len(d["verts"]), -1).astype(np.float64), d["mods"])
-        got = borrowed_model(group, X, parts, keep, min_size) if label else None
+        short = {group_parts(g.stem)[0] for g in small if group_parts(g.stem)[1:] == (sex, layout)}
+        got = borrowed_model(group, X, parts, keep, min_size, race, short) if label else None
         if got is None:
             print(trn("{group}: {n} head is fewer than {min}, so it gets no model of its own yet.",
                       "{group}: {n} heads is fewer than {min}, so it gets no model of its own yet.", len(X)).format(
@@ -152,10 +166,11 @@ def run(args):
                   + ("" if not label else " " + tr("Its related races ({set}) don't have enough heads together "
                                                    "either.").format(set=label)))
             continue
-        m, used, (err, base) = got
+        m, used, (err, base), lw = got
         m.save(out / f"{group}.npz")
         eigen_sheet(m, data["tris"]).save(out / f"{group}_components.png")
         report[group] = {"heads": len(X), "status": "borrowed", "related": label, "borrowed_from": used,
+                         "lender_weight": lw,
                          "components": m.n_components, "held_out_error": err, "average_face_error": base,
                          "unexplained_share": err / base if base else None}
         total = sum(used.values())
@@ -166,5 +181,7 @@ def run(args):
                           "keeps its own average face.",
                           "Its model takes the ways faces differ from its related races ({set}: {total} heads) and "
                           "keeps its own average face.", total).format(set=label, total=total)
-              + " " + trn("It has {k} component.", "It has {k} components.", m.n_components).format(k=m.n_components))
+              + " " + trn("It has {k} component.", "It has {k} components.", m.n_components).format(k=m.n_components)
+              + ("" if lw >= 1 else " " + tr("The heads of the races with enough of their own count {pct:.0%} "
+                                              "each.").format(pct=lw)))
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")

@@ -48,9 +48,26 @@ def _svd_rows(Xc):
         return s, vt
 
 
-def _pca(X, keep_variance, max_k=None):
-    mean = X.mean(axis=0)
-    s, vt = _svd_rows(X - mean)
+def _weights(w, n):
+    """Row weights scaled to average 1 (so a weighted fit of n rows is still on the scale of n), or None."""
+    if w is None:
+        return None
+    w = np.asarray(w, dtype=np.float64).reshape(-1)
+    if len(w) != n or (w < 0).any() or w.sum() <= 0:
+        raise ValueError("row weights must be one non-negative number per row, not all zero")
+    return w * (n / w.sum())
+
+
+def _wmean(X, w):
+    return X.mean(axis=0) if w is None else (w[:, None] * X).sum(axis=0) / w.sum()
+
+
+def _pca(X, keep_variance, max_k=None, w=None):
+    """Mean, components and standard deviations of X's rows; with row weights `w` (average 1), a row of weight 0.5
+    counts as half a face."""
+    mean = _wmean(X, w)
+    Xc = X - mean if w is None else (X - mean) * np.sqrt(w)[:, None]
+    s, vt = _svd_rows(Xc)
     var = s ** 2 / max(len(X) - 1, 1)
     total = var.sum() or 1.0
     k = int(np.searchsorted(np.cumsum(var) / total, keep_variance) + 1)
@@ -87,33 +104,38 @@ class FaceMapping:
     # ------------------------------------------------------------------ fit
     @classmethod
     def fit(cls, O, group, *, V=None, numeric=None, categories=None, alpha=1.0, keep_variance=0.999,
-            residual_variance=0.95, delta=False):
+            residual_variance=0.95, delta=False, weights=None):
         """O (n, d): overhaul faces. V (n, d): the same NPCs' vanilla faces, used as input when given.
         numeric: {name: (n,) values}; categories: {name: (n,) labels}. delta: learn O - V (V required) and add it
-        back to the face given at prediction time; V is then not an input."""
+        back to the face given at prediction time; V is then not an input. weights (n,): how much each pair counts
+        (a related race's lent pairs count less than the borrowing race's own); None counts every pair once."""
         O = np.asarray(O, dtype=np.float64)
+        w = _weights(weights, len(O))
         if delta:
             if V is None:
                 raise ValueError("a delta mapping needs the vanilla faces")
             O = O - np.asarray(V, dtype=np.float64)
             V = None
-        o_mean, o_comp, o_sd = _pca(O, keep_variance)
+        o_mean, o_comp, o_sd = _pca(O, keep_variance, w=w)
         m = cls(group, o_mean, o_comp, o_sd, alpha=alpha, delta=delta)
         if V is not None:
             m.use_vanilla = True
-            m.v_mean, m.v_comp, m.v_sd = _pca(np.asarray(V, dtype=np.float64), keep_variance)
+            m.v_mean, m.v_comp, m.v_sd = _pca(np.asarray(V, dtype=np.float64), keep_variance, w=w)
         for k, v in (numeric or {}).items():
             v = np.asarray(v, dtype=np.float64)
-            m.numeric[k] = (float(v.mean()), float(v.std()) or 1.0)
+            mu = float(_wmean(v[:, None], w)[0])
+            sd = float(np.sqrt(_wmean((v[:, None] - mu) ** 2, w)[0]))
+            m.numeric[k] = (mu, sd or 1.0)
         m.levels = {k: sorted(set(np.asarray(v).astype(str))) for k, v in (categories or {}).items()}
         X = m._inputs(V, numeric or {}, categories or {}, len(O))
         Y = (O - o_mean) @ o_comp.T / o_sd
-        m.x_mean, m.y_mean = X.mean(axis=0), Y.mean(axis=0)
+        m.x_mean, m.y_mean = _wmean(X, w), _wmean(Y, w)
         Xc, Yc = X - m.x_mean, Y - m.y_mean
-        m.W = np.linalg.solve(Xc.T @ Xc + alpha * np.eye(X.shape[1]), Xc.T @ Yc)
+        Xw = Xc if w is None else Xc * w[:, None]
+        m.W = np.linalg.solve(Xw.T @ Xc + alpha * np.eye(X.shape[1]), Xw.T @ Yc)
         R = O - m._predict(X)
         if len(R) > 2:
-            _, m.r_comp, m.r_sd = _pca(R, residual_variance)
+            _, m.r_comp, m.r_sd = _pca(R, residual_variance, w=w)
         return m
 
     def _inputs(self, V, numeric, categories, n):
@@ -205,7 +227,7 @@ _CV_DATA = {}   # one worker's memory-mapped V and O, by file
 
 def _cv_task(task):
     """Held-out errors of one (fold, input variant, alpha) fit, in test-index order; runs in a worker."""
-    v_path, o_path, fold, f, use_v, nums, delta, a, numeric, categories = task
+    v_path, o_path, fold, f, use_v, nums, delta, a, numeric, categories, weights = task
     for p in (v_path, o_path):
         if p not in _CV_DATA:
             _CV_DATA[p] = np.load(p, mmap_mode="r")
@@ -213,7 +235,8 @@ def _cv_task(task):
     te, tr = fold == f, fold != f
     m = FaceMapping.fit(np.asarray(O[tr]), "cv", V=np.asarray(V[tr]) if (use_v or delta) else None,
                         numeric={k: np.asarray(numeric[k])[tr] for k in nums},
-                        categories={k: np.asarray(v)[tr] for k, v in categories.items()}, alpha=a, delta=delta)
+                        categories={k: np.asarray(v)[tr] for k, v in categories.items()}, alpha=a, delta=delta,
+                        weights=None if weights is None else np.asarray(weights)[tr])
     out = []
     for i in np.where(te)[0]:
         fields = {k: np.asarray(numeric[k])[i] for k in nums}
@@ -223,7 +246,7 @@ def _cv_task(task):
 
 
 def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 10, 100, 1000, 10000), folds=5,
-                   seed=0, groups=None, workers=None):
+                   seed=0, groups=None, workers=None, weights=None):
     """Held-out error (mean vertex distance) of each input variant at its best alpha, and of three references:
       vanilla_as_is  the vanilla face itself;
       shift          the vanilla face plus the average overhaul change;
@@ -231,9 +254,11 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
     `groups` (n,) keeps all heads of one NPC in the same fold, so an NPC with two overhauls is never half in
     training. Returns {"refs": {..}, "variants": {name: (error, alpha)}, "n": n}. The fits (folds x variants x
     alphas) run on `workers` processes (parallel.default_workers() when None), each reading V and O from one
-    memory-mapped copy; errors are gathered in the same order whatever the number of workers."""
+    memory-mapped copy; errors are gathered in the same order whatever the number of workers. `weights` (n,): how
+    much each pair counts, in the fits and in the averaged errors (see FaceMapping.fit)."""
     V, O = np.asarray(V, dtype=np.float64), np.asarray(O, dtype=np.float64)
     n = len(V)
+    w = np.ones(n) if weights is None else _weights(weights, n)
     keys = np.asarray(groups if groups is not None else np.arange(n)).astype(str)
     uniq = np.unique(keys)
     order = np.random.default_rng(seed).permutation(len(uniq))
@@ -242,6 +267,8 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
     cat = np.asarray(next(iter(categories.values()))).astype(str) if categories else np.zeros(n).astype(str)
     refs = {"vanilla_as_is": [], "shift": [], "average": []}
     errs = {(v, a): [] for v in variants for a in alphas}
+    ews = {(v, a): [] for v in variants for a in alphas}           # the weight of each error's test pair
+    rws = []
     used = [f for f in range(folds) if (fold == f).sum() and (fold != f).sum() >= 5]
     import tempfile
     from .parallel import pmap
@@ -252,22 +279,25 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
         num = {k: np.asarray(v) for k, v in numeric.items()}
         cats = {k: np.asarray(v) for k, v in categories.items()}
         keys = [(f, vname, a) for f in used for vname in variants for a in alphas]
-        tasks = [(v_path, o_path, fold, f, *variants[vname], a, num, cats) for f, vname, a in keys]
+        tasks = [(v_path, o_path, fold, f, *variants[vname], a, num, cats, None if weights is None else w)
+                 for f, vname, a in keys]
         for (f, vname, a), e in zip(keys, pmap(_cv_task, tasks, workers)):
             errs[(vname, a)].extend(e)
+            ews[(vname, a)].extend(w[fold == f])
         _CV_DATA.clear()            # this process's maps, when it ran alone, before the folder goes
     for f in used:
         te, tr = fold == f, fold != f
-        shift = (O[tr] - V[tr]).mean(axis=0)
-        avg = {c: O[tr & (cat == c)].mean(axis=0) if (tr & (cat == c)).any() else O[tr].mean(axis=0)
+        shift = _wmean(O[tr] - V[tr], w[tr])
+        avg = {c: _wmean(O[tr & (cat == c)], w[tr & (cat == c)]) if (tr & (cat == c)).any() else _wmean(O[tr], w[tr])
                for c in np.unique(cat)}
         for i in np.where(te)[0]:
+            rws.append(w[i])
             refs["vanilla_as_is"].append(vertex_error(V[i], O[i]))
             refs["shift"].append(vertex_error(V[i] + shift, O[i]))
             refs["average"].append(vertex_error(avg[cat[i]], O[i]))
     out = {}
     for vname in variants:
-        per = {a: float(np.mean(errs[(vname, a)])) for a in alphas if errs[(vname, a)]}
+        per = {a: float(np.average(errs[(vname, a)], weights=ews[(vname, a)])) for a in alphas if errs[(vname, a)]}
         best = min(per, key=per.get)
         out[vname] = (per[best], best)
-    return {"refs": {k: float(np.mean(v)) for k, v in refs.items()}, "variants": out, "n": n}
+    return {"refs": {k: float(np.average(v, weights=rws)) for k, v in refs.items()}, "variants": out, "n": n}
