@@ -285,6 +285,23 @@ def test_not_a_data_folder():
             raise AssertionError("a folder without Skyrim.esm must be refused")
 
 
+def test_copies_fall_back_to_a_bsa_copy():
+    """High Poly Head ships MaleHead.nif only in its BSA: copies(archives=True) and has() find it there, after every
+    loose copy, as the game ranks them."""
+    with tempfile.TemporaryDirectory() as d:
+        f = _basic(d)
+        g = f.game()
+        packed = r"meshes\packed.nif"
+        g.find_archived = lambda rel: Path(d) / "High Poly Head.bsa" if gamefiles.norm(rel) in (
+            gamefiles.norm(packed), gamefiles.norm(HEAD)) else None
+        g.read_archived = lambda bsa, key: b"from the archive"
+        assert g.copies(packed) == [] and g.has(packed) and not g.has(r"meshes\nowhere.nif")
+        got = g.copies(packed, archives=True)
+        assert [m for m, _ in got] == ["High Poly Head.bsa"] and got[0][1].read_bytes() == b"from the archive"
+        assert [m for m, _ in g.copies(HEAD, archives=True)] == ["Mod B", "Mod A", "High Poly Head.bsa"]
+        assert [m for m, _ in g.copies(HEAD, skip={"High Poly Head.bsa"}, archives=True)] == ["Mod B", "Mod A"]
+
+
 if __name__ == "__main__":          # runnable without pytest
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

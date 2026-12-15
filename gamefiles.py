@@ -262,6 +262,7 @@ class GameFiles:
         in load order: the resource pack builds from stock installs this way, with no MO2 or game folder."""
         self.base_archives = base_archives
         self._bsa_cache = {}
+        self._extracted = None     # the temporary folder of extract_archived
         self.vortex = None          # VortexDeployment, with manager "vortex"
         self.plugins_txt = None
         if roots:
@@ -392,21 +393,48 @@ class GameFiles:
                 return p
         return None
 
-    def copies(self, rel, skip=()):
+    def copies(self, rel, skip=(), archives=False):
         """[(origin, path)] of every copy of `rel` the load order has, highest priority first: the winner, then the
-        copies it overrides. Mods named in `skip` are passed over too."""
+        copies it overrides. Mods named in `skip` are passed over too. With `archives`, the copy in a loaded BSA
+        comes last, as the game ranks it under every loose file (its origin is the BSA's file name, its path a
+        temporary copy): High Poly Head, for one, ships MaleHead.nif only in its BSA."""
         skip = set(skip)
         if self.vortex:                         # a file no mod deployed can only be Data's own
             if norm(rel) in self.vortex.deployed:
-                return [(m, p) for m, p in self.vortex.copies(rel) if m not in skip]
-            p = self.game_data / rel
-            return [(GAME_DATA, p)] if GAME_DATA not in skip and p.is_file() else []
-        out = []
-        for name, root in self.roots:
-            p = root / rel
-            if name not in skip and p.is_file():
-                out.append((name, p))
+                out = [(m, p) for m, p in self.vortex.copies(rel) if m not in skip]
+            else:
+                p = self.game_data / rel
+                out = [(GAME_DATA, p)] if GAME_DATA not in skip and p.is_file() else []
+        else:
+            out = [(name, root / rel) for name, root in self.roots if name not in skip and (root / rel).is_file()]
+        if archives:
+            got = self.extract_archived(rel)
+            if got and got[0] not in skip:
+                out.append(got)
         return out
+
+    def has(self, rel):
+        """Whether the game finds `rel`: loose, or in a BSA it loads."""
+        return bool(self.find(rel) or self.find_archived(rel))
+
+    def extract_archived(self, rel):
+        """(BSA file name, path of a temporary copy) of `rel` from the latest-loaded BSA holding it, or None. The
+        copies are removed when the program ends."""
+        bsa = self.find_archived(rel)
+        if not bsa:
+            return None
+        if self._extracted is None:
+            import atexit
+            import shutil
+            import tempfile
+            self._extracted = Path(tempfile.mkdtemp(prefix="corpus_omnia_bsa_"))
+            atexit.register(shutil.rmtree, self._extracted, True)
+        key = norm(rel)
+        p = self._extracted / Path(bsa).name / key
+        if not p.is_file():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(self.read_archived(bsa, key))
+        return Path(bsa).name, p
 
     @property
     def ambiguous(self):
