@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 GENERATE_VERSION = 1
-BAKE_VERSION = 1
+BAKE_VERSION = 2
 
 _KEEP_BITS = np.uint32(0xFFFFFF00)       # float32 with its 8 lowest mantissa bits cleared: about 1 part in 32000
 

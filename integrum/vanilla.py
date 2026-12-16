@@ -69,18 +69,30 @@ class VanillaToHPHP:
         if self.ref_x is None:
             raise ValueError("the HPH+ head isn't skinned to the head bone")
 
-    def convert(self, facegen_nif):
-        """(HPH+ vertices, None), or (None, reason)."""
+    def convert(self, facegen_nif, marks=False):
+        """(HPH+ vertices, None), or (None, reason); with `marks`, a third item: the eye and mouth landmarks of its
+        head parts in the same frame (regions.facegen_marks; NaN rows when a part is missing)."""
+        from .regions import facegen_marks
         heads = self.heads
         nif = heads.pynifly.NifFile(str(facegen_nif))
         head, _ = heads.find_head(nif, [self.fit.topology])
+        nothing = np.full((3, 3), np.nan)
         if head is None:
-            return None, "no vanilla head"
+            return (None, "no vanilla head", nothing) if marks else (None, "no vanilla head")
         src_x = heads._bone_xf(head)
         if src_x is None:
-            return None, "head not skinned to the head bone"
+            why = "head not skinned to the head bone"
+            return (None, why, nothing) if marks else (None, why)
         verts = self.ref_x.from_bone(src_x.to_bone(head.verts))
-        return self.fit.sculpt(verts, self.fit.topology.verts), None
+        out = self.fit.sculpt(verts, self.fit.topology.verts)
+        if not marks:
+            return out, None
+        parts = []
+        for s in nif.shapes:
+            sx = heads._bone_xf(s) if s is not head else None
+            if sx is not None:
+                parts.append((s.name, self.ref_x.from_bone(sx.to_bone(s.verts))))
+        return out, None, facegen_marks(parts)
 
 
 # Skip reasons are stored as these English keys; only the display is translated.
@@ -104,14 +116,16 @@ def _init_convs(paths):
 def _convert_one(task):
     """(verts or None, reason) for one extracted vanilla FaceGen head; runs in a worker."""
     sex, path = task
-    return _CONVS[sex].convert(path)
+    return _CONVS[sex].convert(path, marks=True)
 
 
 def capture(args):
     """Convert every vanilla FaceGen head onto HPH+ and pair it with the corpus head of the same NPC.
 
-    Writes work/vanilla/<group>.npz (every converted head: verts, ids) and work/pairs/<group>.npz (vanilla, overhaul,
-    ids, mods: one row per corpus head whose NPC has a vanilla head), grouped like the corpus (race, sex, HPH+ layout)."""
+    Writes work/vanilla/<group>.npz (every converted head: verts, ids, marks) and work/pairs/<group>.npz (vanilla,
+    overhaul, ids, mods, marks: one row per corpus head whose NPC has a vanilla head), grouped like the corpus (race,
+    sex, HPH+ layout). marks: each vanilla head's eye and mouth landmarks (regions.facegen_marks), which place the face
+    regions the mapping report is broken down by."""
     import json
     from collections import Counter, defaultdict
 
@@ -138,7 +152,7 @@ def capture(args):
     npcs = load_npcs(g, getattr(args, "workers", None))
     keys = arc.heads()
     print(trn("{n} vanilla head to convert.", "{n} vanilla heads to convert.", len(keys)).format(n=len(keys)))
-    groups = defaultdict(lambda: {"rows": [], "ids": []})
+    groups = defaultdict(lambda: {"rows": [], "ids": [], "marks": []})
     skipped = Counter()
     todo = []
     for key, akey in sorted(keys.items()):
@@ -152,13 +166,14 @@ def capture(args):
         todo.append((npc, ("F" if npc.female else "M", str(arc.extract(akey)))))
     done = pmap(_convert_one, [t for _, t in todo], getattr(args, "workers", None), init=_init_convs,
                 initargs=(paths,), progress=tr("Converting vanilla heads"))
-    for (npc, _), (verts, why) in zip(todo, done):
+    for (npc, _), (verts, why, marks) in zip(todo, done):
         if verts is None:
             skipped[why] += 1
             continue
         grp = groups[group_name(layout, base_race(npc.race), npc.female)]
         grp["rows"].append(verts.astype(np.float32))
         grp["ids"].append(npc.form)
+        grp["marks"].append(marks)
 
     vdir, pdir = work / "vanilla", work / "pairs"
     vdir.mkdir(parents=True, exist_ok=True)
@@ -172,7 +187,8 @@ def capture(args):
     for name, grp in sorted(groups.items()):
         V = np.stack(grp["rows"])
         ids = np.array(grp["ids"])
-        np.savez_compressed(vdir / f"{name}.npz", verts=V, ids=ids)
+        marks = np.array(grp["marks"], dtype=np.float32)
+        np.savez_compressed(vdir / f"{name}.npz", verts=V, ids=ids, marks=marks)
         n_pairs = 0
         cf = work / "corpus" / f"{name}.npz"
         if cf.is_file():
@@ -182,7 +198,7 @@ def capture(args):
             if both:
                 vi, ci = map(list, zip(*both))
                 np.savez_compressed(pdir / f"{name}.npz", vanilla=V[vi], overhaul=c["raw"][ci], ids=ids[vi],
-                                    mods=c["mods"][ci], tris=c["tris"])
+                                    mods=c["mods"][ci], tris=c["tris"], marks=marks[vi])
                 n_pairs = len(both)
         summary[name] = {"vanilla": len(V), "pairs": n_pairs}
         print(tr("{group}: {n} vanilla heads, {p} paired with a corpus head.").format(group=name, n=len(V), p=n_pairs))

@@ -5,8 +5,10 @@ skinning; the same root extra data, so HPH+'s SMP setup stays), with only vertex
   - the head: the generated vertices;
   - head parts that sit on the skin (brows, hairline, beard, hair): moved with the skin under them, fading out over
     CONFORM_RADIUS from it, so long hair hanging free stays put;
-  - eyes and mouth (teeth, tongue): moved as one piece by the average movement of the skin around them, so they keep
-    their shape;
+  - eyes: each eye moved as one piece, every eye shape on its side together (_eye_shifts, fit_eye), so it sits in its lids as it did before: the same depth under the
+    skin around it. Moving them by the skin's average movement nearby, as before, left women's eyes bulging out of
+    lids that had sunk back more than the cheeks and brow around them;
+  - mouth (teeth, tongue): moved as one piece by the average movement of the skin around it, so it keeps its shape;
   - skin-tight parts (stubble, short beards, shaved heads, hairlines, brows; at least SKIN_TIGHT_SHARE of their
     vertices within SKIN_REACH of the skin): then lifted just enough that their triangles clear the skin. They are
     low-poly decals made for the low-poly vanilla head; on the rounder high-poly head their flat triangles cut into
@@ -15,12 +17,14 @@ Head parts live in the head bone's space; they are brought into the head's frame
 transforms first, as Corpus Renovatum does. The FaceTint texture is left alone: the NIF names it, and it's whatever wins.
 """
 import json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 
 from .geometry import Surface, lift_clear
 from .i18n import tr, trn
+from . import skin
 from .shared import hph
 
 CONFORM_RADIUS = 2.0
@@ -33,6 +37,72 @@ SKIN_TIGHT_SHARE = 0.3    # a part with at least this share of such vertices is 
 SKIN_CLEARANCE = 0.01     # how far every point of a lifted part's triangles stays above the skin
 SKIN_MAX_LIFT = 0.15      # no vertex is lifted further (chord sag on the HPH+ head is under 0.1)
 NOT_RIGID = ("brows", "lash")    # "brows", not "brow": "MaleEyesHumanBrown" is an eye
+EYE_REACH = 0.8           # eye vertices this close to the skin (the lids over them) decide where an eye sits
+EYE_MAX_FIT = 1.0         # an eye is moved no further than this from where the skin around it took it
+EYE_ROUNDS = 6
+
+
+def _is_eye(name):
+    return _is_rigid(name) and "eye" in name.lower()
+
+
+def _crosses_middle(pts, tris):
+    """Whether a shape has a triangle with corners on both sides of the face's middle (x = 0)."""
+    tris = np.asarray(tris, dtype=np.int64)
+    if not len(tris):
+        return False
+    side = np.asarray(pts)[:, 0] < 0
+    s = side[tris]
+    return bool((s.any(axis=1) & ~s.all(axis=1)).any())
+
+
+def _eye_shifts(nif, hx, heads, old, new, T, surface):
+    """(right eye's shift, left eye's shift) in the head's frame: every eye shape's vertices on that side together
+    (eyeball, cornea, shadow and other shells of one eye), fitted once with fit_eye, so the layers of an eye move as
+    one."""
+    from .geometry import Surface
+    sides = ([], [])
+    for s in nif.shapes:
+        sx = heads._bone_xf(s)
+        if not _is_eye(s.name) or sx is None or hx is None:
+            continue
+        pts = hx.from_bone(sx.to_bone(s.verts))
+        sides[0].append(pts[pts[:, 0] < 0])
+        sides[1].append(pts[pts[:, 0] >= 0])
+    out, before = [], None
+    for parts in sides:
+        pts = np.concatenate(parts) if parts else np.zeros((0, 3))
+        if not len(pts):
+            out.append(np.zeros(3))
+            continue
+        off = skin_offsets(pts, old, new, T, RIGID_RADIUS)
+        w = np.linalg.norm(off, axis=1) > 0
+        before = before or Surface(old, T)
+        out.append(fit_eye(pts, before, surface, off[w].mean(axis=0) if w.any() else np.zeros(3)))
+    return out
+
+
+def fit_eye(pts, old_surface, new_surface, start):
+    """The shift that puts eye `pts` (one eye, head frame) as deep under the new skin as it was under the old: least
+    squares over the vertices near the lids (Gauss-Newton on the signed distance), starting from `start` and held
+    near it. Returns `start` when no vertex is near the skin."""
+    d_old = old_surface.closest(pts)[3]
+    near = np.abs(d_old) < EYE_REACH
+    if near.sum() < 4:
+        return start
+    p, want = pts[near], d_old[near]
+    t = np.array(start, dtype=float)
+    for _ in range(EYE_ROUNDS):
+        _, face, _, d = new_surface.closest(p + t)
+        N = new_surface.normals[face]
+        A = N.T @ N + 1e-3 * len(p) * np.eye(3)
+        step = np.linalg.solve(A, N.T @ (want - d) - 1e-3 * len(p) * (t - start))
+        t = t + step
+        if np.linalg.norm(step) < 1e-4:
+            break
+    off = t - start
+    n = np.linalg.norm(off)
+    return start + (off * (EYE_MAX_FIT / n) if n > EYE_MAX_FIT else off)
 
 
 def _is_rigid(name):
@@ -48,8 +118,9 @@ def skin_offsets(pts, old, new, tris, radius):
     return moved * np.clip(1 - d / radius, 0, 1)[:, None]
 
 
-def bake_one(src, dst, new_verts):
-    """Write `dst`: FaceGen NIF `src` with its head (the shape with a FaceGen tint) given `new_verts`."""
+def bake_one(src, dst, new_verts, textures=None):
+    """Write `dst`: FaceGen NIF `src` with its head (the shape with a FaceGen tint) given `new_verts`, and with
+    `textures` ({slot: path}, from skin.choose) in those texture slots of the head."""
     heads = hph("heads")
     P = heads.pynifly
     nif = P.NifFile(str(src))
@@ -77,10 +148,11 @@ def bake_one(src, dst, new_verts):
             made[n.name] = out.add_node(n.name, n.transform, made[n.parent.name])
     moves, lifts = {}, {}
     surface = Surface(new, T)
+    eye_shift = _eye_shifts(nif, hx, heads, old, new, T, surface)
     for s in nif.shapes:
         parent = made[s.parent.name]
         if s.name == head.name:
-            heads.copy_shape(out, s, parent, verts=[tuple(v) for v in new])
+            heads.copy_shape(out, s, parent, verts=[tuple(v) for v in new], textures=textures)
             continue
         sx = heads._bone_xf(s)
         if sx is None or hx is None:
@@ -88,7 +160,15 @@ def bake_one(src, dst, new_verts):
             moves[s.name] = 0.0
             continue
         pts = hx.from_bone(sx.to_bone(s.verts))                  # into the head's frame
-        if _is_rigid(s.name):
+        if _is_eye(s.name):
+            moved = np.array(pts, dtype=float)
+            if _crosses_middle(pts, s.tris):                       # one piece over both eyes: moved whole
+                moved += (eye_shift[0] + eye_shift[1]) / 2
+            else:
+                left = pts[:, 0] < 0
+                moved[left] += eye_shift[0]
+                moved[~left] += eye_shift[1]
+        elif _is_rigid(s.name):
             off = skin_offsets(pts, old, new, T, RIGID_RADIUS)
             w = np.linalg.norm(off, axis=1) > 0
             shift = off[w].mean(axis=0) if w.any() else np.zeros(3)
@@ -111,11 +191,11 @@ def bake_one(src, dst, new_verts):
 
 def _bake_task(task):
     """One head for run(); runs in a worker. Returns the bake.json entry."""
-    t, src, dst, verts = task
+    t, src, dst, verts, textures = task
     try:
         if src is None:
             raise FileNotFoundError(t["file"])
-        info = bake_one(Path(src), Path(dst), np.load(verts))
+        info = bake_one(Path(src), Path(dst), np.load(verts), textures)
         return {**t, **info, "src": src}
     except Exception as e:  # noqa: BLE001 (report and go on)
         return {**t, "error": str(e)}
@@ -160,6 +240,8 @@ def is_ours(folder, prev):
         return False
     listed = {norm(folder / r["file"]) for r in [*prev.get("results", []), *prev.get("leftovers", [])]
               if r.get("file")}
+    if prev.get("skin_ini"):
+        listed.add(norm(folder / prev["skin_ini"]["file"]))
     return all(norm(p) in listed or p.name.lower() == "meta.ini" for p in files)
 
 
@@ -208,6 +290,63 @@ def _remove(paths, root):
     return failed
 
 
+def _game(args):
+    from .shared import game_files, source_key
+    hph("gamefiles")
+    return game_files(source_key(args))
+
+
+def _skin_plan(args, work, g, choice):
+    """(mod, its skins by race and sex, every NPC, whether RSV is active) for --skin `choice` (skin.py)."""
+    from .records import load_npcs
+    try:
+        heads = skin.corpus_heads(work / "corpus")
+    except OSError:
+        raise SystemExit(tr("Choosing a skin needs the corpus: run the corpus step first."))
+    except skin.OldCorpus:
+        raise SystemExit(tr("The corpus was made by an older version, which didn't record each head's file. Run "
+                            "the corpus step again, then bake."))
+    mod = skin.contributor(heads, choice)
+    if mod is None:
+        raise SystemExit(tr("{mod} gave the corpus no heads. Name a corpus mod, or use largest for the one with the "
+                            "most heads.").format(mod=choice))
+    from .records import HEAD_SLOTS, skin_armor_slots
+    workers = getattr(args, "workers", None)
+    npcs = load_npcs(g, workers)
+    worn = {npcs[skin.npc_key(f)].skin for f, *_ in heads[mod] if skin.npc_key(f) in npcs} - {""}
+    slots = skin_armor_slots(g.plugins, sorted(worn), workers)
+    usable = lambda form: form in slots and not slots[form] & set(HEAD_SLOTS)    # noqa: E731
+    rsv = any(n.lower() == skin.RSV_PLUGIN.lower() for n, _ in g.plugins)
+    skins = skin.plan(heads[mod], npcs, usable, skin.rsv_ignored(g) if rsv else None, workers)
+    return mod, skins, npcs, rsv
+
+
+def _write_skin_ini(out_mod, prev, text, pending=None, pending_time=None):
+    """Write (or, with no `text`, remove) the skin INI in `out_mod`; its bake.json entry, or None. Ours: the INI the
+    last bake recorded, unchanged, or one a stopped bake wrote (`pending`, as for heads). An INI that changed after
+    the bake that wrote it is left alone and the next bake doesn't count it as its own; one that can't be deleted
+    stays recorded, to try again."""
+    from .fingerprint import norm, stamp
+    path = out_mod / skin.INI_REL
+    rec = (prev or {}).get("skin_ini") if prev and prev.get("out") and norm(prev["out"]) == norm(out_mod) else None
+    ours = path.is_file() and _owned(path, rec or {}, None, pending, pending_time)
+    if not text:
+        if ours:
+            if _remove([path], out_mod):
+                return {"file": str(skin.INI_REL), "out_stamp": stamp(path)}
+        elif path.is_file():
+            print(tr("Left {file} in place: it changed after the bake that wrote it.").format(file=path))
+        return None
+    if path.is_file() and not ours:
+        print(tr("Left {file} in place: it changed after the bake that wrote it. Delete it to have bake write it "
+                 "again.").format(file=path))
+        return None
+    if not (path.is_file() and path.read_text(encoding="utf-8") == text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\r\n")
+    return {"file": str(skin.INI_REL), "out_stamp": stamp(path)}
+
+
 def run(args):
     """Bake every generated face into its NPC's FaceGen NIF under the output folder (--out). A head whose inputs
     haven't changed since the last bake (the generated face, the NIF it is built from, BAKE_VERSION) and whose file
@@ -235,18 +374,30 @@ def run(args):
     if prev and prev.get("out") and norm(prev["out"]) == norm(out_mod):
         old = {norm(Path(out_mod) / r["file"]): r for r in prev.get("results", []) if r.get("file")}
     g = None
+    choice = (getattr(args, "skin", None) or skin.OWN).strip()
+    if choice.lower() in (skin.OWN, skin.LARGEST):
+        choice = choice.lower()
+    if choice != skin.OWN:
+        g = _game(args)
+        mod, skins, npcs, rsv = _skin_plan(args, work, g, choice)
+    why, bodies = Counter(), {}
     slots, tasks, kept = [], [], 0
     for t in gen["targets"]:
         if not t.get("src") and g is None:       # the game's files only when a target doesn't name its head
-            from .shared import game_files, source_key
-            hph("gamefiles")
-            g = game_files(source_key(args))
+            g = _game(args)
+        textures = None
+        if choice != skin.OWN:
+            textures, body, reason = skin.choose(t, skins, npcs)
+            why[reason] += 1
+            if body:
+                bodies[t["form"]] = body
         src = Path(t["src"]) if t.get("src") else g.find(t["file"])
         dst = out_mod / t["file"]
         verts = work / "generate" / t["verts"]
         vd = t.get("verts_digest") if same_file(verts, t.get("verts_stamp")) else None
         vd = vd or array_digest({"verts": np.load(verts)})          # a face rewritten after generate.json
-        key = digest("bake", BAKE_VERSION, vd, str(src) if src else None, stamp(src) if src else None)
+        key = digest("bake", BAKE_VERSION, vd, str(src) if src else None, stamp(src) if src else None,
+                     [skin.SKIN_VERSION, sorted(textures.items())] if textures else None)
         o = old.get(norm(dst))
         if (not rebuild and src and o and "error" not in o and o.get("key") == key and norm(dst) not in pending
                 and same_file(dst, o.get("out_stamp"))):
@@ -254,7 +405,7 @@ def run(args):
             kept += 1
         else:
             slots.append(len(tasks))
-            tasks.append(((t, str(src) if src else None, str(dst), str(verts)), key, dst, o))
+            tasks.append(((t, str(src) if src else None, str(dst), str(verts), textures), key, dst, o))
     marked = is_ours(out_mod, prev)
     out_mod.mkdir(parents=True, exist_ok=True)
     if marked:
@@ -262,8 +413,9 @@ def run(args):
                                                   "heads": "the FaceGen heads bake.json lists"}, indent=1),
                                       encoding="utf-8")
     still = {p: s for p, s in pending.items() if p.startswith(norm(out_mod) + "\\")}
-    (work / PENDING).write_text(json.dumps({**still, **{norm(dst): stamp(dst) for _, _, dst, _ in tasks}}),
-                                encoding="utf-8")
+    ini_path = out_mod / skin.INI_REL
+    (work / PENDING).write_text(json.dumps({**still, **{norm(dst): stamp(dst) for _, _, dst, _ in tasks},
+                                            norm(ini_path): stamp(ini_path)}), encoding="utf-8")
     made = pmap(_bake_task, [task for task, _, _, _ in tasks], getattr(args, "workers", None),
                 progress=tr("Baking heads"))
     for r, (_, key, dst, o) in zip(made, tasks):
@@ -274,12 +426,16 @@ def run(args):
     results = [s if isinstance(s, dict) else made[s] for s in slots]
     delete, changed = _leftovers(prev, out_mod, {norm(out_mod / t["file"]) for t in gen["targets"]}, prev_time,
                                  pending, pending_time)
+    reskinned = sorted((r["form"], bodies[r["form"]]) for r in results     # a head that failed keeps its body
+                       if "error" not in r and r.get("form") in bodies)
+    ini = _write_skin_ini(out_mod, prev, skin.ini_text(mod, reskinned, rsv) if choice != skin.OWN else "",
+                          pending, pending_time)
     stuck = _remove(delete, out_mod)
     failed = sum(1 for r in results if "error" in r)
     leftovers = [{"file": str(p.relative_to(out_mod)), "out_stamp": stamp(p)} for p in stuck
                  if norm(p).startswith(norm(out_mod) + "\\")]
-    (work / "bake.json").write_text(json.dumps({"out": str(out_mod), "results": results, "leftovers": leftovers},
-                                               indent=1), encoding="utf-8")
+    (work / "bake.json").write_text(json.dumps({"out": str(out_mod), "results": results, "leftovers": leftovers,
+                                                "skin": choice, "skin_ini": ini}, indent=1), encoding="utf-8")
     (work / PENDING).unlink(missing_ok=True)
     print(trn("Baked {n} head into {out}.", "Baked {n} heads into {out}.", len(results) - failed).format(
         n=len(results) - failed, out=out_mod))
@@ -301,6 +457,9 @@ def run(args):
         print(trn("Left {n} head an earlier run baked in place, since it changed after that run.",
                   "Left {n} heads an earlier run baked in place, since they changed after that run.",
                   len(changed)).format(n=len(changed)))
+    if choice != skin.OWN:
+        why["skin"] = len(reskinned)                 # those whose head baked
+        skin.report(why, mod, rsv, out_mod / skin.INI_REL)
     if not marked:
         print(tr("{out} already held other files, so it isn't marked as Corpus Integrum's output: survey counts its "
                  "heads as another mod's. Bake into a folder of its own.").format(out=out_mod))

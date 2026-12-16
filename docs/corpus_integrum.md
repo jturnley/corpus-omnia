@@ -61,7 +61,8 @@ python -I corpus_integrum.py mapping    # what predicts an overhaul face: weight
 python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod>" --count 20 for a pilot, --sex F)
 python -I corpus_integrum.py generate   # a new face per NPC from its mapping, plus detail seeded by its FormID
                                    # (--detail 0.5 for a small corpus; the corpus's own NPCs keep their face)
-python -I corpus_integrum.py bake       # FaceGen files into the output mod (see above; --out for another folder); head parts
+python -I corpus_integrum.py bake       # FaceGen files into the output mod (see above; --out for another folder; --skin largest
+                                   # to follow the skin of the corpus mod with the most heads); head parts
                                    # follow the new face, and stubble, short beards, hairlines and brows are lifted
                                    # just clear of the skin so they don't flicker through it
 python -I corpus_integrum.py check      # compare each baked NIF with its source, before/after sheets in <work>/check
@@ -101,6 +102,18 @@ corpus:
   `mappings\report.json`) say which groups borrowed and from which races; each run works the borrowing out afresh,
   so taking a race out of `[related]` takes its borrowed mapping away.
 
+**The mapping report, region by region.** Each mapping is judged on NPCs it wasn't fitted on: how far its faces are
+from their real corpus faces, as the mean distance per vertex (in game units), beside the group's average face. That
+one number counts every vertex the same, so the skull, neck and ears outweigh the features that make a face. The
+report (`mappings\report.json`, and a line under each mapping in the log) therefore also scores the face's regions:
+eyes (with their lids), nose, mouth, cheeks, chin and forehead, plus the rest of the head. For each, `error` (mean
+distance), `position` (how far its centre is off), `size` (how much bigger or smaller it is, as a share) and `shape`
+(what is left once it is moved, turned and scaled onto the real one: the form of the eyes and lips that much of an
+author's style is), each beside the average face's (`average`). `face_error` is the mean of the six face regions'
+errors, each region counting the same. The regions are placed on each head layout from where the eyes and mouth sit
+in the vanilla heads (the `vanilla` step records it) and the tip of the nose, scaled by the distance between the
+eyes; `mappings\regions\<mapping>.png` shows them for each mapping. Pairs made before this need the `vanilla` step run again.
+
 **Running again only makes what changed.** `corpus` keeps its result (in `work\corpus`, with a fingerprint in
 `corpus.json`) and uses it again when nothing it is made from changed: the corpus list's mods and settings, every head
 file it reads (its size and time stamp), the NPC record each head belongs to (race and sex), and the files the packs'
@@ -128,6 +141,38 @@ and `--renovatum` (Corpus Renovatum's output folder; found by itself with MO2 an
 and `--workers`. The NPCs' race, sex, voice type and weight are read straight from the plugins in your load order,
 on the worker threads; nothing else has to be installed or built first. From source it needs Python 3.11+, `numpy` and `scipy`, and reuses Corpus
 Renovatum's load-order, NIF and plugin code from the same folder.
+
+**The skin the heads wear.** By default every baked head keeps the textures its NPC's FaceGen head named, and the
+NPC its body skin (**Skin: Each NPC's own**, `--skin own`). **The corpus mod with the most heads** (`--skin largest`)
+or **One corpus mod** (`--skin "<mod>"`) makes the new heads follow that mod's skin instead. For each race and sex, bake
+takes the skin most of that mod's NPCs of that race and sex wear in game, and the head textures most of those heads
+name. Only skins other NPCs can wear count: the race's own (no skin armor, or the race's skin set again), or a skin
+armor at least two of the mod's heads wear with no head, hair, wig, circlet or ear piece (biped slots 30, 31, 41, 42,
+43). One NPC's own body, or a skin armor carrying a wig, is never handed out. With Racial Skin Variance active, an NPC
+RSV covers wears RSV's race skin in game whatever its record says, so it counts as wearing the race's own; only the
+NPCs RSV leaves alone count with their skin armor. Those are read from the `RSVignore` keyword: SkyPatcher lines that
+add it, and SPID lines that list NPCs by EditorID or form (SPID lines that pick NPCs by name, faction and the like
+aren't followed). Then, NPC by NPC:
+
+- An NPC that wears a skin armor of its own keeps it, and its head keeps its textures. Skin armors carry more than a
+  body: hair and wigs (Racial Skin Variance's skin-armor hair problem: replacing the skin armor takes the wig with
+  it), creature and corpse bodies, a follower's own body. Bake never replaces one, so nothing they carry is lost.
+- When the mod's NPCs wear their race's own skin, nothing changes. The heads already name the race's head textures,
+  which a skin replacer such as BnP replaces, and Racial Skin Variance (RSV) gives every NPC it covers its race's skin
+  and head textures in game; it finds the head by its head part's name, which bake keeps. RSV's own textures are not
+  baked into the heads: an NPC RSV leaves alone (its `RSVignore` keyword: NPCs whose skin armor carries hair, NPCs a
+  patch hub excludes) keeps the plain race skin on its body, and its head has to match it.
+- When they wear a skin armor, the head gets that mod's head textures (diffuse, normal, subsurface and specular; the
+  complexion detail and the tint stay the NPC's own), and the body that skin armor through SkyPatcher: bake writes
+  `SKSE\Plugins\SkyPatcher\npc\Corpus Integrum\CorpusIntegrum_Skin.ini` into the output mod. With RSV active, those
+  NPCs also get `RSVignore`, so RSV doesn't put its own skin over the one chosen (SkyPatcher adds it as the game
+  loads, before RSV's distribution runs).
+
+Bake says which mod the heads follow and how many NPCs took its skin, kept their own, or had no heads of their race
+and sex in that mod to follow. The choice is part of each head's fingerprint, so changing it bakes only the heads it
+changes; going back to **Each NPC's own** removes the INI. An INI you edited is left alone (delete it to have bake
+write it again). The skin choice needs a corpus made by this version, which records each head's file: the first
+corpus run after updating reads every head again.
 
 ## Speed: cores and AVX
 

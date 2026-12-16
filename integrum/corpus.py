@@ -271,7 +271,7 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
     shared.source_key (for the packs that convert heads), `renovatum` Corpus Renovatum's output folder."""
     from .parallel import pmap
     cfg = cfg or {}
-    groups = defaultdict(lambda: {"rows": [], "ids": [], "mods": [], "tris": None})
+    groups = defaultdict(lambda: {"rows": [], "ids": [], "mods": [], "paths": [], "tris": None})
     skipped = Counter()
     by_edid = {n.edid.lower(): n for n in npcs.values() if n.edid}
     taken = set()                       # NPCs an earlier source gave a face, with one_face_per_npc
@@ -295,7 +295,7 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
                 continue
             todo.append((npc, task))
         read = pmap(read_item, [t for _, t in todo], workers, progress=tr("Reading heads"))
-        for (npc, _), (verts, tris) in zip(todo, read):
+        for (npc, task), (verts, tris) in zip(todo, read):
             if verts is None:
                 skipped[tris] += 1
                 continue
@@ -304,11 +304,12 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
             g["ids"].append(npc.form)
             taken.add(npc.form)
             g["mods"].append(mod)
+            g["paths"].append(_task_path(task) or "")       # its FaceGen file, whose textures bake's skin choice reads
             g["tris"] = tris if g["tris"] is None else g["tris"]
     return groups, skipped
 
 
-CORPUS_VERSION = 1     # raise when the way heads are read, grouped or aligned changes: the next run reads them all
+CORPUS_VERSION = 2     # raise when the way heads are read, grouped or aligned changes: the next run reads them all
 CACHE = "corpus.json"
 
 
@@ -413,7 +414,8 @@ def run(args):
             # frame), for pairing with the same NPCs' vanilla heads
             np.savez_compressed(out / f"{name}.npz", verts=X.astype(np.float32), tris=grp["tris"],
                                 raw=np.stack(grp["rows"]).astype(np.float32),
-                                ids=np.array(grp["ids"]), mods=np.array(grp["mods"]))
+                                ids=np.array(grp["ids"]), mods=np.array(grp["mods"]),
+                                paths=np.array(grp["paths"]))
             groups_summary[name] = {"heads": len(X), "mods": dict(Counter(grp["mods"]))}
         import os
         now = {os.path.normcase(n) for n in groups_summary}

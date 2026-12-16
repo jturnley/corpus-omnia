@@ -460,10 +460,11 @@ def _read_slot(nif, shape, layer):
 
 
 def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=None, weights=None, s2b=None,
-               partitions=None, partition_tris=None, frame=None):
+               partitions=None, partition_tris=None, frame=None, textures=None):
     """Recreate shape `src` in `dst`, optionally with new geometry and skinning. Keeps block
     type, flags, shader, textures, alpha, skin instance type and partitions. `frame`, a
-    shape whose transform and global-to-skin to use instead of src's."""
+    shape whose transform and global-to-skin to use instead of src's. `textures`, {slot: path},
+    replaces those texture slots."""
     fr = frame or src
     none = pynifly.NODEID_NONE
     bare = src.properties.shaderPropertyID == none
@@ -490,7 +491,7 @@ def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=Non
         new.shader.name = src.shader.name
         new.save_shader_attributes()
         for layer in range(9):
-            t = _read_slot(src.file, src, layer)
+            t = (textures or {}).get(layer) or _read_slot(src.file, src, layer)
             if t:
                 nifly.setShaderTextureSlot(dst._handle, new._handle, layer, t.encode("utf-8"))
     if src.has_alpha_property:

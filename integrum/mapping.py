@@ -225,9 +225,17 @@ VARIANTS = {                     # name -> (use the vanilla face as input, numer
 _CV_DATA = {}   # one worker's memory-mapped V and O, by file
 
 
+def _region_rows(pred, true, regions):
+    """region_errors as a (len(regions), len(MEASURES)) array in `regions`' order."""
+    from .regions import MEASURES, region_errors
+    e = region_errors(pred, true, regions)
+    return np.array([e.get(r, (np.nan,) * len(MEASURES)) for r in regions], dtype=float)
+
+
 def _cv_task(task):
-    """Held-out errors of one (fold, input variant, alpha) fit, in test-index order; runs in a worker."""
-    v_path, o_path, fold, f, use_v, nums, delta, a, numeric, categories, weights = task
+    """Held-out errors of one (fold, input variant, alpha) fit, in test-index order, each with its per-region
+    errors when `regions` is given; runs in a worker."""
+    v_path, o_path, fold, f, use_v, nums, delta, a, numeric, categories, weights, regions = task
     for p in (v_path, o_path):
         if p not in _CV_DATA:
             _CV_DATA[p] = np.load(p, mmap_mode="r")
@@ -241,12 +249,13 @@ def _cv_task(task):
     for i in np.where(te)[0]:
         fields = {k: np.asarray(numeric[k])[i] for k in nums}
         fields.update({k: np.asarray(v)[i] for k, v in categories.items()})
-        out.append(vertex_error(m.predict(np.asarray(V[i]) if (use_v or delta) else None, **fields), O[i]))
+        pred = m.predict(np.asarray(V[i]) if (use_v or delta) else None, **fields)
+        out.append((vertex_error(pred, O[i]), _region_rows(pred, O[i], regions) if regions else None))
     return out
 
 
 def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 10, 100, 1000, 10000), folds=5,
-                   seed=0, groups=None, workers=None, weights=None):
+                   seed=0, groups=None, workers=None, weights=None, regions=None):
     """Held-out error (mean vertex distance) of each input variant at its best alpha, and of three references:
       vanilla_as_is  the vanilla face itself;
       shift          the vanilla face plus the average overhaul change;
@@ -255,7 +264,9 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
     training. Returns {"refs": {..}, "variants": {name: (error, alpha)}, "n": n}. The fits (folds x variants x
     alphas) run on `workers` processes (parallel.default_workers() when None), each reading V and O from one
     memory-mapped copy; errors are gathered in the same order whatever the number of workers. `weights` (n,): how
-    much each pair counts, in the fits and in the averaged errors (see FaceMapping.fit)."""
+    much each pair counts, in the fits and in the averaged errors (see FaceMapping.fit). `regions` ({region: vertex
+    indices}, regions.face_regions): then "regions" holds each variant's per-region (error, position, size, shape)
+    at its best alpha, and "ref_regions" the same for the average face."""
     V, O = np.asarray(V, dtype=np.float64), np.asarray(O, dtype=np.float64)
     n = len(V)
     w = np.ones(n) if weights is None else _weights(weights, n)
@@ -267,6 +278,8 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
     cat = np.asarray(next(iter(categories.values()))).astype(str) if categories else np.zeros(n).astype(str)
     refs = {"vanilla_as_is": [], "shift": [], "average": []}
     errs = {(v, a): [] for v in variants for a in alphas}
+    regs = {(v, a): [] for v in variants for a in alphas}
+    ref_regs = []
     ews = {(v, a): [] for v in variants for a in alphas}           # the weight of each error's test pair
     rws = []
     used = [f for f in range(folds) if (fold == f).sum() and (fold != f).sum() >= 5]
@@ -279,10 +292,11 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
         num = {k: np.asarray(v) for k, v in numeric.items()}
         cats = {k: np.asarray(v) for k, v in categories.items()}
         keys = [(f, vname, a) for f in used for vname in variants for a in alphas]
-        tasks = [(v_path, o_path, fold, f, *variants[vname], a, num, cats, None if weights is None else w)
+        tasks = [(v_path, o_path, fold, f, *variants[vname], a, num, cats, None if weights is None else w, regions)
                  for f, vname, a in keys]
         for (f, vname, a), e in zip(keys, pmap(_cv_task, tasks, workers)):
-            errs[(vname, a)].extend(e)
+            errs[(vname, a)].extend(x for x, _ in e)
+            regs[(vname, a)].extend(r for _, r in e)
             ews[(vname, a)].extend(w[fold == f])
         _CV_DATA.clear()            # this process's maps, when it ran alone, before the folder goes
     for f in used:
@@ -295,9 +309,21 @@ def cross_validate(V, O, numeric, categories, *, variants=VARIANTS, alphas=(1, 1
             refs["vanilla_as_is"].append(vertex_error(V[i], O[i]))
             refs["shift"].append(vertex_error(V[i] + shift, O[i]))
             refs["average"].append(vertex_error(avg[cat[i]], O[i]))
-    out = {}
+            if regions:
+                ref_regs.append(_region_rows(avg[cat[i]], O[i], regions))
+    def by_region(rows, wts):
+        R = np.array(rows)
+        return {r: tuple(float(np.average(R[:, j, k], weights=wts)) for k in range(R.shape[2]))
+                for j, r in enumerate(regions) if not np.isnan(R[:, j, 0]).any()}
+
+    out, per_region = {}, {}
     for vname in variants:
         per = {a: float(np.average(errs[(vname, a)], weights=ews[(vname, a)])) for a in alphas if errs[(vname, a)]}
         best = min(per, key=per.get)
         out[vname] = (per[best], best)
-    return {"refs": {k: float(np.average(v, weights=rws)) for k, v in refs.items()}, "variants": out, "n": n}
+        if regions:
+            per_region[vname] = by_region(regs[(vname, best)], ews[(vname, best)])
+    res = {"refs": {k: float(np.average(v, weights=rws)) for k, v in refs.items()}, "variants": out, "n": n}
+    if regions:
+        res["regions"], res["ref_regions"] = per_region, by_region(ref_regs, rws)
+    return res

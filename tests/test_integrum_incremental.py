@@ -99,7 +99,7 @@ def test_bake_keeps_unchanged_heads_and_removes_only_its_own_leftovers():
     calls = []
 
     def fake_task(task):
-        t, src, dst, verts = task
+        t, src, dst, verts = task[:4]
         calls.append(t["form"])
         Path(dst).parent.mkdir(parents=True, exist_ok=True)
         Path(dst).write_bytes(np.load(verts).tobytes())
@@ -264,7 +264,7 @@ def test_bake_tracks_failed_stuck_old_and_interrupted_heads():
     fail = set()
 
     def fake_task(task):
-        t, src, dst, verts = task
+        t, src, dst, verts = task[:4]
         if t["form"] in fail:
             return {**t, "error": "broken"}
         Path(dst).parent.mkdir(parents=True, exist_ok=True)
@@ -375,6 +375,37 @@ def test_survey_passes_over_integrum_output():
         assert integrum_outputs(g, work) == {"Corpus Integrum Output"}
         (work / "bake.json").write_text(json.dumps({"out": str(root / "Old Output")}), encoding="utf-8")
         assert integrum_outputs(g, work) == {"Corpus Integrum Output", "Old Output"}    # baked before the marker
+
+
+def test_an_eye_keeps_its_depth_under_the_lids():
+    from integrum.bake import fit_eye
+    from integrum.geometry import Surface
+    g = np.linspace(-3, 3, 13)
+    X, Z = np.meshgrid(g, g)
+    V = np.stack([X.ravel(), np.zeros(X.size), Z.ravel()], axis=1)
+    n = len(g)
+    T = np.array([t for i in range(n - 1) for j in range(n - 1)
+                  for t in ((i * n + j, (i + 1) * n + j, i * n + j + 1),
+                            ((i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1))])
+    old = Surface(V, T)
+    if old.normals[0][1] < 0:
+        T = T[:, ::-1]
+        old = Surface(V, T)
+    sunk = V + np.array([0.2, -0.4, 0.0])                       # the lids sank back 0.4 (and slid sideways)
+    eye = np.array([[x, y, z] for x in (-0.5, 0, 0.5) for z in (-0.5, 0, 0.5) for y in (-0.3, 0.1)])
+    shift = fit_eye(eye, old, Surface(sunk, T), np.zeros(3))
+    assert abs(shift[1] + 0.4) < 1e-3, shift                    # as deep under the skin as before
+    assert abs(shift[0]) < 0.05 and abs(shift[2]) < 0.05, shift  # held where the skin around it took it otherwise
+    far = fit_eye(eye, old, Surface(V + np.array([0, -5.0, 0]), T), np.zeros(3))
+    assert abs(np.linalg.norm(far) - 1.0) < 1e-6                # never moved past EYE_MAX_FIT
+
+
+def test_every_eye_shape_of_one_side_moves_together():
+    from integrum.bake import _crosses_middle
+    pts = np.array([[-2.0, 0, 0], [-1.0, 0, 0], [1.0, 0, 0], [2.0, 0, 0]])
+    assert not _crosses_middle(pts, [[0, 1, 0], [2, 3, 2]])                  # two separate eyes
+    assert _crosses_middle(pts, [[0, 1, 2]])                                  # one piece over both
+    assert not _crosses_middle(pts, [])
 
 
 if __name__ == "__main__":

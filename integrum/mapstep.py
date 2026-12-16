@@ -42,6 +42,74 @@ def review_sheet(m, V, O, ids, mods, weights, vamp, tris, use_v, n=4, races=None
     return sheet(imgs, labels, cols=4)
 
 
+_REGIONS = {}     # (pair files with their stamps) -> (face regions or None, why none)
+
+
+def regions_for(files, out=None, name=None):
+    """(face regions, None) on the layout of pair files `files` (regions.face_regions, from their average vanilla
+    head and landmarks), or (None, why): "old" when the files were made before the vanilla step recorded the
+    landmarks, "no_marks" when none of their vanilla heads has eyes and a mouth to place them by. With `out` and
+    `name`, a picture of the regions is saved as regions\\<name>.png there."""
+    from .fingerprint import stamp
+    from .regions import face_regions, regions_picture
+    key = tuple(sorted((str(f), tuple(stamp(f) or ())) for f in files))       # rewritten files are read again
+    if key not in _REGIONS:
+        parts = [np.load(f) for f in files]
+        if not all("marks" in d for d in parts):
+            _REGIONS[key] = (None, "old", None, None)
+            return _REGIONS[key][:2]
+        V = np.concatenate([d["vanilla"].reshape(len(d["ids"]), -1, 3) for d in parts]).astype(np.float64)
+        M = np.concatenate([d["marks"] for d in parts]).astype(np.float64)
+        ok = ~np.isnan(M).any(axis=(1, 2))
+        mean = V.mean(axis=0)
+        regions = face_regions(mean, parts[0]["tris"], M[ok].mean(axis=0)) if ok.any() else None
+        _REGIONS[key] = (regions, None if regions else "no_marks", mean, parts[0]["tris"])
+    regions, why, mean, tris = _REGIONS[key]
+    if regions and out is not None and name:
+        (Path(out) / "regions").mkdir(exist_ok=True)
+        regions_picture(mean, tris, regions).save(Path(out) / "regions" / f"{name}.png")
+    return regions, why
+
+
+def say_no_regions(why, name):
+    """Why a mapping's report has no per-region errors."""
+    if why == "old":
+        print(tr("The pairs were made before the vanilla step recorded where the eyes and mouth are, so the report "
+                 "has no per-region errors. Run the vanilla step again to get them."))
+    elif why == "no_marks":
+        print(tr("{name}: none of its vanilla heads has eyes and a mouth to place the face regions by, so its report "
+                 "has no per-region errors.").format(name=name))
+
+
+def region_report(cv, best):
+    """Report entries for mapping `best`'s cross-validation `cv`: {"regions": {region: {error, position, size, shape,
+    and "average": the same for the average face}}, "face_error", "face_error_average"}; empty without regions."""
+    from .regions import MEASURES, face_error
+    if "regions" not in cv or face_error(cv["regions"][best]) is None:
+        return {}
+    mine, avg = cv["regions"][best], cv["ref_regions"]
+    return {"regions": {r: {**dict(zip(MEASURES, vals)),
+                            "average": dict(zip(MEASURES, avg[r])) if r in avg else None}
+                        for r, vals in mine.items()},
+            "face_error": face_error(mine), "face_error_average": face_error(avg)}
+
+
+def print_regions(entry):
+    """One line: the face's error, then each region's (with the average face's), for a report entry."""
+    from .regions import FACE, REGION_TEXT
+    if not entry.get("regions"):
+        return
+    def item(r):
+        e, a = entry["regions"][r], entry["regions"][r]["average"] or {}
+        return tr("{region} {err:.3f} ({avg:.3f}), shape {shape:.3f} ({avg_shape:.3f})").format(
+            region=tr(REGION_TEXT[r]), err=e["error"], avg=a.get("error", float("nan")), shape=e["shape"],
+            avg_shape=a.get("shape", float("nan")))
+    parts = [item(r) for r in FACE if r in entry["regions"]]
+    print("  " + tr("Face (eyes, nose, mouth, cheeks, chin, forehead) off by {err:.3f} units (average face "
+                    "{avg:.3f}). By region, with the average face's: {regions}.").format(
+        err=entry["face_error"], avg=entry["face_error_average"], regions="; ".join(parts)))
+
+
 def run(args):
     work = Path(args.work)
     src, out = work / "pairs", work / "mappings"
@@ -54,6 +122,7 @@ def run(args):
     by_form = {n.form: n for n in load_npcs(g, getattr(args, "workers", None)).values()}
     rfile = out / "report.json"
     report = json.loads(rfile.read_text(encoding="utf-8")) if only and rfile.is_file() else {}   # --group updates
+    warned = False
     for f in sorted(src.glob("*.npz")):
         group = f.stem
         if only and only not in group:
@@ -75,7 +144,12 @@ def run(args):
         vamp = np.array(["yes" if str(i) in by_form and by_form[str(i)].race != base_race(by_form[str(i)].race)
                          else "no" for i in d["ids"]])
         cats = {"mod": d["mods"]}
-        cv = cross_validate(V, O, {"weight": weights}, cats, groups=d["ids"], workers=getattr(args, "workers", None))
+        regions, why = regions_for([f], out, group)
+        if why and (why != "old" or not warned):
+            say_no_regions(why, group)
+            warned = warned or why == "old"
+        cv = cross_validate(V, O, {"weight": weights}, cats, groups=d["ids"], workers=getattr(args, "workers", None),
+                            regions=regions)
         best = min(cv["variants"], key=lambda k: cv["variants"][k][0])
         err, alpha = cv["variants"][best]
         use_v, nums, delta = VARIANTS[best]
@@ -87,11 +161,12 @@ def run(args):
         report[group] = {"pairs": n, "best": best, "alpha": alpha, "error": err, "references": cv["refs"],
                          "variants": {k: {"error": e, "alpha": a} for k, (e, a) in cv["variants"].items()},
                          "residual_components": 0 if m.r_sd is None else len(m.r_sd),
-                         "vampire_race": int((vamp == "yes").sum())}
+                         "vampire_race": int((vamp == "yes").sum()), **region_report(cv, best)}
         refs = cv["refs"]
         print(tr("{group}: {n} pairs. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face "
                  "{avg:.3f}, vanilla as it is {van:.3f}).").format(group=group, n=n, best=best, err=err,
                                                                    avg=refs["average"], van=refs["vanilla_as_is"]))
+        print_regions(report[group])
     forget_borrowing(report)
     for pool in load_pools(getattr(args, "corpus", None)):
         fit_pool(pool, src, out, report, by_form, min_pairs, getattr(args, "workers", None))
@@ -131,7 +206,8 @@ def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, wo
     cats = {"mod": mods, "race": race}
     allowed = allowed or list(VARIANTS)
     rw = None if not race_weight else np.array([race_weight.get(r, 1.0) for r in race])
-    cv = cross_validate(V, O, {"weight": weights}, cats, groups=ids, workers=workers, weights=rw)
+    cv = cross_validate(V, O, {"weight": weights}, cats, groups=ids, workers=workers, weights=rw,
+                        regions=regions_for(files, out, name)[0])
     best = min(allowed, key=lambda k: cv["variants"][k][0])
     err, alpha = cv["variants"][best]
     use_v, nums, delta = VARIANTS[best]
@@ -145,7 +221,7 @@ def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, wo
             "alpha": alpha, "error": err, "references": cv["refs"],
             "races": {r: int((race == r).sum()) for r in sorted(set(race))},
             "variants": {k: {"error": e, "alpha": a} for k, (e, a) in cv["variants"].items()},
-            "residual_components": 0 if m.r_sd is None else len(m.r_sd)}
+            "residual_components": 0 if m.r_sd is None else len(m.r_sd), **region_report(cv, best)}
 
 
 def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
@@ -188,6 +264,7 @@ def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
                      "is {van:.3f}, vanilla plus the average change {shift:.3f}).").format(
               best=entry["best"], err=entry["error"], avg=refs["average"], van=refs["vanilla_as_is"],
               shift=refs["shift"]))
+    print_regions(entry)
 
 
 def _slug(text):
@@ -298,3 +375,4 @@ def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
                       + " " + tr("Best input: {best}, off by {err:.3f} units on unseen NPCs.").format(
                           best=entry["best"], err=entry["error"])
                       + ("" if lw >= 1 else " " + tr("The other races' pairs count {pct:.0%} each.").format(pct=lw)))
+                print_regions(entry)
