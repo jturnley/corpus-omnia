@@ -99,6 +99,36 @@ def test_winners_and_fields():
         assert new.form == "Patch.esp:000800" and new.race == "NordRace" and new.weight is None
 
 
+
+def test_skins_and_their_armor_slots():
+    """WNAM: a skin armor of its own, or "" for none or the race's own skin set again; skin_armor_slots reads the
+    biped slots of the armor's addons (BOD2, and the older BODT)."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        race = sub(b"EDID", zs("NordRace")) + sub(b"WNAM", struct.pack("<I", 0x000D64))
+
+        def skinned(edid, skin):
+            return npc(edid, True, race=0x000A00) + (sub(b"WNAM", struct.pack("<I", skin)) if skin else b"")
+        plugin(d / "Base.esm", [], [
+            group(b"RACE", [record(b"RACE", 0x000A00, race)]),
+            group(b"NPC_", [record(b"NPC_", 0x100, skinned("Own", 0x900)), record(b"NPC_", 0x101,
+                            skinned("Race", 0xD64)), record(b"NPC_", 0x102, skinned("None", 0))]),
+            group(b"ARMO", [record(b"ARMO", 0x900, sub(b"MODL", struct.pack("<I", 0x910)) +
+                                   sub(b"MODL", struct.pack("<I", 0x911))),
+                            record(b"ARMO", 0xD64, sub(b"MODL", struct.pack("<I", 0x912)))]),
+            group(b"ARMA", [record(b"ARMA", 0x910, sub(b"BOD2", struct.pack("<II", 1 << 2, 0))),     # 32 body
+                            record(b"ARMA", 0x911, sub(b"BOD2", struct.pack("<II", (1 << 1) | (1 << 11), 0))),
+                            record(b"ARMA", 0x912, sub(b"BODT", struct.pack("<III", (1 << 3) | (1 << 7), 0, 0)))]),
+        ])
+        plugins = [("Base.esm", d / "Base.esm")]
+        got = records.npcs_from(plugins, workers=1)
+        assert got[("base.esm", 0x100)].skin == "Base.esm:000900"
+        assert got[("base.esm", 0x101)].skin == ""                       # the race's own skin, set again
+        assert got[("base.esm", 0x102)].skin == ""
+        slots = records.skin_armor_slots(plugins, ["Base.esm:000900", "Base.esm:000D64", "Base.esm:000999"], 1)
+        assert slots == {"Base.esm:000900": {32, 31, 41}, "Base.esm:000D64": {33, 37}}   # a wig on the first
+
+
 def test_thread_count_does_not_matter():
     with tempfile.TemporaryDirectory() as d:
         plugins = make(d)

@@ -35,6 +35,8 @@ TITLES = {
     "check": noop("Check the output"),
 }
 SEXES = (("", noop("Women and men")), ("F", noop("Women only")), ("M", noop("Men only")))
+SKINS = (("own", noop("Each NPC's own")), ("largest", noop("The corpus mod with the most heads")),
+         ("mod", noop("One corpus mod")))
 PAGE_RUN = 2
 
 
@@ -177,6 +179,20 @@ class IntegrumTab(Section):
                            "about 0.5 with a small corpus.")))
         self.remake = g.add(OptionRow(tr("New faces for the corpus's own NPCs too"),
                                       tr("Normally they keep their face mod's face, carried onto High Poly Head+.")))
+        self.skin = QComboBox()
+        for code, text in SKINS:
+            self.skin.addItem(tr(text), code)
+        g.add(field_row(tr("Skin"), self.skin,
+                        tr("Following a corpus mod gives the heads its head textures and the NPCs its body skin "
+                           "(through SkyPatcher). An NPC that wears a skin armor of its own keeps it, so hair or "
+                           "wigs it carries aren't lost. With Racial Skin Variance, a mod whose NPCs wear their "
+                           "race's own skin changes nothing: RSV dresses them in game.")))
+        self.skin_mod = QLineEdit()
+        self.skin_mod.setPlaceholderText(tr("A corpus mod's name"))
+        g.add(field_row(tr("Corpus mod whose skin the heads follow"), self.skin_mod))
+        self.skin.currentIndexChanged.connect(
+            lambda _i: self.skin_mod.setEnabled(self.skin.currentData() == "mod"))
+        self.skin_mod.setEnabled(False)
         self.rebuild = g.add(OptionRow(tr("Make every head again"),
                                        tr("Normally the corpus and every new head are kept when nothing they are "
                                           "made from has changed since the last run.")))
@@ -331,6 +347,13 @@ class IntegrumTab(Section):
                 a += ["--style", self.style.text().strip() or "blend", "--detail", f"{self.detail.value():g}"]
                 if self.remake.isChecked():
                     a.append("--remake-corpus-npcs")
+            if n == "bake":
+                if self.skin.currentData() == "mod":
+                    if not self.skin_mod.text().strip():
+                        raise ValueError(tr("Name the corpus mod whose skin the heads follow, on the Steps page."))
+                    a += ["--skin", self.skin_mod.text().strip()]
+                else:
+                    a += ["--skin", self.skin.currentData()]
             if n in ("corpus", "generate", "bake") and self.rebuild.isChecked():
                 a.append("--rebuild-all")
             out.append((n, a))
@@ -418,6 +441,9 @@ class IntegrumTab(Section):
         self.detail.setValue(float(s.get("detail", 1.0)))
         self.remake.setChecked(bool(s.get("remake", False)))
         self.rebuild.setChecked(bool(s.get("rebuild_all", False)))
+        self.skin.setCurrentIndex(max(0, self.skin.findData(s.get("skin", "own"))))
+        self.skin_mod.setText(s.get("skin_mod", ""))
+        self.skin_mod.setEnabled(self.skin.currentData() == "mod")
         self.refresh()
 
     def settings(self):
@@ -428,4 +454,5 @@ class IntegrumTab(Section):
                 "renovatum_auto": same_path(self.renovatum.text(), self.auto_reno), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
                 "count": self.count.value(), "sex": self.sex.currentData(), "source": self.source.text(),
                 "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked(),
-                "rebuild_all": self.rebuild.isChecked()}
+                "rebuild_all": self.rebuild.isChecked(), "skin": self.skin.currentData(),
+                "skin_mod": self.skin_mod.text()}

@@ -69,7 +69,53 @@ def test_lift_is_capped():
     assert np.all(lift <= 0.05 + 1e-9) and lift.max() > 0.04
 
 
+def _ball_head(n=60):
+    """A ball of radius 10 facing +y (x across, z up), as a closed triangle mesh, outward winding."""
+    th, ph = np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, n, endpoint=False)
+    V = np.array([[10 * np.sin(a) * np.cos(b), 10 * np.sin(a) * np.sin(b), 120 + 10 * np.cos(a)]
+                  for a in th for b in ph])
+    T = []
+    for i in range(n - 1):
+        for j in range(n):
+            a, b, c, d = i * n + j, i * n + (j + 1) % n, (i + 1) * n + j, (i + 1) * n + (j + 1) % n
+            T += [(a, c, b), (b, c, d)]
+    return V, np.array(T)
+
+
+def test_face_regions_cover_the_head_once_and_sit_on_the_face():
+    from integrum.regions import FACE, face_regions, facegen_marks, region_errors, face_error
+    V, T = _ball_head()
+    marks = facegen_marks([("FemaleEyesHumanBrown", np.array([[-2.3, 9.6, 123.0], [-2.2, 9.6, 123.1],
+                                                              [2.3, 9.6, 123.0], [2.2, 9.6, 123.1]])),
+                           ("FemaleBrowsHuman01", np.array([[0.0, 9.0, 125.0]])),
+                           ("FemaleMouthHumanoidDefault", np.array([[-1.0, 9.4, 117.0], [1.0, 9.8, 117.0]]))])
+    assert np.allclose(marks[0], [-2.25, 9.6, 123.05]) and np.allclose(marks[2], [0.0, 9.8, 117.0])
+    R = face_regions(V, T, marks)
+    idx = np.concatenate(list(R.values()))
+    assert len(idx) == len(V) and len(np.unique(idx)) == len(V)            # every vertex in one region
+    for r in FACE:
+        assert len(R[r]) and (V[R[r], 1] > 0).all(), r                     # on the front of the head
+    assert V[R["forehead"], 2].min() > V[R["mouth"], 2].max()
+    assert face_regions(V, T, np.full((3, 3), np.nan)) is None
+    moved = V.copy()
+    moved[R["eyes"]] += [0.0, 0.0, 0.5]                                      # the eyes placed 0.5 too high
+    e = region_errors(moved, V, R)
+    assert abs(e["eyes"][0] - 0.5) < 1e-9 and abs(e["eyes"][1] - 0.5) < 1e-9 and e["eyes"][2] < 1e-9
+    assert e["eyes"][3] < 1e-6                                              # same shape, only moved
+    assert np.allclose(e["nose"], 0, atol=1e-9)
+    assert abs(face_error(e) - 0.5 / 6) < 1e-9
+    big = V.copy()
+    c = V[R["mouth"]].mean(axis=0)
+    big[R["mouth"]] = c + (V[R["mouth"]] - c) * 1.2                          # the mouth 20% too big
+    assert abs(region_errors(big, V, R)["mouth"][2] - 0.2) < 1e-9
+    assert region_errors(big, V, R)["mouth"][3] < 1e-6                     # bigger, not another shape
+    lips = V.copy()
+    lips[R["mouth"], 2] += 0.3 * np.sign(V[R["mouth"], 2] - c[2])        # fuller lips: another shape
+    assert region_errors(lips, V, R)["mouth"][3] > 0.05
+
+
 if __name__ == "__main__":
-    for t in (test_closest_signed, test_lift_clears_a_coarse_decal, test_far_points_stay, test_lift_is_capped):
+    for t in (test_closest_signed, test_lift_clears_a_coarse_decal, test_far_points_stay, test_lift_is_capped,
+              test_face_regions_cover_the_head_once_and_sit_on_the_face):
         t()
     print("ok")

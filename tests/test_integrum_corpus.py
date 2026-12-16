@@ -49,16 +49,17 @@ def test_one_face_per_npc_lets_the_first_source_win():
 
     def items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
         for f in sources[mod]:
-            yield npc[f], f
+            yield npc[f], ("head", f"{f}.nif", f)
 
     real = corpus._items, corpus.read_item
-    corpus._items, corpus.read_item = items, lambda f: (np.full((3, 3), float(f)), tris)
+    corpus._items, corpus.read_item = items, lambda task: (np.full((3, 3), float(task[2])), tris)
     try:
         for once, want in ((True, ([1, 2, 3], ["New", "New", "Old"], 1)), (False, ([1, 2, 2, 3], None, 0))):
             groups, skipped = corpus.collect("", ["New", "Old"], npc, {"one_face_per_npc": once}, log=lambda *_: None,
                                              workers=1)
             (g,) = groups.values()
             assert g["ids"] == want[0], g["ids"]
+            assert g["paths"] == [f"{i}.nif" for i in want[0]]
             if want[1]:
                 assert g["mods"] == want[1]
             assert skipped["covered"] == want[2]

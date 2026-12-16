@@ -73,6 +73,11 @@ def parser():
         if name == "corpus":
             s.add_argument("--rebuild-all", action="store_true", help=tr(
                 "Read every corpus head again, even when the corpus hasn't changed since the last run."))
+        if name == "bake":
+            s.add_argument("--skin", default="own", metavar=tr("SKIN"), help=tr(
+                "The skin the new heads wear: own keeps each NPC's (the default); largest follows the corpus mod "
+                "that gave the most heads; or a corpus mod's name follows that mod. An NPC that wears a skin armor "
+                "of its own keeps it, so hair or wigs it carries aren't lost."))
         if name in ("generate", "bake"):
             s.add_argument("--rebuild-all", action="store_true", help=tr(
                 "Make every head again, even those whose inputs haven't changed since the last run."))

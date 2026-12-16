@@ -1,4 +1,4 @@
-"""Race, sex, voice type, weight and template use of every winning NPC record, read straight from the plugins the
+"""Race, sex, voice type, weight, skin and template use of every winning NPC record, read straight from the plugins the
 game loads (the load order GameFiles gives: MO2's profile, Vortex's or the game's plugins.txt). Nothing else needs
 to be installed or built first.
 
@@ -31,6 +31,8 @@ class Npc:
     voice: str           # editor ID of the voice type, "" if none
     has_template: bool    # the face comes from a template NPC (TPLT set and the Use Traits flag)
     weight: float = None  # NAM7, 0-100: body weight, which also reshapes the head's neck and jaw
+    skin: str = ""        # WNAM, the skin armor it wears ("Mod.esp:000800"), "" for its race's own (none set, or
+                          # the race's skin set again)
 
 
 def _subrecords(body):
@@ -53,9 +55,9 @@ def _zstr(b):
     return b.split(b"\0", 1)[0].decode("cp1252", errors="replace")
 
 
-def read_plugin(path):
-    """(masters, [(group type, raw FormID, record flags, body)]) for the NPC_, RACE and VTYP records of one plugin;
-    bodies are still compressed. ([], []) for a file that isn't a plugin."""
+def read_plugin(path, groups=GROUPS):
+    """(masters, [(group type, raw FormID, record flags, body)]) for the records of `groups` (by default NPC_, RACE
+    and VTYP) of one plugin; bodies are still compressed. ([], []) for a file that isn't a plugin."""
     out = []
     with open(path, "rb") as f:
         hdr = f.read(24)
@@ -71,7 +73,7 @@ def read_plugin(path):
             typ, gsize, label = struct.unpack("<4sI4s", f.read(12))
             if typ != b"GRUP" or gsize < 24:
                 break
-            if label in GROUPS:
+            if label in groups:
                 f.seek(pos + 24)
                 data = f.read(gsize - 24)
                 p = 0
@@ -92,26 +94,26 @@ def default_workers():
     return max(1, (os.cpu_count() or 2) - 2)
 
 
-def _read_safe(path):
+def _read_safe(path, groups=GROUPS):
     try:
-        return read_plugin(path), None
+        return read_plugin(path, groups), None
     except (OSError, struct.error, ValueError) as e:
         return ([], []), e
 
 
-def winners(plugins, workers=None, log=print):
+def winners(plugins, workers=None, log=print, groups=GROUPS):
     """{group type: {(defining plugin lower case, object id): (plugin, names, flags, body)}}, the last plugin in
     `plugins` ([(name, path)], load order) holding each record winning. `names`: the plugin's masters, then the plugin
     itself, by which the record's FormIDs are numbered (spelled as the load order spells them). A plugin that can't be
     read is left out, with a warning through `log`."""
     plugins = [(n, p) for n, p in plugins if p]
     with ThreadPoolExecutor(max_workers=workers or default_workers()) as pool:
-        read = list(pool.map(lambda item: _read_safe(item[1]), plugins))
+        read = list(pool.map(lambda item: _read_safe(item[1], groups), plugins))
     canon = {n.lower(): n for n, _ in plugins}
-    win = {g: {} for g in GROUPS}
+    win = {g: {} for g in groups}
     for (name, _), ((masters, recs), err) in zip(plugins, read):
         if err is not None:
-            log(tr("{plugin} couldn't be read ({error}), so its NPC records are left out.").format(
+            log(tr("{plugin} couldn't be read ({error}), so its records are left out.").format(
                 plugin=name, error=err))
             continue
         names = [canon.get(m.lower(), m) for m in masters] + [name]
@@ -164,11 +166,62 @@ def _edids(recs, log):
     return out
 
 
+def _race_skins(recs):
+    """{(plugin lower case, object id) of a race: its skin armor's (plugin lower case, object id)}."""
+    out = {}
+    for key, rec in recs.items():
+        try:
+            names, flags, body = _decoded(rec)
+        except Damaged:
+            continue                              # _edids has warned about it
+        for t, v in _subrecords(body):
+            if t == b"WNAM" and len(v) >= 4:
+                out[key] = _ref(names, v)
+    return out
+
+
+HEAD_SLOTS = (30, 31, 41, 42, 43)    # head, hair, long hair, circlet, ears: a skin armor using one carries a head part
+
+
+def skin_armor_slots(plugins, forms, workers=None, log=print):
+    """{form: set of biped slots (30-61) its armor addons use} for the armors `forms` ("Mod.esp:000800") name, from
+    the winning ARMO and ARMA records; a form that isn't found is left out."""
+    win = winners(plugins, workers, log, groups=(b"ARMO", b"ARMA"))
+    out = {}
+    for form in forms:
+        plugin, oid = form.rsplit(":", 1)
+        rec = win[b"ARMO"].get((plugin.lower(), int(oid, 16)))
+        if rec is None:
+            continue
+        try:
+            names, flags, body = _decoded(rec)
+        except Damaged:
+            continue
+        slots = set()
+        for t, v in _subrecords(body):
+            if t != b"MODL" or len(v) != 4:
+                continue
+            arma = win[b"ARMA"].get(_ref(names, v) or ("", 0))
+            if arma is None:
+                continue
+            try:
+                _, _, abody = _decoded(arma)
+            except Damaged:
+                continue
+            for at, av in _subrecords(abody):
+                if at in (b"BOD2", b"BODT") and len(av) >= 4:
+                    bits = struct.unpack_from("<I", av, 0)[0]
+                    slots |= {30 + i for i in range(32) if bits >> i & 1}
+        out[form] = slots
+    return out
+
+
 def npcs_from(plugins, workers=None, log=print):
     """{(plugin lower case, object id): Npc} for every winning NPC_ record that isn't deleted. `plugins`:
     [(name, path)] in load order. Warnings about plugins or records that can't be read go to `log`."""
     win = winners(plugins, workers, log)
     races, voices = _edids(win[b"RACE"], log), _edids(win[b"VTYP"], log)
+    race_skins = _race_skins(win[b"RACE"])
     canon = {n.lower(): n for n, _ in plugins}
     out = {}
     for key, rec in win[b"NPC_"].items():
@@ -179,7 +232,7 @@ def npcs_from(plugins, workers=None, log=print):
             continue
         if flags & DELETED:
             continue
-        edid, female, tflags, weight, race, voice, template = "", False, 0, None, None, None, False
+        edid, female, tflags, weight, race, voice, template, skin = "", False, 0, None, None, None, False, None
         for t, v in _subrecords(body):
             if t == b"EDID":
                 edid = _zstr(v)
@@ -194,8 +247,11 @@ def npcs_from(plugins, workers=None, log=print):
                 voice = _ref(names, v)
             elif t == b"TPLT" and len(v) >= 4:
                 template = True
+            elif t == b"WNAM" and len(v) >= 4:
+                skin = _ref(names, v)
         out[key] = Npc(f"{canon.get(key[0], key[0])}:{key[1]:06X}", edid, female, races.get(race, ""),
-                       voices.get(voice, ""), template and bool(tflags & USE_TRAITS), weight)
+                       voices.get(voice, ""), template and bool(tflags & USE_TRAITS), weight,
+                       f"{canon.get(skin[0], skin[0])}:{skin[1]:06X}" if skin and skin != race_skins.get(race) else "")
     return out
 
 
