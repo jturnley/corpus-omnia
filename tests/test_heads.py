@@ -52,6 +52,44 @@ def _grid(n=12, y=0.0):
     return verts, tris
 
 
+
+def test_vanilla_fit_brings_the_vanilla_head_into_hph_plus_frame():
+    """The game's femalehead.nif keeps its vertices in head-bone space, GT - Softbody's copy in model space like HPH+;
+    the fit must come out the same from either (it used to take the vertices as they were, 120 units off)."""
+    from types import SimpleNamespace
+    th, ph = np.meshgrid(np.linspace(0.2, np.pi - 0.2, 12), np.linspace(0, 2 * np.pi, 24, endpoint=False),
+                         indexing="ij")
+    box = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], -1).reshape(-1, 3) * 5
+    tris = [t for i in range(11) for j in range(24) for t in
+            ([i * 24 + j, i * 24 + (j + 1) % 24, (i + 1) * 24 + j],
+             [i * 24 + (j + 1) % 24, (i + 1) * 24 + (j + 1) % 24, (i + 1) * 24 + j])]
+    up = np.array([0.0, 0.0, 120.0])
+    hp = SimpleNamespace(P=box * 1.002 + up, tris=tris, frame="hphp")
+    shapes = {"bone": SimpleNamespace(verts=box, tris=tris, uvs=None, x=np.zeros(3)),
+              "model": SimpleNamespace(verts=box + up, tris=tris, uvs=None, x=-up), "hphp": None}
+    real = heads.pynifly, heads._bone_xf
+
+    class Xf:
+        def __init__(self, t):
+            self.t = t
+
+        def to_bone(self, v):
+            return np.asarray(v) + self.t
+
+        def from_bone(self, b):
+            return np.asarray(b) - self.t
+    heads.pynifly = SimpleNamespace(NifFile=lambda path: SimpleNamespace(shapes=[shapes[path]]))
+    heads._bone_xf = lambda s: Xf(-up) if s == "hphp" else Xf(s.x)
+    try:
+        fits = [heads.VanillaFit(name, hp) for name in ("bone", "model")]
+    finally:
+        heads.pynifly, heads._bone_xf = real
+    for f in fits:
+        assert np.allclose(f.topology.verts, box + up)            # where HPH+ is
+        assert np.median(f.dist) < 0.05
+    assert np.allclose(fits[0].sculpt(box + up, fits[0].topology.verts), hp.P)   # no sculpt: HPH+ as it is
+
+
 def test_cotr_fit_limits_decide_how_far_a_layout_may_lie():
     verts, tris = _grid()
     lip = [(v, 1.0) for v in range(len(verts)) if abs(verts[v, 0]) < 1.5 and abs(verts[v, 2]) < 1.5]
