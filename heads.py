@@ -302,7 +302,14 @@ class VanillaFit:
     def __init__(self, vanilla_nif, hp: HPHPlus):
         s = pynifly.NifFile(str(vanilla_nif)).shapes[0]
         self.hp = hp
-        self.topology = Topology("vanilla", s.verts, s.tris, s.uvs)
+        # The game's own femalehead.nif (and Expressive Facegen Morphs' copy) keeps its vertices in the head bone's
+        # space; some replacers (GT - Softbody's) keep them in model space, as HPH+ does. Either way the head is brought
+        # into HPH+'s frame through the two shapes' skin-to-head-bone transforms, as convert_to_hphp does for vanilla
+        # FaceGen heads. Taking the vertices as they were fitted HPH+ to a head 120 units below it whenever a
+        # head-bone-space copy won, and every converted head came out 120 units too high.
+        vx, rx = _bone_xf(s), _bone_xf(hp.frame)
+        V = rx.from_bone(vx.to_bone(s.verts)) if vx is not None and rx is not None else s.verts
+        self.topology = Topology("vanilla", V, s.tris, s.uvs)
         V, T = self.topology.verts, np.asarray(s.tris)
         self.T, self.HT = T, np.asarray(hp.tris)
         tri, self.bary, self.dist = closest_on_mesh(hp.P, V, T, side=side_points(hp.P, self.HT))
