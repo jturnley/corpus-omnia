@@ -58,7 +58,8 @@ python -I corpus_integrum.py corpus     # gather the heads to learn from (corpus
 python -I corpus_integrum.py vanilla    # the game's own faces on HPH+, paired with the corpus faces of the same NPCs
 python -I corpus_integrum.py model      # one face model per race, sex and age
 python -I corpus_integrum.py mapping    # what predicts an overhaul face: weight, the vanilla face, mod style
-python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod>" --count 20 for a pilot, --sex F)
+python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod>" --count 20 for a pilot, --sex F,
+                                        # --skip-vampires)
 python -I corpus_integrum.py generate   # a new face per NPC from its mapping, plus detail seeded by its FormID
                                    # (--detail 0.5 for a small corpus; the corpus's own NPCs keep their face)
 python -I corpus_integrum.py bake       # FaceGen files into the output mod (see above; --out for another folder; --skin largest
@@ -133,6 +134,8 @@ says so), so its heads stay another mod's. **Make every
 head again** on the Faces page (`--rebuild-all` for `corpus`, `generate` and `bake`) skips the check. The vanilla,
 model and mapping steps still work everything out again on each run.
 
+Bake writes the generated face over the head except at the neck: the open edge where the body joins keeps the head it starts from, which meets the body's neck at the NPC's weight, and the new face fades into it over the bottom 2 units of the neck, so there's no gap or step where head and body meet. Each NPC's eyes are moved as one piece to sit where the new face puts them, as deep under the lids as on the head it starts from, and the skin within 0.8 units of each eye (the lids and the eye corners) moves with its eye, fading into the new face over the next 1.5 units. The lid openings keep the shape they had on that head, so the eyeball never shows past the lids at the corners: the new face decides where the eyes sit, not the shape of the lids.
+
 Install the baked folder as a new MO2 mod. If ParallaxGen (PG_Output) is in the load order, run it again afterwards:
 it copies FaceGen heads and must copy the new ones.
 
@@ -172,7 +175,21 @@ Bake says which mod the heads follow and how many NPCs took its skin, kept their
 and sex in that mod to follow. The choice is part of each head's fingerprint, so changing it bakes only the heads it
 changes; going back to **Each NPC's own** removes the INI. An INI you edited is left alone (delete it to have bake
 write it again). The skin choice needs a corpus made by this version, which records each head's file: the first
-corpus run after updating reads every head again.
+corpus run after updating reads every head again. Vampire-race NPCs always keep their race's skin and head textures.
+
+**Vampires: their living race's face, made gaunt.** The generic vampires are on vampire races (`NordRaceVampire`
+and the like), and Bethesda sculpted them gaunt: sunken cheeks and temples. The corpus has too few overhauled vampires
+to learn a vampire style from (15 over every group on a test load order, never more than 3 in one), and the overhauls
+mostly gave them ordinary faces. So a vampire-race NPC gets a new face from its living race's mapping, as any NPC of
+that race does, and then the vampire look: the average vanilla vampire face of its race and sex minus the average
+vanilla face of the rest of that race and sex. The mapping step measures it from the vanilla step's faces and saves it
+as `mappings\vampire_gaunt.npz`. Each race's own measure rests on few vampires (7 to 20), so it is blended with the
+one shared by every race of the same sex, by how many vampires it has; a race with fewer than 5 (Orcs, Redguards, Wood
+Elves on a test load order) takes the shared one. A group whose mapping keeps the NPC's own face (a delta input) adds
+only its change, since that face is already gaunt. **Vampires too, made gaunt** on the Steps page (on by default;
+`--skip-vampires` for `survey`) leaves every vampire as it is when off. A mapping step run before this version
+measured nothing, so vampires stay out until it runs again. Serana, Valerica and Harkon are on `NordRace` in their
+records, so they are treated like any Nord.
 
 ## Speed: cores and AVX
 

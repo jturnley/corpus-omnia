@@ -164,6 +164,10 @@ class IntegrumTab(Section):
         self.source.setPlaceholderText(tr("Every source"))
         o.add(field_row(tr("Only NPCs whose head comes from"), self.source,
                         tr("A mod or archive name as Corpus Renovatum's report gives it.")))
+        self.vampires = o.add(OptionRow(tr("Vampires too, made gaunt"),
+                                        tr("Vampire-race NPCs get a new face of their living race, made gaunt the way "
+                                           "Bethesda made its vampires. Turned off, every one of them keeps its face "
+                                           "as it is."), True))
         g = p.add(Card(tr("The new faces")))
         self.style = QLineEdit("blend")
         g.add(field_row(tr("Style"), self.style,
@@ -343,6 +347,8 @@ class IntegrumTab(Section):
                     a += ["--sex", self.sex.currentData()]
                 if self.source.text().strip():
                     a += ["--source", self.source.text().strip()]
+                if not self.vampires.isChecked():
+                    a.append("--skip-vampires")
             if n == "generate":
                 a += ["--style", self.style.text().strip() or "blend", "--detail", f"{self.detail.value():g}"]
                 if self.remake.isChecked():
@@ -437,6 +443,7 @@ class IntegrumTab(Section):
         self.count.setValue(int(s.get("count", 0)))
         self.sex.setCurrentIndex(max(0, self.sex.findData(s.get("sex", ""))))
         self.source.setText(s.get("source", ""))
+        self.vampires.setChecked(bool(s.get("vampires", True)))
         self.style.setText(s.get("style", "blend"))
         self.detail.setValue(float(s.get("detail", 1.0)))
         self.remake.setChecked(bool(s.get("remake", False)))
@@ -453,6 +460,7 @@ class IntegrumTab(Section):
                 "renovatum": self.renovatum.text(),
                 "renovatum_auto": same_path(self.renovatum.text(), self.auto_reno), "steps": [n for n in STEPS if self.step_rows[n].isChecked()],
                 "count": self.count.value(), "sex": self.sex.currentData(), "source": self.source.text(),
+                "vampires": self.vampires.isChecked(),
                 "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked(),
                 "rebuild_all": self.rebuild.isChecked(), "skin": self.skin.currentData(),
                 "skin_mod": self.skin_mod.text()}

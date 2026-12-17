@@ -4,7 +4,10 @@ fit the winner on every pair, and render a review sheet (work/mappings/).
 A pool (corpus.toml, [[pool]]) fits one mapping over several race groups of one sex, with the race as a category,
 for a corpus too small for a mapping per race. Each member race then uses the pool's mapping, unless it has enough
 pairs of its own and the pool says prefer_own. A race and sex still without a mapping gets one of its own, fitted
-the same way over its related races' pairs (corpus.toml, [related]; borrow_related)."""
+the same way over its related races' pairs (corpus.toml, [related]; borrow_related).
+
+It also works out the gaunt shape vampire-race NPCs get on top of their living race's new face (vampires.py), from
+the vanilla faces and their records, and saves it as mappings/vampire_gaunt.npz."""
 import json
 import re
 from pathlib import Path
@@ -168,11 +171,32 @@ def run(args):
                                                                    avg=refs["average"], van=refs["vanilla_as_is"]))
         print_regions(report[group])
     forget_borrowing(report)
+    save_gaunt(work, out, by_form)
     for pool in load_pools(getattr(args, "corpus", None)):
         fit_pool(pool, src, out, report, by_form, min_pairs, getattr(args, "workers", None))
     if settings and settings["related"]:
         borrow_related(settings["related"], src, out, report, by_form, min_pairs, getattr(args, "workers", None))
     rfile.write_text(json.dumps(report, indent=1), encoding="utf-8")
+
+
+def save_gaunt(work, out, by_form):
+    """mappings/vampire_gaunt.npz from work/vanilla (vampires.gaunt_shapes), and one line on what it holds."""
+    from .vampires import GAUNT_FILE, gaunt_shapes, save
+    shapes = gaunt_shapes(sorted((Path(work) / "vanilla").glob("*.npz")),
+                          lambda i: i in by_form and by_form[i].race != base_race(by_form[i].race))
+    if not shapes:
+        (out / GAUNT_FILE).unlink(missing_ok=True)
+        print(tr("No vanilla vampire faces to measure the vampire look from, so vampire-race NPCs get no faces."))
+        return
+    save(out / GAUNT_FILE, shapes)
+    own = sorted({k.rsplit("_", 1)[0] for k, (_, _, kind) in shapes.items() if kind == "own"})
+    n = sum(v for k, (_, v, kind) in shapes.items() if kind == "own")
+    print(trn("The vampire look is measured from {n} vanilla vampire face.",
+              "The vampire look is measured from {n} vanilla vampire faces.", n).format(n=n)
+          + " " + trn("{k} race and sex has enough of them for a shape of its own; the others take the shape "
+                      "shared by every race of their sex.",
+                      "{k} races and sexes have enough of them for a shape of their own; the others take the shape "
+                      "shared by every race of their sex.", len(own)).format(k=len(own)))
 
 
 def load_pools(corpus_file):

@@ -63,6 +63,9 @@ def parser():
                                                "Corpus Renovatum's report, for example a mod or a BSA)."))
             s.add_argument("--count", type=int, help=tr("Pick this many NPCs, half women and half men."))
             s.add_argument("--sex", choices=("F", "M"), help=tr("Only women (F) or only men (M)."))
+            s.add_argument("--skip-vampires", action="store_true", help=tr(
+                "Leave vampire-race NPCs as they are. Normally they get a new face of their living race, made "
+                "gaunt the way Bethesda made its vampires."))
         if name == "generate":
             s.add_argument("--style", default="blend", help=tr(
                 "The overhaul style: a corpus mod's name, or blend for the average of every style."))

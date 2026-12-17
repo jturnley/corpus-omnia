@@ -25,16 +25,18 @@ SKIP_TEXT = {
     "no record": noop("no winning NPC record"),
     "child": noop("a child"),
     "vampire race": noop("a vampire race"),
+    "no vampire look": noop("a vampire race, and the vampire look isn't measured yet (run the mapping step again)"),
     "face from a template": noop("the face comes from a template NPC"),
     "no mapping for the group": noop("no mapping for its race and sex yet"),
     "another mod's head wins": noop("another mod's head wins in the load order"),
 }
 
 
-def candidates(output_dir, npcs, mapped_groups, keeps_face=frozenset()):
+def candidates(output_dir, npcs, mapped_groups, vampires=None):
     """[target dict] for every vanilla-layout head Corpus Renovatum converted, with why it is or isn't a target.
-    Vampire-race NPCs (Bethesda sculpted them gaunt) are targets only in the groups of keeps_face, whose mapping adds
-    a change to the NPC's own face (delta) instead of making a new one."""
+    Vampire-race NPCs (Bethesda sculpted them gaunt) are targets with "vampire": True when `vampires` is True: they get
+    their living race's new face, made gaunt (vampires.py). False: they keep their face (skip "vampire race"); None:
+    they would be targets, but the gaunt shapes aren't there yet (skip "no vampire look")."""
     out = []
     for names, col in REPORTS:
         path = report(output_dir, names)
@@ -55,12 +57,14 @@ def candidates(output_dir, npcs, mapped_groups, keeps_face=frozenset()):
                     t.update(edid=n.edid, race=n.race, female=n.female, weight=n.weight, group=group)
                     if is_child(n.race):
                         t["skip"] = "child"
-                    elif n.race != base_race(n.race) and group not in keeps_face:
-                        t["skip"] = "vampire race"
+                    elif n.race != base_race(n.race) and not vampires:
+                        t["skip"] = "vampire race" if vampires is False else "no vampire look"
                     elif n.has_template:
                         t["skip"] = "face from a template"
                     elif group not in mapped_groups:
                         t["skip"] = "no mapping for the group"
+                    elif n.race != base_race(n.race):
+                        t["vampire"] = True
                 out.append(t)
     return out
 
@@ -108,14 +112,16 @@ def run(args):
     work = Path(args.work)
     report = json.loads((work / "mappings" / "report.json").read_text(encoding="utf-8"))
     mapped = mapped_groups(report)
-    keeps = {grp for grp, name in mapped.items() if str(report.get(name, {}).get("best", "")).startswith("delta")}
+    from .vampires import GAUNT_FILE
+    vampires = False if getattr(args, "skip_vampires", False) else (True if (work / "mappings" / GAUNT_FILE).is_file()
+                                                                     else None)
     gamefiles = hph("gamefiles")
     g = game_files(source_key(args))
     out_dir = renovatum_dir(args, g)
     if out_dir is None:
         raise NoModsFolder()
     print(tr("Reading NPC records from the plugins."))
-    targets = candidates(out_dir, load_npcs(g, getattr(args, "workers", None)), mapped, keeps)
+    targets = candidates(out_dir, load_npcs(g, getattr(args, "workers", None)), mapped, vampires)
     generated = set(g.generated_outputs(GENERATED_MARKERS)) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
     ours = integrum_outputs(g, work) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
 
@@ -148,6 +154,11 @@ def run(args):
     skipped = Counter(t["skip"] for t in targets if "skip" in t)
     regen = sorted({t["regenerate"] for t in picked if "regenerate" in t})
     print(trn("{n} target NPC.", "{n} target NPCs.", len(picked)).format(n=len(picked)))
+    n = sum(1 for t in picked if t.get("vampire"))
+    if n:
+        print(trn("{n} of them is of a vampire race: it gets a new face of its living race, made gaunt.",
+                  "{n} of them are of vampire races: they get new faces of their living races, made gaunt.",
+                  n).format(n=n))
     for reason, n in skipped.items():
         print(trn("Not a target, {n} head: {reason}.", "Not targets, {n} heads: {reason}.", n).format(
             n=n, reason=tr(SKIP_TEXT.get(reason, reason))))
