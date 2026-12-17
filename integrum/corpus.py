@@ -311,6 +311,7 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
 
 CORPUS_VERSION = 2     # raise when the way heads are read, grouped or aligned changes: the next run reads them all
 CACHE = "corpus.json"
+SETTINGS = "settings.json"   # the corpus list's [related] sets and pack folders, written on every run
 
 
 def _task_path(task):
@@ -427,6 +428,10 @@ def run(args):
         files = {f"{name}.npz": stamp(out / f"{name}.npz") for name in groups_summary}
         files["summary.json"] = stamp(out / "summary.json")
         (out / CACHE).write_text(json.dumps({"key": key, "files": files}, indent=1), encoding="utf-8")
+    # what later steps need from the corpus list itself, whichever file it was (bake's face tints: tints.py)
+    (out / SETTINGS).write_text(json.dumps({"related": cfg.get("related", {}),
+                                            "packs": {n: str(p.get("path", "")) for n, p in cfg.get("packs", {}).items()}},
+                                           indent=1), encoding="utf-8")
     for name, s in groups_summary.items():
         print(trn("{group}: {n} head.", "{group}: {n} heads.", s["heads"]).format(group=name, n=s["heads"]))
     for k, n in skipped.items():

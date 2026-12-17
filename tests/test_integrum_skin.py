@@ -140,7 +140,7 @@ def test_bake_writes_and_removes_its_skin_ini():
     import integrum.bake as bk
 
     def fake_task(task):
-        t, src, dst, verts, textures = task
+        t, src, dst, verts, textures = task[:5]
         if not Path(src).is_file():
             return {**t, "error": "missing"}
         Path(dst).parent.mkdir(parents=True, exist_ok=True)
