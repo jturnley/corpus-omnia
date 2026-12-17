@@ -117,7 +117,7 @@ def test_choose_never_replaces_a_skin_armor_an_npc_wears():
         return {"form": form, "race": race, "female": female}
     assert skin.choose(t("Skyrim.esm:000010"), skins, npcs) == (None, None, "own skin")   # a wig, say
     assert skin.choose(t("Skyrim.esm:000011"), skins, npcs) == ({0: "x.dds"}, "M.esp:000800", "skin")
-    assert skin.choose(t("Skyrim.esm:000011", "NordRaceVampire"), skins, npcs)[2] == "skin"
+    assert skin.choose(t("Skyrim.esm:000011", "NordRaceVampire"), skins, npcs) == (None, None, "vampire")
     assert skin.choose(t("Skyrim.esm:000011", female=False), skins, npcs) == (None, None, "race skin")
     assert skin.choose(t("Skyrim.esm:000011", "BretonRace"), skins, npcs) == (None, None, "no match")
     assert skin.choose(t("Skyrim.esm:000011", "OrcRace"), skins, npcs) == (None, None, "no textures")

@@ -92,7 +92,7 @@ def _generate_one(task):
     from .records import base_race
     from .seed import npc_rng
     from .fingerprint import stamp
-    t, map_file, style, scale = task
+    t, map_file, style, scale, gaunt = task
     at = (map_file, tuple(stamp(map_file) or ()))      # a refit file is loaded again, also in a long-lived process
     if at not in _MAPS:
         _MAPS[at] = FaceMapping.load(map_file)
@@ -107,6 +107,8 @@ def _generate_one(task):
             npc=t.get("edid") or t["form"], reason=tr(SKIP_TEXT.get(str(e), str(e))))
     face = styled_prediction(m, t["weight"], style, donor, base_race(t.get("race") or "")) + \
         m.detail(npc_rng(plugin, int(oid, 16)), scale)
+    if gaunt is not None:                              # a vampire: its living race's face, made gaunt (vampires.py)
+        face = face + gaunt
     return face.reshape(-1, 3).astype(np.float32), None
 
 
@@ -141,14 +143,29 @@ def run(args):
             prev = {}
     maps = {}
 
-    def mapping_info(name):                       # (numbers' digest, reads the NPC's own face)
+    def mapping_info(name):                       # (numbers' digest, reads the NPC's own face, keeps it)
         if name not in maps:
             f = work / "mappings" / f"{name}.npz"
             m = FaceMapping.load(f)
-            maps[name] = (npz_digest(f), bool(m.use_vanilla or m.delta))
+            maps[name] = (npz_digest(f), bool(m.use_vanilla or m.delta), bool(m.delta), m.o_mean.size)
         return maps[name]
 
+    from .records import base_race
+    from .vampires import GAUNT_FILE, load as load_gaunt, shape_for
+    shapes = load_gaunt(work / "mappings" / GAUNT_FILE) if any(t.get("vampire") for t in survey["targets"]) else None
+
+    def gaunt_for(t, delta, size):
+        """A vampire's gaunt shape, or None: not a vampire, or a delta mapping, which keeps the NPC's own (already
+        gaunt) face. Raises LookupError when a vampire has no shape for its race, sex and head layout."""
+        if not t.get("vampire") or delta:
+            return None
+        shape = shape_for(shapes or {}, base_race(t.get("race") or ""), t.get("female"), size)
+        if shape is None:
+            raise LookupError(t.get("edid") or t["form"])
+        return shape
+
     slots, make, reused = [], [], 0      # survey order: a finished entry, or the index of a face to make
+    gaunts = {}                          # form -> the vampire gaunt shape its face gets, or None
     for t in survey["targets"]:
         plugin, oid = t["form"].split(":")
         name = f"{plugin.lower()}_{oid.upper()}.npy"
@@ -157,10 +174,18 @@ def run(args):
             key = digest("corpus", GENERATE_VERSION, t["form"], array_digest({"face": face}), mod)
             entry = {**t, "verts": name, "style": "corpus", "corpus_mod": mod, "detail": 0.0, "key": key}
         else:
-            mdig, donor = mapping_info(t["mapping"])
+            mdig, donor, delta, size = mapping_info(t["mapping"])
+            try:
+                gaunt = gaunt_for(t, delta, size)
+            except LookupError as e:
+                print(tr("{npc}: skipped, there is no vampire look for its race and sex (run the mapping step "
+                         "again).").format(npc=e))
+                continue
             key = digest("made", GENERATE_VERSION, t["form"], t.get("weight"), t.get("race"), t["mapping"], mdig,
-                         style, scale, t.get("src") if donor else None, stamp(t["src"]) if donor else None)
-            entry = {**t, "verts": name, "style": style, "detail": scale, "key": key}
+                         style, scale, t.get("src") if donor else None, stamp(t["src"]) if donor else None,
+                         None if gaunt is None else array_digest({"gaunt": gaunt}))
+            entry = {**t, "verts": name, "style": style, "detail": scale, "key": key, "gaunt": gaunt is not None}
+            gaunts[t["form"]] = gaunt
         old = prev.get(t["form"])
         if old and old["key"] == key and old.get("verts") == name and same_file(out / name, old.get("verts_stamp")):
             slots.append({**entry, "verts_stamp": old["verts_stamp"], "verts_digest": old.get("verts_digest")})
@@ -172,7 +197,8 @@ def run(args):
         else:
             slots.append(len(make))
             make.append((t, name, entry))
-    tasks = [(t, str(work / "mappings" / f"{t['mapping']}.npz"), style, scale) for t, _, _ in make]
+    tasks = [(t, str(work / "mappings" / f"{t['mapping']}.npz"), style, scale, gaunts.get(t["form"]))
+             for t, _, _ in make]
     made = []
     for (face, why), (t, name, entry) in zip(pimap(_generate_one, tasks, getattr(args, "workers", None),
                                                    progress=tr("Making faces")), make):

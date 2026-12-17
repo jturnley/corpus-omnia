@@ -16,6 +16,13 @@ def test_every_step_parses_and_reports():
         corpus_integrum.parser().parse_args([step])
 
 
+def test_survey_takes_skip_vampires():
+    import corpus_integrum
+    assert corpus_integrum.parser().parse_args(["survey", "--skip-vampires"]).skip_vampires
+    assert not corpus_integrum.parser().parse_args(["survey"]).skip_vampires
+
+
 if __name__ == "__main__":
     test_every_step_parses_and_reports()
+    test_survey_takes_skip_vampires()
     print("ok test_every_step_parses_and_reports")

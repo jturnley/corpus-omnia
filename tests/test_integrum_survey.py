@@ -34,17 +34,21 @@ def test_filters():
         _reports(d, [("00000001", "vanilla"), ("00000002", "vanilla"), ("00000003", "vanilla"),
                      ("00000004", "vanilla"), ("00000005", "vanilla"), ("00000006", "vanilla"),
                      ("00000007", "HPH")])
-        out = candidates(d, npcs, {"NordRace_F": "NordRace_F_x", "NordRace_M": "NordRace_M_x"})
+        out = candidates(d, npcs, {"NordRace_F": "NordRace_F_x", "NordRace_M": "NordRace_M_x"}, vampires=False)
     why = {t["file"].rsplit("\\", 1)[1]: t.get("skip") for t in out}
     assert "00000007.nif" not in why                       # an overhaul head is never a candidate
     assert why == {"00000001.nif": None, "00000002.nif": "child", "00000003.nif": "vampire race",
                    "00000004.nif": "face from a template", "00000005.nif": "no mapping for the group",
                    "00000006.nif": "no record"}, why
     assert all(k in SKIP_TEXT for k in why.values() if k)  # every reason has display text
-    with tempfile.TemporaryDirectory() as d:                       # a delta mapping keeps the gaunt face: a target
+    with tempfile.TemporaryDirectory() as d:                       # vampires on: a target, marked for the gaunt look
         _reports(d, [("00000003", "vanilla")])
-        keep = candidates(d, npcs, {"NordRace_M": "Men"}, {"NordRace_M"})
-    assert "skip" not in keep[0] and keep[0]["group"] == "NordRace_M", keep
+        on = candidates(d, npcs, {"NordRace_M": "Men"}, vampires=True)
+        unmeasured = candidates(d, npcs, {"NordRace_M": "Men"})
+        unmapped = candidates(d, npcs, {}, vampires=True)
+    assert "skip" not in on[0] and on[0]["group"] == "NordRace_M" and on[0]["vampire"], on
+    assert unmeasured[0]["skip"] == "no vampire look" and unmapped[0]["skip"] == "no mapping for the group"
+    assert "vampire" not in next(t for t in out if "skip" not in t)
     plain = next(t for t in out if "skip" not in t)
     assert plain["group"] == "NordRace_F" and plain["weight"] == 40.0
 

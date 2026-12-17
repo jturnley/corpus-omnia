@@ -2,12 +2,19 @@
 
 The NIF is rebuilt from the target's current one (same shapes in the same order, same head parts, textures and
 skinning; the same root extra data, so HPH+'s SMP setup stays), with only vertex positions changed:
-  - the head: the generated vertices;
+  - the head: the generated vertices, except at the neck: the open edge where the body joins keeps the source
+    head's positions, and the generated face fades into them over NECK_BLEND up the neck (pin_neck). The source head
+    meets the body's neck exactly at the NPC's weight; a generated neck edge doesn't (the mapping predicts it like
+    any other vertex, and its weight effect comes out a little short), and the gap showed as a dark line;
   - head parts that sit on the skin (brows, hairline, beard, hair): moved with the skin under them, fading out over
     CONFORM_RADIUS from it, so long hair hanging free stays put;
   - eyes: each eye moved as one piece, every eye shape on its side together (_eye_shifts, fit_eye), so it sits in its lids as it did before: the same depth under the
     skin around it. Moving them by the skin's average movement nearby, as before, left women's eyes bulging out of
-    lids that had sunk back more than the cheeks and brow around them;
+    lids that had sunk back more than the cheeks and brow around them. The lids then go with their eye (pin_lids):
+    the head's skin within EYE_PIN of an eye moves by that eye's own shift, so the lid opening keeps the shape it had
+    on the source head, fading to the generated face over EYE_PIN_BLEND. The generated lid openings came out ragged
+    (an upper lid folding over itself here and there), and the eyeball showed through at the corners in game as pale
+    wedges. The eyes' shape is the source head's; the new face decides where they sit;
   - mouth (teeth, tongue): moved as one piece by the average movement of the skin around it, so it keeps its shape;
   - skin-tight parts (stubble, short beards, shaved heads, hairlines, brows; at least SKIN_TIGHT_SHARE of their
     vertices within SKIN_REACH of the skin): then lifted just enough that their triangles clear the skin. They are
@@ -40,6 +47,72 @@ NOT_RIGID = ("brows", "lash")    # "brows", not "brow": "MaleEyesHumanBrown" is 
 EYE_REACH = 0.8           # eye vertices this close to the skin (the lids over them) decide where an eye sits
 EYE_MAX_FIT = 1.0         # an eye is moved no further than this from where the skin around it took it
 EYE_ROUNDS = 6
+EYE_PIN = 0.8             # head vertices this close to an eye (its lids) move with it, keeping the source lid shape
+EYE_PIN_BLEND = 1.5       # ... fading to the generated face over this distance beyond
+NECK_BLEND = 2.0          # the generated face fades into the source head's neck edge over this distance up the neck
+NECK_WELD = 1e-3          # vertices this close together are one point (UV seam copies) when finding the open edge
+
+
+def neck_edge(verts, tris):
+    """Indices of the vertices on the head's open edge at the neck (every copy of each point): the loop of
+    boundary edges, after welding coincident vertices, that holds the lowest boundary point."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    V = np.asarray(verts, dtype=float)
+    key = np.unique(np.round(V / NECK_WELD).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+    t = key[np.asarray(tris, dtype=np.int64)]
+    e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    e = e[e[:, 0] != e[:, 1]]
+    edges, count = np.unique(e, axis=0, return_counts=True)
+    b = edges[count == 1]
+    if not len(b):
+        return np.zeros(0, dtype=np.int64)
+    n = int(key.max()) + 1
+    g = coo_matrix((np.ones(len(b)), (b[:, 0], b[:, 1])), shape=(n, n))
+    _, comp = connected_components(g, directed=False)
+    on_edge = np.unique(b)
+    z = np.full(n, np.inf)
+    np.minimum.at(z, key, V[:, 2])
+    neck = comp[on_edge[np.argmin(z[on_edge])]]
+    points = on_edge[comp[on_edge] == neck]
+    return np.flatnonzero(np.isin(key, points))
+
+
+def pin_neck(old, new, tris, radius=NECK_BLEND):
+    """`new` with its neck edge put back on `old`'s, fading to `new` unchanged at `radius` from that edge
+    (smoothstep, so there's no crease). Returns the head and the largest move at the edge."""
+    from scipy.spatial import cKDTree
+    old = np.asarray(old, dtype=float)
+    new = np.asarray(new, dtype=float)
+    ring = neck_edge(old, tris)
+    if not len(ring):
+        return new, 0.0
+    d = cKDTree(old[ring]).query(old)[0]
+    f = np.clip(1 - d / radius, 0, 1)
+    f = f * f * (3 - 2 * f)
+    pinned = new + f[:, None] * (old - new)
+    return pinned, float(np.linalg.norm(old[ring] - new[ring], axis=1).max())
+
+
+def pin_lids(old, new, sides, shifts, inner=EYE_PIN, blend=EYE_PIN_BLEND):
+    """`new` with the skin around each eye moved by that eye's shift from where it was on the source head `old`:
+    fully within `inner` of the eye's points `sides[i]` (the source head's frame), fading to `new` unchanged at
+    `inner + blend` (smoothstep). A vertex near both eyes follows the nearer. Returns the head and the largest
+    change made."""
+    from scipy.spatial import cKDTree
+    old = np.asarray(old, dtype=float)
+    new = np.asarray(new, dtype=float)
+    out, best = new.copy(), np.full(len(old), np.inf)
+    for pts, shift in zip(sides, shifts):
+        if not len(pts):
+            continue
+        d = cKDTree(np.asarray(pts, dtype=float)).query(old)[0]
+        f = np.clip(1 - (d - inner) / blend, 0, 1)
+        f = f * f * (3 - 2 * f)
+        mine = (d < best) & (f > 0)
+        out[mine] = new[mine] + f[mine, None] * (old[mine] + shift - new[mine])
+        best = np.minimum(best, d)
+    return out, float(np.linalg.norm(out - new, axis=1).max()) if len(out) else 0.0
 
 
 def _is_eye(name):
@@ -57,9 +130,9 @@ def _crosses_middle(pts, tris):
 
 
 def _eye_shifts(nif, hx, heads, old, new, T, surface):
-    """(right eye's shift, left eye's shift) in the head's frame: every eye shape's vertices on that side together
-    (eyeball, cornea, shadow and other shells of one eye), fitted once with fit_eye, so the layers of an eye move as
-    one."""
+    """([right eye's shift, left eye's shift] in the head's frame, [their points]): every eye shape's vertices on that
+    side together (eyeball, cornea, shadow and other shells of one eye), fitted once with fit_eye, so the layers of an
+    eye move as one."""
     from .geometry import Surface
     sides = ([], [])
     for s in nif.shapes:
@@ -69,9 +142,10 @@ def _eye_shifts(nif, hx, heads, old, new, T, surface):
         pts = hx.from_bone(sx.to_bone(s.verts))
         sides[0].append(pts[pts[:, 0] < 0])
         sides[1].append(pts[pts[:, 0] >= 0])
-    out, before = [], None
+    out, before, points = [], None, []
     for parts in sides:
         pts = np.concatenate(parts) if parts else np.zeros((0, 3))
+        points.append(pts)
         if not len(pts):
             out.append(np.zeros(3))
             continue
@@ -79,7 +153,7 @@ def _eye_shifts(nif, hx, heads, old, new, T, surface):
         w = np.linalg.norm(off, axis=1) > 0
         before = before or Surface(old, T)
         out.append(fit_eye(pts, before, surface, off[w].mean(axis=0) if w.any() else np.zeros(3)))
-    return out
+    return out, points
 
 
 def fit_eye(pts, old_surface, new_surface, start):
@@ -132,6 +206,7 @@ def bake_one(src, dst, new_verts, textures=None):
     if old.shape != new.shape:
         raise ValueError(f"head has {len(old)} vertices, the new face {len(new)}")
     T = np.asarray(head.tris, dtype=np.int64)
+    new, neck_fix = pin_neck(old, new, T)
     hx = heads._bone_xf(head)
     root_extra = []
     for ed in nif.rootNode.extra_data():
@@ -148,7 +223,9 @@ def bake_one(src, dst, new_verts, textures=None):
             made[n.name] = out.add_node(n.name, n.transform, made[n.parent.name])
     moves, lifts = {}, {}
     surface = Surface(new, T)
-    eye_shift = _eye_shifts(nif, hx, heads, old, new, T, surface)
+    eye_shift, eye_pts = _eye_shifts(nif, hx, heads, old, new, T, surface)
+    new, lid_fix = pin_lids(old, new, eye_pts, eye_shift)
+    surface = Surface(new, T)                                      # the skin the other parts follow
     for s in nif.shapes:
         parent = made[s.parent.name]
         if s.name == head.name:
@@ -185,8 +262,9 @@ def bake_one(src, dst, new_verts, textures=None):
     for name, value in root_extra:
         P.NiStringExtraData.New(out, name=name, string_value=value, parent=out.rootNode)
     out.save()
-    return {"head": head.name, "head_move": float(np.linalg.norm(new - old, axis=1).max()), "parts": moves,
-            "lifted": lifts}
+    return {"head": head.name, "head_move": float(np.linalg.norm(new - old, axis=1).max()), "neck_fix": neck_fix,
+            "lid_fix": lid_fix,
+            "parts": moves, "lifted": lifts}
 
 
 def _bake_task(task):
