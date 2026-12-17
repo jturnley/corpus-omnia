@@ -63,7 +63,8 @@ python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod
 python -I corpus_integrum.py generate   # a new face per NPC from its mapping, plus detail seeded by its FormID
                                    # (--detail 0.5 for a small corpus; the corpus's own NPCs keep their face)
 python -I corpus_integrum.py bake       # FaceGen files into the output mod (see above; --out for another folder; --skin largest
-                                   # to follow the skin of the corpus mod with the most heads); head parts
+                                   # to follow the skin of the corpus mod with the most heads; --tints own to
+                                   # leave the face tints as they are); head parts
                                    # follow the new face, and stubble, short beards, hairlines and brows are lifted
                                    # just clear of the skin so they don't flicker through it
 python -I corpus_integrum.py check      # compare each baked NIF with its source, before/after sheets in <work>/check
@@ -145,6 +146,33 @@ and `--workers`. The NPCs' race, sex, voice type and weight are read straight fr
 on the worker threads; nothing else has to be installed or built first. From source it needs Python 3.11+, `numpy` and `scipy`, and reuses Corpus
 Renovatum's load-order, NIF and plugin code from the same folder.
 
+**Face tints in the corpus's style.** A FaceGen tint (`textures\actors\character\facegendata\facetint\<plugin>\<form>.dds`)
+is the NPC's skin tone as a flat background with the face's colour on top: brows, lash lines, eye shadow, lips, blush,
+freckles, dirt, paint. Bethesda's tints on a corpus-style face look out of place, so bake gives every generated NPC a
+new one (**Face tints in the corpus's style** on the Steps page, on by default; `--tints own` for `bake` leaves them
+as they are). The overhaul authors' tints are crisp, a lash line a few pixels wide, single freckles, and averaging them
+would smear exactly that, so a tint isn't predicted the way a face is: each NPC takes one real corpus tint of its race
+and sex (its donor), picked at random seeded by its FormID, so it gets the same one every run. Only the donor's pattern
+is taken, the tint divided by its background colour, and laid on the NPC's own background: the body takes its colour
+from the NPC record's skin tone, which the NPC's own tint was made to match (SkyPatcher can't change it), so another
+background would show as a seam at the neck. Tints come in two kinds, told apart by bold marks away from the eyes and
+lips: plain (makeup, freckles, blush, age spots, dirt) and painted (war paint, tattoos, skull paint, white or black
+patches). An NPC takes a donor of its own tint's kind, so a bard doesn't get a Forsworn's war paint and a bandit with
+vanilla war paint gets an overhaul author's paint. The test leans the safe way: a corpus tint with any bold mark counts
+as painted, so the plain donors are clean, while an NPC's own tint counts as painted only with clearly visible paint,
+and a plain NPC never borrows a painted donor. A race and sex with fewer than 3 donors of a kind borrows its related
+races' (the corpus list's `[related]`, which the corpus step records in `corpus\settings.json` in the work folder; a
+corpus made before this version is read from `corpus.toml` in the work folder until the corpus step runs again). An
+NPC whose race and sex have no plain donors, even borrowed, keeps its own tint if it is plain. On a test load order 453 corpus tints split 243 plain and 210 painted. Vampires keep
+their own tint, and so do the corpus's own NPCs from installed mods (their tint in game is already that mod's); an NPC
+from a face pack that isn't installed (recast, folder and COtR packs) gets its own pack tint, on its in-game skin
+tone. A corpus tint that can't be read (a DDS format Pillow doesn't decode) is never used, and an NPC whose own tint
+can't be read keeps it; bake says how many of each, and the head is baked either way. The new tint is square, the largest power of two not above the donor's size, from 512 to
+1024 pixels, in DXT1 with mipmaps (about 0.7 MB at 1024; about 5 GB for 7,700 NPCs). The NPC's own tint is the copy that wins in the load
+order, leaving out Corpus Integrum's own outputs (as survey finds them), else the base game's archives. Which corpus tints are painted is kept in
+`tints\kinds.json` in the work folder, so only new or changed ones are read again; a head is baked again when its own
+tint, its race and sex's donors or the tint settings change.
+
 **The skin the heads wear.** By default every baked head keeps the textures its NPC's FaceGen head named, and the
 NPC its body skin (**Skin: Each NPC's own**, `--skin own`). **The corpus mod with the most heads** (`--skin largest`)
 or **One corpus mod** (`--skin "<mod>"`) makes the new heads follow that mod's skin instead. For each race and sex, bake
@@ -195,7 +223,8 @@ records, so they are treated like any Nord.
 
 The steps that work head by head (`corpus`, `vanilla`, `generate`, `bake`, `check`) spread the heads over worker
 processes, and `mapping` spreads its held-out test fits (folds × inputs × strengths) the same way: every logical CPU but two by default, so the system stays responsive. `--workers N` sets the number;
-`--workers 1` does everything in one process. Results come back in the same order whatever the number of workers,
+`--workers 1` does everything in one process. Bake makes each NPC's face tint in the same worker as its head, and reads
+the corpus's tints for paint in workers too. Results come back in the same order whatever the number of workers,
 and each NPC's random detail comes from its own seed, so the output files are the same byte for byte. Each worker uses one maths thread, so the workers don't
 compete with NumPy's own threads for the cores.
 

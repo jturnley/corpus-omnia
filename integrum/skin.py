@@ -14,7 +14,8 @@ armor, or none: the race's own skin), and the head textures most of those heads 
     textures are not written into the heads: an NPC RSV leaves alone (its RSVignore keyword: NPCs whose skin armor
     carries hair, NPCs a patch hub excludes) keeps the plain race skin on its body, and its head has to match that;
   - when they wear a skin armor, the head gets that mod's head textures (diffuse, normal, subsurface, specular; the
-    complexion detail and the tint stay the NPC's own) and the body that skin armor, through a SkyPatcher line
+    complexion detail and the tint keep the NPC's paths; tints.py may write a new tint there) and the body that skin
+    armor, through a SkyPatcher line
     (bake writes SKSE\\Plugins\\SkyPatcher\\npc\\Corpus Integrum\\CorpusIntegrum_Skin.ini). With RSV active the NPC
     also gets RSVignore, the keyword RSV checks, so RSV doesn't put its own skin over the one chosen; SkyPatcher adds
     it as the game loads, before RSV's distribution runs.

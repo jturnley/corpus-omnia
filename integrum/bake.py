@@ -21,7 +21,8 @@ skinning; the same root extra data, so HPH+'s SMP setup stays), with only vertex
     low-poly decals made for the low-poly vanilla head; on the rounder high-poly head their flat triangles cut into
     it and z-fight. Vertex and triangle layouts never change, so head-part TRI morphs still apply.
 Head parts live in the head bone's space; they are brought into the head's frame through the skin-to-bone
-transforms first, as Corpus Renovatum does. The FaceTint texture is left alone: the NIF names it, and it's whatever wins.
+transforms first, as Corpus Renovatum does. Each generated NPC also gets a FaceGen tint in the corpus's style, on its
+own skin tone, at the path the NIF names (tints.py); --tints own leaves the tints as whatever wins.
 """
 import json
 from collections import Counter
@@ -268,12 +269,24 @@ def bake_one(src, dst, new_verts, textures=None):
 
 
 def _bake_task(task):
-    """One head for run(); runs in a worker. Returns the bake.json entry."""
-    t, src, dst, verts, textures = task
+    """One head for run(); runs in a worker. Returns the bake.json entry. `tint`: (the NPC's own tint, its race and
+    sex's donor pools, where the new one goes, its path in the output folder) or None."""
+    t, src, dst, verts, textures, tint = task
     try:
         if src is None:
             raise FileNotFoundError(t["file"])
         info = bake_one(Path(src), Path(dst), np.load(verts), textures)
+        if tint:                                   # a tint that fails leaves the NPC its own; the head stands
+            from .tints import write_tint
+            own, pools, tdst, rel = tint
+            try:
+                size, donor, kind = write_tint(t["form"], own, pools, tdst)
+            except Exception as e:  # noqa: BLE001 (report and go on)
+                info["tint_error"] = str(e)
+            else:
+                info["tint_kind"] = kind
+                if size:
+                    info.update(tint_file=rel, tint_size=size, tint_donor=donor)
         return {**t, **info, "src": src}
     except Exception as e:  # noqa: BLE001 (report and go on)
         return {**t, "error": str(e)}
@@ -303,6 +316,16 @@ def _owned(path, rec, prev_time, pending=None, pending_time=None):
     return prev_time - LEGACY_WINDOW_NS <= path.stat().st_mtime_ns <= prev_time
 
 
+def _files(prev):
+    """The file records a bake.json lists: each head, each tint it wrote ("tint_file", "tint_stamp") and the
+    leftovers it couldn't delete; every one as {"file", "out_stamp"} (and "error" for a head that failed)."""
+    for r in prev.get("results", []):
+        yield r
+        if r.get("tint_file"):
+            yield {"file": r["tint_file"], "out_stamp": r.get("tint_stamp")}
+    yield from prev.get("leftovers", [])
+
+
 def is_ours(folder, prev):
     """Whether `folder` holds only Corpus Integrum's output: it is missing or empty, has MARKER, or (the folder the
     last bake wrote to, from before the marker) holds nothing but the heads that bake recorded and MO2's meta.ini.
@@ -316,8 +339,7 @@ def is_ours(folder, prev):
         return True
     if not prev or not prev.get("out") or norm(prev["out"]) != norm(folder):
         return False
-    listed = {norm(folder / r["file"]) for r in [*prev.get("results", []), *prev.get("leftovers", [])]
-              if r.get("file")}
+    listed = {norm(folder / r["file"]) for r in _files(prev) if r.get("file")}
     if prev.get("skin_ini"):
         listed.add(norm(folder / prev["skin_ini"]["file"]))
     return all(norm(p) in listed or p.name.lower() == "meta.ini" for p in files)
@@ -332,7 +354,7 @@ def _leftovers(prev, out_mod, current, prev_time=None, pending=None, pending_tim
     if not prev or not prev.get("out") or norm(prev["out"]) != norm(out_mod):
         prev = {"results": []}
     recs = {}
-    for r in [*prev.get("results", []), *prev.get("leftovers", [])]:
+    for r in _files(prev):
         if r.get("file") and ("error" not in r or r.get("out_stamp") is not None):
             recs[norm(Path(out_mod) / r["file"])] = (Path(out_mod) / r["file"], r)
     root = norm(out_mod) + "\\"
@@ -366,6 +388,161 @@ def _remove(paths, root):
         except OSError:
             pass
     return failed
+
+
+TINTS_CORPUS, TINTS_OWN = "corpus", "own"
+
+
+UNREADABLE = "unreadable"
+
+
+def _tint_plan(work, g, out_mod, workers=None):
+    """What bake needs to give NPCs corpus-style tints (tints.py): the donor pools, the corpus's installed NPCs (they
+    keep their tint), pack NPCs' own pack tints, the base game's archives and the mods to leave out when finding an
+    NPC's own tint (Integrum's outputs, as survey finds them, and the folder this bake writes to)."""
+    from . import tints
+    from .corpus import SETTINGS, load_config
+    from .survey import integrum_outputs
+    settings = {}
+    try:
+        settings = json.loads((work / "corpus" / SETTINGS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):                 # a corpus run from before it was recorded
+        if (work / "corpus.toml").is_file():
+            try:
+                cfg = load_config(work / "corpus.toml")
+                settings = {"related": cfg["related"], "packs": {n: str(v.get("path", ""))
+                                                                for n, v in cfg["packs"].items()}}
+            except (OSError, ValueError, KeyError):
+                settings = {}
+    mods_dir = getattr(g, "mods_dir", None)
+    found, installed, pack_own = tints.corpus_tints(work, mods_dir, settings.get("packs") or {})
+    kinds = _donor_kinds(work, [p for v in found.values() for _, p in v], workers)
+    unreadable = {p for p, k in kinds.items() if k is None}
+    found = {grp: [x for x in v if x[1] not in unreadable] for grp, v in found.items()}
+    pack_own = {f: p for f, p in pack_own.items() if p not in unreadable}
+    pools = tints.donor_pools(found, settings.get("related") or {}, kinds)
+    skip = set(integrum_outputs(g, work))
+    if mods_dir and Path(out_mod).parent.resolve() == Path(mods_dir).resolve():
+        skip.add(Path(out_mod).name)
+    ids = {}
+    for group, by_kind in pools.items():         # what a group's tints are made from, for the heads' keys
+        ids[group] = [[k, [[f, _content_id(p)] for f, p in by_kind[k]]] for k in sorted(by_kind)]
+    return {"pools": pools, "ids": ids, "corpus": installed, "pack_own": pack_own, "g": g,
+            "skip": tuple(sorted(skip)), "base": tints.base_archives(g), "unreadable": len(unreadable)}
+
+
+def _kind_task(path):
+    from .tints import donor_kind, read_image
+    try:
+        return donor_kind(read_image(Path(path)))
+    except Exception:  # noqa: BLE001 (a tint it can't read counts as plain; it fails again when used)
+        return None
+
+
+def _donor_kinds(work, paths, workers=None):
+    """{path: tints.PLAIN, PAINTED or None (it can't be read)} of the corpus tints, kept in work/tints/kinds.json by
+    content, so only new or changed ones are read."""
+    from .parallel import pmap
+    from .tints import PAINT_SETTINGS, PLAIN
+    f = Path(work) / "tints" / "kinds.json"
+    version = PAINT_SETTINGS
+    try:
+        cache = json.loads(f.read_text(encoding="utf-8"))
+        cache = cache["kinds"] if cache.get("version") == version else {}
+    except (OSError, ValueError, AttributeError, KeyError):
+        cache = {}
+    ids = {p: json.dumps(_content_id(p)) for p in paths}
+    todo = [p for p in paths if ids[p] not in cache]
+    for p, k in zip(todo, pmap(_kind_task, todo, workers, progress=tr("Reading the corpus's face tints"))
+                    if todo else []):
+        cache[ids[p]] = k or UNREADABLE
+    keep = {ids[p]: cache[ids[p]] for p in paths if ids[p] in cache}
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"version": version, "kinds": keep}), encoding="utf-8")
+    return {p: (None if keep.get(ids[p]) == UNREADABLE else keep.get(ids[p], PLAIN)) for p in paths}
+
+
+def _tint_for(t, plan, out_mod):
+    """(why, task part, key part) of one target's tint: why is "made", "vampire", "corpus" (a corpus NPC: its own tint
+    is the overhaul's), "no donors" (no corpus tints for its race and sex) or "no tint" (it has none to keep the skin
+    tone of)."""
+    from . import tints
+    if t.get("vampire"):
+        return "vampire", None, None
+    if t["form"] in plan["corpus"]:
+        return "corpus", None, None
+    own_pack = plan["pack_own"].get(t["form"])
+    if own_pack:                                  # a pack's NPC: its own pack tint, whatever its kind
+        pool = {tints.PLAIN: [(t["form"], own_pack)], tints.PAINTED: [(t["form"], own_pack)]}
+        pool_id = [["pack", t["form"], _content_id(own_pack)]]
+    else:
+        pool = plan["pools"].get(t.get("group") or "")
+        pool_id = plan["ids"].get(t.get("group") or "")
+    if not pool:
+        return "no donors", None, None
+    own = tints.own_tint(plan["g"], t["form"], plan["skip"], plan["base"])
+    if own is None:
+        return "no tint", None, None
+    rel = tints.tint_rel(t["form"])
+    key = [tints.TINT_VERSION, tints.MAX_SIZE, tints.MIN_SIZE, tints.PAINT_SETTINGS, _content_id(own), pool_id]
+    return "made", (own, pool, str(Path(out_mod) / rel), rel), key
+
+
+def _tint_kept(tdst, o, pending):
+    """Whether a head's tint (to go to `tdst`, or None for none) is still as the last bake left it (`o`): the file it
+    wrote, unchanged; or no file, when that bake decided on none (no donor of its kind) or couldn't make it. The key
+    already holds everything the tint is made from, so the same decision stands."""
+    from .fingerprint import norm, same_file
+    if tdst is None:
+        return True
+    if o.get("tint_file"):
+        return norm(tdst) not in pending and same_file(tdst, o.get("tint_stamp"))
+    return "tint_kind" in o or "tint_error" in o
+
+
+def _content_id(path):
+    """What identifies a file's content for a key: its stamp, or for a temporary copy of an archived file (whose stamp
+    changes every run), a hash of its bytes."""
+    import hashlib
+    from .fingerprint import stamp
+    p = Path(path)
+    tmp = Path(__import__("tempfile").gettempdir()).resolve()
+    if tmp in p.resolve().parents:
+        return hashlib.blake2b(p.read_bytes(), digest_size=16).hexdigest()
+    return [str(p), stamp(p)]
+
+
+def _report_tints(why, results, unreadable=0):
+    made = sum(1 for r in results if "error" not in r and r.get("tint_file"))
+    plain_none = sum(1 for r in results if "error" not in r and r.get("tint_kind") and not r.get("tint_file"))
+    if made:
+        print(trn("{n} NPC got a face tint in the corpus's style, on its own skin tone.",
+                  "{n} NPCs got face tints in the corpus's style, on their own skin tones.", made).format(n=made))
+    n = why.get("vampire", 0)
+    if n:
+        print(trn("{n} vampire keeps its own face tint.", "{n} vampires keep their own face tints.", n).format(n=n))
+    n = why.get("no donors", 0)
+    if n:
+        print(trn("{n} NPC keeps its own face tint: the corpus has no tints for its race and sex.",
+                  "{n} NPCs keep their own face tints: the corpus has no tints for their race and sex.",
+                  n).format(n=n))
+    if plain_none:
+        print(trn("{n} NPC keeps its own face tint: the corpus has no plain tints for its race and sex, and it isn't "
+                  "given another's paint.",
+                  "{n} NPCs keep their own face tints: the corpus has no plain tints for their race and sex, and they "
+                  "aren't given another's paint.", plain_none).format(n=plain_none))
+    n = sum(1 for r in results if "error" not in r and r.get("tint_error"))
+    if n:
+        print(trn("{n} NPC keeps its own face tint, since its new one couldn't be made; see bake.json.",
+                  "{n} NPCs keep their own face tints, since their new ones couldn't be made; see bake.json.",
+                  n).format(n=n))
+    if unreadable:
+        print(trn("{n} corpus face tint couldn't be read, so no NPC takes it.",
+                  "{n} corpus face tints couldn't be read, so no NPC takes them.", unreadable).format(n=unreadable))
+    n = why.get("no tint", 0)
+    if n:
+        print(trn("{n} NPC has no face tint to keep the skin tone of, so it gets none.",
+                  "{n} NPCs have no face tint to keep the skin tone of, so they get none.", n).format(n=n))
 
 
 def _game(args):
@@ -459,6 +636,12 @@ def run(args):
         g = _game(args)
         mod, skins, npcs, rsv = _skin_plan(args, work, g, choice)
     why, bodies = Counter(), {}
+    tint_mode = (getattr(args, "tints", None) or TINTS_OWN).lower()      # the CLI and window say which
+    tint_plan = None
+    if tint_mode == TINTS_CORPUS:
+        g = g or _game(args)
+        tint_plan = _tint_plan(work, g, out_mod, getattr(args, "workers", None))
+    tint_why = Counter()
     slots, tasks, kept = [], [], 0
     for t in gen["targets"]:
         if not t.get("src") and g is None:       # the game's files only when a target doesn't name its head
@@ -474,16 +657,22 @@ def run(args):
         verts = work / "generate" / t["verts"]
         vd = t.get("verts_digest") if same_file(verts, t.get("verts_stamp")) else None
         vd = vd or array_digest({"verts": np.load(verts)})          # a face rewritten after generate.json
+        tint, tint_key = None, None
+        if tint_plan is not None:
+            why_t, tint, tint_key = _tint_for(t, tint_plan, out_mod)
+            tint_why[why_t] += 1
         key = digest("bake", BAKE_VERSION, vd, str(src) if src else None, stamp(src) if src else None,
-                     [skin.SKIN_VERSION, sorted(textures.items())] if textures else None)
+                     [skin.SKIN_VERSION, sorted(textures.items())] if textures else None, tint_key)
         o = old.get(norm(dst))
+        tdst = Path(tint[2]) if tint else None
         if (not rebuild and src and o and "error" not in o and o.get("key") == key and norm(dst) not in pending
-                and same_file(dst, o.get("out_stamp"))):
+                and same_file(dst, o.get("out_stamp"))
+                and _tint_kept(tdst, o, pending)):
             slots.append({**o, **t, "src": str(src), "key": key, "out_stamp": o["out_stamp"]})
             kept += 1
         else:
             slots.append(len(tasks))
-            tasks.append(((t, str(src) if src else None, str(dst), str(verts), textures), key, dst, o))
+            tasks.append(((t, str(src) if src else None, str(dst), str(verts), textures, tint), key, dst, o))
     marked = is_ours(out_mod, prev)
     out_mod.mkdir(parents=True, exist_ok=True)
     if marked:
@@ -492,18 +681,27 @@ def run(args):
                                       encoding="utf-8")
     still = {p: s for p, s in pending.items() if p.startswith(norm(out_mod) + "\\")}
     ini_path = out_mod / skin.INI_REL
-    (work / PENDING).write_text(json.dumps({**still, **{norm(dst): stamp(dst) for _, _, dst, _ in tasks},
-                                            norm(ini_path): stamp(ini_path)}), encoding="utf-8")
+    written = {norm(dst): stamp(dst) for _, _, dst, _ in tasks}
+    written.update({norm(task[5][2]): stamp(Path(task[5][2])) for task, _, _, _ in tasks if task[5]})
+    (work / PENDING).write_text(json.dumps({**still, **written, norm(ini_path): stamp(ini_path)}), encoding="utf-8")
     made = pmap(_bake_task, [task for task, _, _, _ in tasks], getattr(args, "workers", None),
                 progress=tr("Baking heads"))
-    for r, (_, key, dst, o) in zip(made, tasks):
+    for r, (task, key, dst, o) in zip(made, tasks):
         if "error" not in r:
             r["key"], r["out_stamp"] = key, stamp(dst)
-        elif o and dst.is_file() and _owned(dst, o, prev_time, pending, pending_time):
-            r["out_stamp"] = stamp(dst)          # its earlier head is still there: tracked, so it can go later
+            if r.get("tint_file"):
+                r["tint_stamp"] = stamp(out_mod / r["tint_file"])
+        else:
+            if o and dst.is_file() and _owned(dst, o, prev_time, pending, pending_time):
+                r["out_stamp"] = stamp(dst)      # its earlier head is still there: tracked, so it can go later
+            tp = out_mod / o["tint_file"] if o and o.get("tint_file") else None
+            if tp is not None and tp.is_file() and _owned(tp, {"out_stamp": o.get("tint_stamp")}, prev_time,
+                                                          pending, pending_time):
+                r["tint_file"], r["tint_stamp"] = o["tint_file"], stamp(tp)    # and its tint, likewise
     results = [s if isinstance(s, dict) else made[s] for s in slots]
-    delete, changed = _leftovers(prev, out_mod, {norm(out_mod / t["file"]) for t in gen["targets"]}, prev_time,
-                                 pending, pending_time)
+    current = {norm(out_mod / t["file"]) for t in gen["targets"]}
+    current |= {norm(out_mod / r["tint_file"]) for r in results if r.get("tint_file")}
+    delete, changed = _leftovers(prev, out_mod, current, prev_time, pending, pending_time)
     reskinned = sorted((r["form"], bodies[r["form"]]) for r in results     # a head that failed keeps its body
                        if "error" not in r and r.get("form") in bodies)
     ini = _write_skin_ini(out_mod, prev, skin.ini_text(mod, reskinned, rsv) if choice != skin.OWN else "",
@@ -513,7 +711,8 @@ def run(args):
     leftovers = [{"file": str(p.relative_to(out_mod)), "out_stamp": stamp(p)} for p in stuck
                  if norm(p).startswith(norm(out_mod) + "\\")]
     (work / "bake.json").write_text(json.dumps({"out": str(out_mod), "results": results, "leftovers": leftovers,
-                                                "skin": choice, "skin_ini": ini}, indent=1), encoding="utf-8")
+                                                "skin": choice, "skin_ini": ini, "tints": tint_mode}, indent=1),
+                                    encoding="utf-8")
     (work / PENDING).unlink(missing_ok=True)
     print(trn("Baked {n} head into {out}.", "Baked {n} heads into {out}.", len(results) - failed).format(
         n=len(results) - failed, out=out_mod))
@@ -521,11 +720,31 @@ def run(args):
         print(trn("{n} of them was kept from the last bake, since nothing it is made from changed.",
                   "{n} of them were kept from the last bake, since nothing they are made from changed.",
                   kept).format(n=kept))
-    gone = len(delete) - len(stuck)
+    is_tint = lambda path: "\\facetint\\" in norm(path)          # noqa: E731
+    stuck_set = {norm(x) for x in stuck}
+    gone = sum(1 for x in delete if norm(x) not in stuck_set and not is_tint(x))
+    gone_tints = sum(1 for x in delete if norm(x) not in stuck_set and is_tint(x))
     if gone:
         print(trn("Deleted {n} head an earlier run baked for an NPC that is no longer a target.",
                   "Deleted {n} heads an earlier run baked for NPCs that are no longer targets.",
                   gone).format(n=gone))
+    if gone_tints:
+        print(trn("Deleted {n} face tint an earlier run made that this one doesn't.",
+                  "Deleted {n} face tints earlier runs made that this one doesn't.", gone_tints).format(n=gone_tints))
+    stuck_heads = [x for x in stuck if not is_tint(x)]
+    stuck_tints = len(stuck) - len(stuck_heads)
+    changed_heads = [x for x in changed if not is_tint(x)]
+    changed_tints = len(changed) - len(changed_heads)
+    if stuck_tints:
+        print(trn("Couldn't delete {n} face tint an earlier run made (it may be open in another program); the next "
+                  "bake tries again.",
+                  "Couldn't delete {n} face tints earlier runs made (they may be open in another program); the next "
+                  "bake tries again.", stuck_tints).format(n=stuck_tints))
+    if changed_tints:
+        print(trn("Left {n} face tint an earlier run made in place, since it changed after that run.",
+                  "Left {n} face tints earlier runs made in place, since they changed after that run.",
+                  changed_tints).format(n=changed_tints))
+    stuck, changed = stuck_heads, changed_heads
     if stuck:
         print(trn("Couldn't delete {n} head an earlier run baked (it may be open in another program); the next "
                   "bake tries again.",
@@ -535,6 +754,8 @@ def run(args):
         print(trn("Left {n} head an earlier run baked in place, since it changed after that run.",
                   "Left {n} heads an earlier run baked in place, since they changed after that run.",
                   len(changed)).format(n=len(changed)))
+    if tint_plan is not None:
+        _report_tints(tint_why, results, tint_plan["unreadable"])
     if choice != skin.OWN:
         why["skin"] = len(reskinned)                 # those whose head baked
         skin.report(why, mod, rsv, out_mod / skin.INI_REL)

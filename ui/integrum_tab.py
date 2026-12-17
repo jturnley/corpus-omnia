@@ -197,6 +197,10 @@ class IntegrumTab(Section):
         self.skin.currentIndexChanged.connect(
             lambda _i: self.skin_mod.setEnabled(self.skin.currentData() == "mod"))
         self.skin_mod.setEnabled(False)
+        self.tints = g.add(OptionRow(tr("Face tints in the corpus's style"),
+                                     tr("Each generated NPC takes one corpus author's face tint (brows, lash lines, "
+                                        "lips, blush, freckles) on its own skin tone, so its body still matches. "
+                                        "Turned off, every NPC keeps its own tint."), True))
         self.rebuild = g.add(OptionRow(tr("Make every head again"),
                                        tr("Normally the corpus and every new head are kept when nothing they are "
                                           "made from has changed since the last run.")))
@@ -360,6 +364,7 @@ class IntegrumTab(Section):
                     a += ["--skin", self.skin_mod.text().strip()]
                 else:
                     a += ["--skin", self.skin.currentData()]
+                a += ["--tints", "corpus" if self.tints.isChecked() else "own"]
             if n in ("corpus", "generate", "bake") and self.rebuild.isChecked():
                 a.append("--rebuild-all")
             out.append((n, a))
@@ -449,6 +454,7 @@ class IntegrumTab(Section):
         self.remake.setChecked(bool(s.get("remake", False)))
         self.rebuild.setChecked(bool(s.get("rebuild_all", False)))
         self.skin.setCurrentIndex(max(0, self.skin.findData(s.get("skin", "own"))))
+        self.tints.setChecked(bool(s.get("tints", True)))
         self.skin_mod.setText(s.get("skin_mod", ""))
         self.skin_mod.setEnabled(self.skin.currentData() == "mod")
         self.refresh()
@@ -463,4 +469,4 @@ class IntegrumTab(Section):
                 "vampires": self.vampires.isChecked(),
                 "style": self.style.text(), "detail": self.detail.value(), "remake": self.remake.isChecked(),
                 "rebuild_all": self.rebuild.isChecked(), "skin": self.skin.currentData(),
-                "skin_mod": self.skin_mod.text()}
+                "skin_mod": self.skin_mod.text(), "tints": self.tints.isChecked()}

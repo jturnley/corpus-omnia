@@ -81,6 +81,10 @@ def parser():
                 "The skin the new heads wear: own keeps each NPC's (the default); largest follows the corpus mod "
                 "that gave the most heads; or a corpus mod's name follows that mod. An NPC that wears a skin armor "
                 "of its own keeps it, so hair or wigs it carries aren't lost."))
+            s.add_argument("--tints", choices=("corpus", "own"), default="corpus", help=tr(
+                "The new heads' face tints: corpus gives each generated NPC one corpus author's tint (brows, lash "
+                "lines, lips, blush, freckles) on its own skin tone (the default); own leaves each NPC's tint as it "
+                "is."))
         if name in ("generate", "bake"):
             s.add_argument("--rebuild-all", action="store_true", help=tr(
                 "Make every head again, even those whose inputs haven't changed since the last run."))
