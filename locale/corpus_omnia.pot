@@ -416,11 +416,11 @@ msgid "blend for the average of every face mod in the corpus, or one face mod's 
 msgstr ""
 
 #: ui/integrum_tab.py:181
-msgid "Detail"
+msgid "Style strength"
 msgstr ""
 
 #: ui/integrum_tab.py:182
-msgid "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none. Use about 0.5 with a small corpus."
+msgid "How far each NPC's own face is redrawn in the corpus's style: 1 as the mapping learned it, 0 only the corpus's average change, so the face otherwise stays as it is."
 msgstr ""
 
 #: ui/integrum_tab.py:184

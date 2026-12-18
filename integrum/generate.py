@@ -47,15 +47,15 @@ def synthesize(model: FaceModel, donor, rng: np.random.Generator, s: Settings = 
 
 # ---------------------------------------------------------------------- the generate step
 
-def styled_prediction(m, weight, style, donor=None, race=""):
+def styled_prediction(m, weight, style, donor=None, race="", strength=1.0):
     """The mapping's prediction for a record weight (and, for a mapping that uses it, the NPC's own face `donor`;
     `race` for a pooled mapping), in one overhaul mod's style, or "blend": the average of every mod style the
-    mapping learned."""
-    v = donor if (m.use_vanilla or m.delta) else None
+    mapping learned. `strength`: how far a restyle mapping redraws the face (FaceMapping._restyle)."""
+    v = donor if m.own_face else None
     levels = m.levels.get("mod", [])
     if style != "blend" or not levels:
-        return m.predict(v, weight=weight, mod=style, race=race)
-    return np.mean([m.predict(v, weight=weight, mod=lv, race=race) for lv in levels], axis=0)
+        return m.predict(v, weight=weight, mod=style, race=race, strength=strength)
+    return np.mean([m.predict(v, weight=weight, mod=lv, race=race, strength=strength) for lv in levels], axis=0)
 
 
 def corpus_faces(work):
@@ -99,14 +99,14 @@ def _generate_one(task):
     m = _MAPS[at]
     plugin, oid = t["form"].split(":")
     try:
-        donor = donor_face(t["src"]) if (m.use_vanilla or m.delta) else None
+        donor = donor_face(t["src"]) if m.own_face else None
     except UnreadableHead as e:
         from .corpus import SKIP_TEXT
         from .i18n import tr
         return None, tr("{npc}: skipped, its current head can't be read ({reason}).").format(
             npc=t.get("edid") or t["form"], reason=tr(SKIP_TEXT.get(str(e), str(e))))
-    face = styled_prediction(m, t["weight"], style, donor, base_race(t.get("race") or "")) + \
-        m.detail(npc_rng(plugin, int(oid, 16)), scale)
+    face = styled_prediction(m, t["weight"], style, donor, base_race(t.get("race") or ""), scale) + \
+        m.detail(npc_rng(plugin, int(oid, 16)), scale)          # restyle: no drawn detail; scale is its strength
     if gaunt is not None:                              # a vampire: its living race's face, made gaunt (vampires.py)
         face = face + gaunt
     return face.reshape(-1, 3).astype(np.float32), None
@@ -147,7 +147,7 @@ def run(args):
         if name not in maps:
             f = work / "mappings" / f"{name}.npz"
             m = FaceMapping.load(f)
-            maps[name] = (npz_digest(f), bool(m.use_vanilla or m.delta), bool(m.delta), m.o_mean.size)
+            maps[name] = (npz_digest(f), m.own_face, m.keeps_own, m.o_mean.size)
         return maps[name]
 
     from .records import base_race
@@ -155,8 +155,8 @@ def run(args):
     shapes = load_gaunt(work / "mappings" / GAUNT_FILE) if any(t.get("vampire") for t in survey["targets"]) else None
 
     def gaunt_for(t, delta, size):
-        """A vampire's gaunt shape, or None: not a vampire, or a delta mapping, which keeps the NPC's own (already
-        gaunt) face. Raises LookupError when a vampire has no shape for its race, sex and head layout."""
+        """A vampire's gaunt shape, or None: not a vampire, or a mapping that keeps the NPC's own (already gaunt) face
+        (delta or restyle). Raises LookupError when a vampire has no shape for its race, sex and head layout."""
         if not t.get("vampire") or delta:
             return None
         shape = shape_for(shapes or {}, base_race(t.get("race") or ""), t.get("female"), size)

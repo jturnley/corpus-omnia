@@ -1,5 +1,7 @@
-"""The mapping step: per paired group, compare what predicts an overhaul face best on NPCs held out of training,
-fit the winner on every pair, and render a review sheet (work/mappings/).
+"""The mapping step: per paired group, a restyle mapping (mapping.FaceMapping.restyled) that keeps each NPC's own
+face and redraws it in the corpus's style, learned from the pairs and every vanilla face of the group; a report of
+how far it is from the authors' own faces on NPCs held out of the fit, how recognisable the NPCs stay and how close
+the faces come to the corpus's style; and a review sheet (work/mappings/).
 
 A pool (corpus.toml, [[pool]]) fits one mapping over several race groups of one sex, with the race as a category,
 for a corpus too small for a mapping per race. Each member race then uses the pool's mapping, unless it has enough
@@ -16,7 +18,7 @@ import numpy as np
 
 from .corpus import group_parts, lender_weight, list_settings, min_group_size, related_races
 from .i18n import tr, trn
-from .mapping import VARIANTS, FaceMapping, cross_validate
+from .mapping import FaceMapping, vertex_error
 from .records import base_race, load_npcs
 from .render import render, sheet
 from .seed import npc_rng
@@ -27,7 +29,8 @@ POOL_MIN_PAIRS = 10     # held-out comparison needs training folds of 5 or more 
 
 
 def review_sheet(m, V, O, ids, mods, weights, vamp, tris, use_v, n=4, races=None):
-    """Rows: the vanilla face, the overhaul face, the prediction, the prediction with seeded detail."""
+    """Rows: the vanilla face, the overhaul face, the prediction, the prediction with seeded detail (a restyle
+    mapping draws none: the last two are the same)."""
     P = np.asarray(O).mean(axis=0).reshape(-1, 3)        # the faces, not m.o_mean: a delta mapping's mean is a change
     c = (P.max(0) + P.min(0)) / 2
     frame = (c, max(np.ptp(P[:, 0]), np.ptp(P[:, 2])) / 2 * 1.15)
@@ -35,7 +38,7 @@ def review_sheet(m, V, O, ids, mods, weights, vamp, tris, use_v, n=4, races=None
     imgs, labels = [], []
     for i in picks:
         plugin, oid = str(ids[i]).split(":")
-        pred = m.predict(V[i] if (use_v or m.delta) else None, weight=weights[i], mod=mods[i],
+        pred = m.predict(V[i] if (use_v or m.own_face) else None, weight=weights[i], mod=mods[i],
                          race="" if races is None else races[i])
         new = pred + m.detail(npc_rng(plugin, int(oid, 16)))
         for face, text in ((V[i], tr("Vanilla: {npc}").format(npc=ids[i])), (O[i], str(mods[i])[:20]),
@@ -113,6 +116,167 @@ def print_regions(entry):
         err=entry["face_error"], avg=entry["face_error_average"], regions="; ".join(parts)))
 
 
+def vanilla_faces(work, groups):
+    """(faces (m, d), races (m,)) of every vanilla face of `groups` (race_sex_layout names) the vanilla step saved;
+    a group it has no file for adds none."""
+    faces, races = [], []
+    for grp in groups:
+        f = Path(work) / "vanilla" / f"{grp}.npz"
+        if not f.is_file():
+            continue
+        d = np.load(f)
+        faces.append(d["verts"].reshape(len(d["ids"]), -1).astype(np.float64))
+        races += [group_parts(grp)[0]] * len(d["ids"])
+    if not faces:
+        return None, None
+    return np.concatenate(faces), np.array(races)
+
+
+RS_FOLDS = 5
+
+
+def restyle_scores(V, O, V_all, races, all_races, mods, ids, w, paired, regions=None, tris=None):
+    """The report's measures of a restyle mapping over these faces (see FaceMapping.restyled's arguments):
+      error         mean vertex distance from the authors' own face, on paired NPCs held out of the fit (RS_FOLDS
+                    folds; an NPC's heads stay in one fold), with "references": the same for the vanilla face as it
+                    is, the vanilla face plus the average change (delta) and the average face;
+      identity      how well the distances between the NPCs' faces survive (correlation of every pair's distance,
+                    vanilla against new, on the face regions; 1 = every NPC as like and unlike the others as before),
+                    over the group's NPCs that have no overhaul (`paired`: (m,) True for those that do), within each
+                    race and averaged by how many NPCs each has;
+      spread        how far the new faces vary from their race's average, against the corpus's faces of that race
+                    (1 = as much), averaged the same way;
+      regions etc.  per-region errors, as region_report gives them, when `regions` is given."""
+    n = len(V)
+    keys = np.asarray(ids).astype(str)
+    uniq = np.unique(keys)
+    order = np.random.default_rng(0).permutation(len(uniq))
+    fold_of = {uniq[j]: i % RS_FOLDS for i, j in enumerate(order)}
+    fold = np.array([fold_of[k] for k in keys])
+    err, ref = np.full(n, np.nan), {"vanilla_as_is": np.full(n, np.nan), "shift": np.full(n, np.nan),
+                                   "average": np.full(n, np.nan)}
+    rows, avg_rows = {}, {}
+    for f in range(RS_FOLDS):
+        te, tr = fold == f, fold != f
+        if not te.any() or tr.sum() < 5:
+            continue
+        m = FaceMapping.restyled("cv", V[tr], O[tr], V_all, races=races[tr], all_races=all_races, mods=mods[tr],
+                                 weights=w[tr], tris=tris)
+        shift = np.average(O[tr] - V[tr], axis=0, weights=w[tr])
+        avg = np.average(O[tr], axis=0, weights=w[tr])
+        for i in np.where(te)[0]:
+            pred = m.predict(V[i], race=races[i])
+            err[i] = vertex_error(pred, O[i])
+            ref["vanilla_as_is"][i] = vertex_error(V[i], O[i])
+            ref["shift"][i] = vertex_error(V[i] + shift, O[i])
+            ref["average"][i] = vertex_error(avg, O[i])
+            if regions:
+                from .regions import region_errors
+                rows[i], avg_rows[i] = region_errors(pred, O[i], regions), region_errors(avg, O[i], regions)
+    ok = ~np.isnan(err)
+    out = {"error": float(np.average(err[ok], weights=w[ok])) if ok.any() else None,
+           "references": {k: float(np.average(v[ok], weights=w[ok])) for k, v in ref.items()} if ok.any() else {}}
+    if regions and rows:
+        cv = {"regions": {"restyle": _avg_regions(rows, w)}, "ref_regions": _avg_regions(avg_rows, w)}
+        out.update(region_report(cv, "restyle"))
+    m = FaceMapping.restyled("all", V, O, V_all, races=races, all_races=all_races, mods=mods, weights=w, tris=tris)
+    new_ones = ~np.asarray(paired, dtype=bool)
+    face = np.concatenate([regions[r] for r in regions if r != "rest"]) if regions else None
+    pick = (lambda X: X.reshape(len(X), -1, 3)[:, face].reshape(len(X), -1)) if face is not None else (lambda X: X)
+    ident, spread, counts = [], [], []
+    for r in sorted(set(all_races[new_ones])):     # within each race: a race's own shift isn't a likeness
+        mine = new_ones & (all_races == r)
+        if mine.sum() < 3:
+            continue
+        Vn = V_all[mine]
+        g = pick(np.array([m.predict(v, race=r) for v in Vn]))
+        o = pick(O[races == r]) if (races == r).sum() >= 3 else pick(O - np.array(
+            [O[races == x].mean(axis=0) for x in races]))           # too few of its own: every race's, centred
+        ident.append(_distance_correlation(pick(Vn), g))
+        spread.append(float(np.linalg.norm(g - g.mean(axis=0), axis=1).mean()
+                            / max(np.linalg.norm(o - o.mean(axis=0), axis=1).mean(), 1e-12)))
+        counts.append(int(mine.sum()))
+    if counts:
+        out["identity"] = float(np.average(ident, weights=counts))
+        out["spread"] = float(np.average(spread, weights=counts))
+    return out
+
+
+def _avg_regions(rows, w):
+    """{region: (error, position, size, shape)} averaged over {pair index: region_errors}, weighted."""
+    idx = sorted(rows)
+    names = sorted({r for i in idx for r in rows[i]})
+    return {r: tuple(float(np.average([rows[i][r][k] for i in idx if r in rows[i]],
+                                      weights=[w[i] for i in idx if r in rows[i]])) for k in range(4))
+            for r in names}
+
+
+def _distance_correlation(A, B):
+    """Correlation between the distances of every pair of rows of A and of B (through the Gram matrices)."""
+    def dists(X):
+        X = X - X.mean(axis=0)
+        g = X @ X.T
+        sq = np.diag(g)
+        return np.sqrt(np.clip(sq[:, None] + sq[None, :] - 2 * g, 0, None))[np.triu_indices(len(X), 1)]
+    a, b = dists(A), dists(B)
+    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else 1.0
+
+
+def fit_restyle(name, files, work, out, by_form, race_weight=None, same_as=None, extra_groups=()):
+    """A restyle mapping over the pairs in `files` (one sex, one head layout) and every vanilla face of their groups
+    and of `extra_groups` (a race borrowing with no pairs of its own), saved as mappings/<name>.npz with its review
+    sheet. race_weight: {race: how much each of its pairs counts} (1 for races not named); same_as: {race: trained
+    race} for a pool. Without the vanilla step's faces, the pairs' own vanilla faces stand in. Returns its report
+    entry."""
+    parts = [np.load(f) for f in files]
+    V = np.concatenate([d["vanilla"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
+    O = np.concatenate([d["overhaul"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
+    ids = np.concatenate([d["ids"] for d in parts])
+    mods = np.concatenate([d["mods"] for d in parts]).astype(str)
+    race = np.concatenate([[group_parts(f.stem)[0]] * len(d["ids"]) for f, d in zip(files, parts)])
+    groups = list(dict.fromkeys([f.stem for f in files] + list(extra_groups)))
+    V_all, all_races = vanilla_faces(work, groups)
+    if V_all is None:                             # no vanilla step output: the pairs' own vanilla faces
+        V_all, all_races = V, race
+    rw = np.array([(race_weight or {}).get(r, 1.0) for r in race])
+    single = len(set(race) | set(all_races)) == 1
+    races_in, all_in = (None, None) if single else (race, all_races)
+    paired_ids = set(map(str, ids))
+    vfiles = [Path(work) / "vanilla" / f"{grp}.npz" for grp in groups]
+    vids = (np.concatenate([np.load(f)["ids"].astype(str) for f in vfiles if f.is_file()])
+            if any(f.is_file() for f in vfiles) else ids.astype(str))
+    regions = regions_for(files, out, name)[0]
+    scores = restyle_scores(V, O, V_all, race if races_in is not None else np.array([""] * len(V)),
+                            all_races if all_in is not None else np.array([""] * len(V_all)), mods, ids, rw,
+                            np.array([i in paired_ids for i in vids]), regions, parts[0]["tris"])
+    m = FaceMapping.restyled(name, V, O, V_all, races=races_in, all_races=all_in, mods=mods, weights=rw,
+                             tris=parts[0]["tris"])
+    for r, trained in (same_as or {}).items():           # a race with no pairs drawn like a trained one
+        if r in (m.rs_races or []) and trained in m.rs_races:
+            m.rs_d[m.rs_races.index(r)] = m.rs_d[m.rs_races.index(trained)]
+    if same_as:
+        m.same_as = {"race": {r: t for r, t in same_as.items() if r not in (m.rs_races or [])}}
+    m.save(out / f"{name}.npz")
+    weights = np.array([by_form[str(i)].weight if str(i) in by_form else 50.0 for i in ids])
+    review_sheet(m, V, O, ids, mods, weights, None, parts[0]["tris"], True,
+                 races=None if single else race).save(out / f"{name}_review.png")
+    return {"pairs": len(ids), "best": "restyle", "vanilla_faces": len(V_all), **scores}
+
+
+def say_restyle(name, entry):
+    """The log line for a restyle mapping's report entry."""
+    refs = entry.get("references") or {}
+    if entry.get("error") is not None and refs:
+        print(tr("{group}: off by {err:.3f} units from the authors' own faces on unseen NPCs (delta {shift:.3f}, "
+                 "average face {avg:.3f}, vanilla as it is {van:.3f}).").format(
+            group=name, err=entry["error"], shift=refs["shift"], avg=refs["average"], van=refs["vanilla_as_is"]))
+    if entry.get("identity") is not None:
+        print("  " + tr("The NPCs stay {ident:.0%} as like and unlike each other as their own faces are, and their "
+                        "faces vary {spread:.0%} as much as the corpus's.").format(
+            ident=max(entry["identity"], 0.0), spread=entry["spread"]))
+    print_regions(entry)
+
+
 def run(args):
     work = Path(args.work)
     src, out = work / "pairs", work / "mappings"
@@ -138,38 +302,20 @@ def run(args):
                 group=group, n=n, min=min_pairs))
             report[group] = {"pairs": n, "status": "too_few"}
             continue
-        V = d["vanilla"].reshape(n, -1).astype(np.float64)
-        O = d["overhaul"].reshape(n, -1).astype(np.float64)
-        weights = np.array([by_form[str(i)].weight if str(i) in by_form else 50.0 for i in d["ids"]])
-        # vampire race on the record (NordRaceVampire...: the generic feral vampires Bethesda sculpted gaunt;
-        # Serana, Valerica and Harkon are NordRace). Counted for the report, not an input: as an input it made
-        # predictions worse, vampires included, because the overhauls give these NPCs ordinary faces (SCOPE.md).
-        vamp = np.array(["yes" if str(i) in by_form and by_form[str(i)].race != base_race(by_form[str(i)].race)
-                         else "no" for i in d["ids"]])
-        cats = {"mod": d["mods"]}
         regions, why = regions_for([f], out, group)
         if why and (why != "old" or not warned):
             say_no_regions(why, group)
             warned = warned or why == "old"
-        cv = cross_validate(V, O, {"weight": weights}, cats, groups=d["ids"], workers=getattr(args, "workers", None),
-                            regions=regions)
-        best = min(cv["variants"], key=lambda k: cv["variants"][k][0])
-        err, alpha = cv["variants"][best]
-        use_v, nums, delta = VARIANTS[best]
-        m = FaceMapping.fit(O, group, V=V if (use_v or delta) else None,
-                            numeric={k: {"weight": weights}[k] for k in nums}, categories=cats, alpha=alpha,
-                            delta=delta)
-        m.save(out / f"{group}.npz")
-        review_sheet(m, V, O, d["ids"], d["mods"], weights, vamp, d["tris"], use_v).save(out / f"{group}_review.png")
-        report[group] = {"pairs": n, "best": best, "alpha": alpha, "error": err, "references": cv["refs"],
-                         "variants": {k: {"error": e, "alpha": a} for k, (e, a) in cv["variants"].items()},
-                         "residual_components": 0 if m.r_sd is None else len(m.r_sd),
-                         "vampire_race": int((vamp == "yes").sum()), **region_report(cv, best)}
-        refs = cv["refs"]
-        print(tr("{group}: {n} pairs. Best input: {best}, off by {err:.3f} units on unseen NPCs (average face "
-                 "{avg:.3f}, vanilla as it is {van:.3f}).").format(group=group, n=n, best=best, err=err,
-                                                                   avg=refs["average"], van=refs["vanilla_as_is"]))
-        print_regions(report[group])
+        vamp = int(sum(1 for i in d["ids"] if str(i) in by_form
+                       and by_form[str(i)].race != base_race(by_form[str(i)].race)))
+        entry = fit_restyle(group, [f], work, out, by_form)
+        if entry is None:
+            print(tr("{group}: the vanilla step has no faces for it, so it gets no mapping. Run the vanilla step "
+                     "again.").format(group=group))
+            report[group] = {"pairs": n, "status": "no_vanilla"}
+            continue
+        report[group] = {**entry, "vampire_race": vamp}
+        say_restyle(group, report[group])
     forget_borrowing(report)
     save_gaunt(work, out, by_form)
     for pool in load_pools(getattr(args, "corpus", None)):
@@ -201,7 +347,7 @@ def save_gaunt(work, out, by_form):
 
 def load_pools(corpus_file):
     """[pool dict] from corpus.toml's [[pool]] tables: name, sex ("F"/"M"), races, prefer_own (default false), and
-    inputs: the mapping inputs it may choose from (mapping.VARIANTS; default all, the best on held-out NPCs wins);
+    inputs: no longer used (every mapping is a restyle mapping; a pool that sets it is told so);
     same_as: {race: trained race} for races with no pairs that should use a trained race's change (a race listed in
     races with no pairs gets the average change)."""
     if not corpus_file:
@@ -214,38 +360,22 @@ def load_pools(corpus_file):
         return tomllib.load(f).get("pool", [])
 
 
-def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, workers=None, race_weight=None):
-    """One mapping over the pairs in `files` (one sex, one head layout), with the race as a category, saved as
-    mappings/<name>.npz with its review sheet. race_weight: {race: how much each of its pairs counts} (1 for races
-    not named). Returns its report entry, or None when the files hold fewer than `least` pairs."""
-    parts = [np.load(f) for f in files]
-    V = np.concatenate([d["vanilla"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
-    O = np.concatenate([d["overhaul"].reshape(len(d["ids"]), -1) for d in parts]).astype(np.float64)
-    ids = np.concatenate([d["ids"] for d in parts])
-    mods = np.concatenate([d["mods"] for d in parts])
-    race = np.concatenate([[group_parts(f.stem)[0]] * len(d["ids"]) for f, d in zip(files, parts)])
-    if len(ids) < least:
+def _fit_pooled(name, files, out, by_form, least, allowed=None, same_as=None, workers=None, race_weight=None,
+                extra_groups=()):
+    """One restyle mapping over the pairs in `files` (one sex, one head layout) and the vanilla faces of their races
+    and of `extra_groups`, each race kept apart (fit_restyle), saved as mappings/<name>.npz with its review sheet.
+    race_weight: {race: how much each of its pairs counts} (1 for races not named). Returns its report entry, or None
+    when the files hold fewer than `least` pairs or there are no vanilla faces. `allowed` and `workers` are no longer
+    used (the mapping step makes only restyle mappings)."""
+    n = sum(len(np.load(f)["ids"]) for f in files)
+    if n < least:
         return None
-    weights = np.array([by_form[str(i)].weight if str(i) in by_form else 50.0 for i in ids])
-    cats = {"mod": mods, "race": race}
-    allowed = allowed or list(VARIANTS)
-    rw = None if not race_weight else np.array([race_weight.get(r, 1.0) for r in race])
-    cv = cross_validate(V, O, {"weight": weights}, cats, groups=ids, workers=workers, weights=rw,
-                        regions=regions_for(files, out, name)[0])
-    best = min(allowed, key=lambda k: cv["variants"][k][0])
-    err, alpha = cv["variants"][best]
-    use_v, nums, delta = VARIANTS[best]
-    m = FaceMapping.fit(O, name, V=V if (use_v or delta) else None, numeric={k: weights for k in nums},
-                        categories=cats, alpha=alpha, delta=delta, weights=rw)
-    m.same_as = {"race": dict(same_as or {})}
-    m.save(out / f"{name}.npz")
-    review_sheet(m, V, O, ids, mods, weights, None, parts[0]["tris"], use_v, races=race).save(
-        out / f"{name}_review.png")
-    return {"pool": True, "sex": group_parts(files[0].stem)[1], "pairs": len(ids), "best": best, "allowed": allowed,
-            "alpha": alpha, "error": err, "references": cv["refs"],
-            "races": {r: int((race == r).sum()) for r in sorted(set(race))},
-            "variants": {k: {"error": e, "alpha": a} for k, (e, a) in cv["variants"].items()},
-            "residual_components": 0 if m.r_sd is None else len(m.r_sd), **region_report(cv, best)}
+    entry = fit_restyle(name, files, Path(out).parent, out, by_form, race_weight, same_as, extra_groups)
+    if entry is None:
+        return None
+    race = np.concatenate([[group_parts(f.stem)[0]] * len(np.load(f)["ids"]) for f in files])
+    return {"pool": True, "sex": group_parts(files[0].stem)[1], **entry,
+            "races": {r: int((race == r).sum()) for r in sorted(set(race))}}
 
 
 def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
@@ -260,12 +390,13 @@ def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
     if len(layouts) != 1:
         raise SystemExit(tr("Pool {pool} mixes head layouts ({layouts}); a pool's races must share one head.").format(
             pool=name, layouts=", ".join(sorted(layouts))))
-    allowed = pool.get("inputs") or list(VARIANTS)
-    unknown = [k for k in allowed if k not in VARIANTS]
-    if unknown:
-        raise SystemExit(tr("Pool {pool} lists inputs the mapping doesn't have: {unknown}. It knows: {known}.").format(
-            pool=name, unknown=", ".join(unknown), known=", ".join(VARIANTS)))
-    entry = _fit_pooled(name, files, out, by_form, POOL_MIN_PAIRS, allowed, pool.get("same_as"), workers)
+    if pool.get("inputs"):
+        print(tr("Pool {pool}: its inputs setting is no longer used. Every mapping now keeps each NPC's own face and "
+                 "redraws it in the corpus's style.").format(pool=name))
+    layout_of = group_parts(files[0].stem)[2]
+    extra = [f"{r}_{sex}_{layout_of}" for r in sorted(races | set(pool.get("same_as", {})))]
+    entry = _fit_pooled(name, files, out, by_form, POOL_MIN_PAIRS, None, pool.get("same_as"), workers,
+                        extra_groups=extra)
     if entry is None:
         n = sum(len(np.load(f)["ids"]) for f in files)
         print(trn("Pool {pool}: {n} pair is fewer than {min}, so it gets no mapping.",
@@ -284,11 +415,8 @@ def fit_pool(pool, src, out, report, by_form, min_pairs, workers=None):
     print(trn("Pool {pool}: {n} pair.", "Pool {pool}: {n} pairs.", entry["pairs"]).format(pool=name, n=entry["pairs"])
           + " " + trn("They come from {k} race.", "They come from {k} races.", len(entry["races"])).format(
               k=len(entry["races"]))
-          + " " + tr("Best input: {best}, off by {err:.3f} units on unseen NPCs (average face {avg:.3f}, vanilla as it "
-                     "is {van:.3f}, vanilla plus the average change {shift:.3f}).").format(
-              best=entry["best"], err=entry["error"], avg=refs["average"], van=refs["vanilla_as_is"],
-              shift=refs["shift"]))
-    print_regions(entry)
+          )
+    say_restyle(name, entry)
 
 
 def _slug(text):
@@ -381,11 +509,14 @@ def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
                 while name in report or name in taken:
                     name, i = f"{base}-{i}", i + 1
                 taken.add(name)
-                allowed = None if own else [k for k in VARIANTS if VARIANTS[k][2]]
                 lw = lender_weight(own, n - own, least)
                 lenders = sorted({group_parts(f.stem)[0] for f in here} - {race})
-                entry = _fit_pooled(name, here, out, by_form, least, allowed, workers=workers,
-                                    race_weight={r: lw for r in lenders})
+                entry = _fit_pooled(name, here, out, by_form, least, workers=workers,
+                                    race_weight={r: lw for r in lenders}, extra_groups=[f"{race}_{sex}_{layout}"])
+                if entry is None:
+                    print(tr("{race} ({sex}): the vanilla step has no faces for its related races, so it gets no "
+                             "mapping. Run the vanilla step again.").format(race=race, sex=sex))
+                    continue
                 report[name] = {**entry, "related": label, "borrower": race, "lenders": lenders,
                                 "lender_weight": lw, "widened": widened}
                 group = f"{race}_{sex}_{layout}"
@@ -396,7 +527,5 @@ def borrow_related(related, src, out, report, by_form, min_pairs, workers=None):
                       + " " + trn("{k} of them is its own.", "{k} of them are its own.", own).format(k=own)
                       + (" " + tr("Its first related set ({set}) had too few pairs, so every related race lent "
                                   "to it.").format(set=label) if widened else "")
-                      + " " + tr("Best input: {best}, off by {err:.3f} units on unseen NPCs.").format(
-                          best=entry["best"], err=entry["error"])
                       + ("" if lw >= 1 else " " + tr("The other races' pairs count {pct:.0%} each.").format(pct=lw)))
-                print_regions(entry)
+                say_restyle(name, entry)

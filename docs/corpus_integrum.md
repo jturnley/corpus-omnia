@@ -8,7 +8,7 @@ and bakes normal FaceGen files into one new MO2 mod. Nothing runs while you play
 
 **Status: milestone 2 (pilot).** Every step works: corpus heads from MO2 mods (through their High Poly Head+
 conversions) and from Recast face packs, the game's own faces paired with them, one face model per race and sex, a
-model of what predicts an overhaul face, and the survey, generate, bake and check steps. The 20-NPC pilot is baked and
+mapping that redraws each NPC's own face in the corpus's style, and the survey, generate, bake and check steps. The 20-NPC pilot is baked and
 checked offline; it hasn't been tried in game yet. The design, milestones and open questions are in [corpus_integrum_scope.md](corpus_integrum_scope.md).
 
 ## In the app
@@ -27,7 +27,8 @@ open the **Corpus Integrum** tab:
    `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). Corpus Renovatum's output folder is filled in from
    the Corpus Renovatum tab's Output page; change it only if its heads are somewhere else.
 2. **Steps:** the first run needs every step. Later, run only the steps from the one you changed. Choose how many NPCs
-   (20 for a pilot), the style (`blend`, or one face mod's name) and how much free detail to draw.
+   (20 for a pilot), the style (`blend`, or one face mod's name) and the style strength: how far each NPC's own
+   face is redrawn in the corpus's style (1 as the mapping learned it, 0 only the corpus's average change).
 3. **Run:** start, and follow the log. The steps stop at the first that fails.
 
 Corpus Integrum reads Corpus Renovatum's output (`Corpus Renovatum Output`, or `HPHP_Tool_Output` from the HPH SMP Head
@@ -60,11 +61,11 @@ the rest of the file, comments included, stays as written, and a list that alrea
 python -I corpus_integrum.py corpus     # gather the heads to learn from (corpus.toml)
 python -I corpus_integrum.py vanilla    # the game's own faces on HPH+, paired with the corpus faces of the same NPCs
 python -I corpus_integrum.py model      # one face model per race, sex and age
-python -I corpus_integrum.py mapping    # what predicts an overhaul face: weight, the vanilla face, mod style
+python -I corpus_integrum.py mapping    # how the corpus redraws a face: its average change and its style
 python -I corpus_integrum.py survey     # which NPCs need a face (--source "<mod>" --count 20 for a pilot, --sex F,
                                         # --skip-vampires)
-python -I corpus_integrum.py generate   # a new face per NPC from its mapping, plus detail seeded by its FormID
-                                   # (--detail 0.5 for a small corpus; the corpus's own NPCs keep their face)
+python -I corpus_integrum.py generate   # each NPC's own face redrawn by its mapping (--strength 0.5 for half
+                                   # the style; the corpus's own NPCs keep their face)
 python -I corpus_integrum.py bake       # FaceGen files into the output mod (see above; --out for another folder; --skin largest
                                    # to follow the skin of the corpus mod with the most heads; --tints own to
                                    # leave the face tints as they are); head parts
@@ -75,11 +76,42 @@ python -I corpus_integrum.py check      # compare each baked NIF with its source
 
 A corpus can also be an old face mod on the vanilla head that isn't installed: extract its download and list it with
 `kind = "folder"` (a `[[mod]]` entry with `kind = "folder"` and its `path`). A small corpus gets one pooled mapping over several races (`[[pool]]`);
-its `delta` input adds the change the corpus makes to each NPC's own face, so everyone keeps her identity and race.
+each race keeps its own average face and change in it. A pool's `inputs` line is no longer used: every mapping now
+keeps each NPC's own face.
 Face mods on the COtR head (the Skyrim Refined series) work the same way with `kind = "cotr"`, which also names the
 COtR head part's TRIs (`base_female`, `base_male`) that their faces were sculpted on (`kind = "cotr"` with `base_female` and `base_male`). With
 `one_face_per_npc = true` under `[settings]`, an NPC that an earlier source already gave a face isn't read again.
 Give `model` and `mapping` the same `--corpus` file, and keep each corpus in its own `--work` folder.
+
+**How a new face is made.** Corpus Renovatum's High Poly Head+ conversion of each NPC is that NPC's own face on the
+new head: the sculpt Bethesda gave it, carried over. The mapping step learns how the corpus's authors redraw faces,
+from the NPCs that have both a vanilla face and an overhaul face (the pairs), and `generate` applies that to each
+NPC's own face:
+
+- **The average change.** The pairs' average difference between overhaul and vanilla face, for each race (shrunk
+  toward the change over every race when the race has few pairs) and for each face mod (`--style`).
+- **The style.** Each NPC's own sculpt, its difference from the average vanilla face of its race and sex, is redrawn
+  the way the corpus's faces differ from theirs: made bigger or smaller as a whole, so faces vary about as much as the
+  corpus's, and turned partly toward the directions the corpus's authors vary faces in (a Gaussian optimal-transport
+  map between the vanilla faces' spread and the corpus's, taken 40% of the way). One overall scale changes no NPC's
+  likeness to another; the 40% moves the faces toward the corpus's style while every NPC stays recognisable.
+- **Only the sculpt.** The smooth shape of that difference is redrawn; its fine surface detail is kept as it is,
+  since scaling that up crumples the skin.
+- **Only what Bethesda's faces can be.** Bethesda's FaceGen heads all come from one set of morphs, so every vanilla
+  head lies in their span. A mod's FaceGen head built on another base mesh can lie far outside it (on a test load
+  order about 4% of the NPCs, most from Death Consumes All), and the change learned on Bethesda heads folded its
+  surface; each NPC's face is read through that span first, which leaves base-game NPCs exactly as they are.
+
+On a test load order, the NPCs' faces stayed 95-98% as like and unlike each other as their own faces are (the
+correlation of the distances between every two NPCs' faces) and varied as much as the corpus's; their distance from the
+corpus's style fell to a third to two thirds of what the average change alone leaves. The cost is that a paired NPC's
+redrawn face is 0.05 to 0.09 units further from its author's own version than the average change alone puts it, since
+no mapping can know how a particular author will reshape a particular face. Before this, the mapping step chose
+whichever kind of mapping came closest to the authors' own faces, and on a real corpus that was always the average
+face plus a weight adjustment and random detail, so every NPC of a race and sex got nearly the same face.
+**Style strength** on the Steps page (`--strength` for `generate`) sets how far the style is applied: 1 as learned, 0
+the NPC's own face plus the average change only. Run the mapping step again after updating; `generate` and `bake` then
+remake every head.
 
 **Small groups borrow from related races.** Each race and sex (on one head layout) is a group with its own face model
 and mapping. A group with fewer heads or pairs than `min_group_size` (under `[settings]`, 40 by default, 10 at least;
@@ -92,7 +124,8 @@ corpus:
   its related races on its head layout, with the race as an input, so the race keeps its own change as far as its
   pairs show it. A race with no pairs of that sex at all uses the head layout of its vanilla NPCs (from the
   `vanilla` step; else its set's layout with the most pairs) and gets the related races' average change added to its
-  own face (only the delta inputs). A race with a mapping of its own
+  own face, then the style; a race with no vanilla heads either (a mod's race) gets only the average change, since
+  there is no average face of its own to measure its sculpt from. A race with a mapping of its own
   keeps it, and so does a race a `[[pool]]` names (only the mapping step reads `[[pool]]`).
 - `model` takes the ways faces differ from its related races on the same layout (each race measured from its own
   average face) and keeps the group's own average face.
@@ -222,8 +255,8 @@ that race does, and then the vampire look: the average vanilla vampire face of i
 vanilla face of the rest of that race and sex. The mapping step measures it from the vanilla step's faces and saves it
 as `mappings\vampire_gaunt.npz`. Each race's own measure rests on few vampires (7 to 20), so it is blended with the
 one shared by every race of the same sex, by how many vampires it has; a race with fewer than 5 (Orcs, Redguards, Wood
-Elves on a test load order) takes the shared one. A group whose mapping keeps the NPC's own face (a delta input) adds
-only its change, since that face is already gaunt. **Vampires too, made gaunt** on the Steps page (on by default;
+Elves on a test load order) takes the shared one. Every mapping now keeps the NPC's own face, which is already gaunt, so a
+vampire gets only its race's change and style, and the measured look is no longer added. **Vampires too, made gaunt** on the Steps page (on by default;
 `--skip-vampires` for `survey`) leaves every vampire as it is when off. A mapping step run before this version
 measured nothing, so vampires stay out until it runs again. Serana, Valerica and Harkon are on `NordRace` in their
 records, so they are treated like any Nord.
@@ -231,7 +264,7 @@ records, so they are treated like any Nord.
 ## Speed: cores and AVX
 
 The steps that work head by head (`corpus`, `vanilla`, `generate`, `bake`, `check`) spread the heads over worker
-processes, and `mapping` spreads its held-out test fits (folds × inputs × strengths) the same way: every logical CPU but two by default, so the system stays responsive. `--workers N` sets the number;
+processes: every logical CPU but two by default, so the system stays responsive. `--workers N` sets the number;
 `--workers 1` does everything in one process. Bake makes each NPC's face tint in the same worker as its head, and reads
 the corpus's tints for paint in workers too. Results come back in the same order whatever the number of workers,
 and each NPC's random detail comes from its own seed, so the output files are the same byte for byte. Each worker uses one maths thread, so the workers don't

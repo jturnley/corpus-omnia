@@ -174,13 +174,13 @@ class IntegrumTab(Section):
                         tr("blend for the average of every face mod in the corpus, or one face mod's name for its "
                            "look alone.")))
         self.detail = QDoubleSpinBox()
-        self.detail.setRange(0.0, 2.0)
+        self.detail.setRange(0.0, 1.0)
         self.detail.setSingleStep(0.1)
         self.detail.setValue(1.0)
         self.detail.setFixedWidth(110)
-        g.add(field_row(tr("Detail"), self.detail,
-                        tr("How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none. Use "
-                           "about 0.5 with a small corpus.")))
+        g.add(field_row(tr("Style strength"), self.detail,
+                        tr("How far each NPC's own face is redrawn in the corpus's style: 1 as the mapping learned "
+                           "it, 0 only the corpus's average change, so the face otherwise stays as it is.")))
         self.remake = g.add(OptionRow(tr("New faces for the corpus's own NPCs too"),
                                       tr("Normally they keep their face mod's face, carried onto High Poly Head+.")))
         self.skin = QComboBox()
@@ -451,7 +451,7 @@ class IntegrumTab(Section):
         self.source.setText(s.get("source", ""))
         self.vampires.setChecked(bool(s.get("vampires", True)))
         self.style.setText(s.get("style", "blend"))
-        self.detail.setValue(float(s.get("detail", 1.0)))
+        self.detail.setValue(min(float(s.get("detail", 1.0)), 1.0))
         self.remake.setChecked(bool(s.get("remake", False)))
         self.rebuild.setChecked(bool(s.get("rebuild_all", False)))
         self.skin.setCurrentIndex(max(0, self.skin.findData(s.get("skin", "own"))))
