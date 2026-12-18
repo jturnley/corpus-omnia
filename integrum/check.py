@@ -28,18 +28,44 @@ def _shapes_in_head_frame(path):
     return out
 
 
-def compare(src, dst, new_verts, a=None, b=None):
+def head_drift(src_head, eye_pts, head, gen, tris, lid_fix=0.0, tol=1e-3):
+    """Whether the baked `head` is the generated face `gen` but for what bake changes on purpose (bake.py): the neck
+    put back on the source head's (`src_head`) open edge, fading out NECK_BLEND up the neck, and the skin around each
+    eye moved with it, fading out EYE_PIN + EYE_PIN_BLEND from the source's eye points `eye_pts`. Returns the number
+    of vertices that differ by more than `tol` outside those zones or by more than they could inside them."""
+    from scipy.spatial import cKDTree
+    from .bake import EYE_PIN, EYE_PIN_BLEND, NECK_BLEND, neck_edge
+    src_head, head, gen = (np.asarray(x, dtype=float).reshape(-1, 3) for x in (src_head, head, gen))
+    if head.shape != gen.shape or src_head.shape != gen.shape:
+        return len(head)
+    diff = np.linalg.norm(head - gen, axis=1)
+    allowed = np.full(len(head), tol)
+    ring = neck_edge(src_head, tris)
+    if len(ring):
+        near = cKDTree(src_head[ring]).query(src_head)[0] < NECK_BLEND
+        allowed[near] += np.linalg.norm(src_head - gen, axis=1)[near]      # at most all the way back to the source
+    if len(eye_pts):
+        near = cKDTree(np.asarray(eye_pts, dtype=float)).query(src_head)[0] < EYE_PIN + EYE_PIN_BLEND
+        allowed[near] += lid_fix                                           # the largest lid move bake made
+    return int((diff > allowed).sum())
+
+
+def compare(src, dst, new_verts, a=None, b=None, lid_fix=0.0):
     """Problems found between the source NIF, the baked one and the generated head ([] when none). `a` and `b` are
-    the two files' shapes when they have been read already (_shapes_in_head_frame)."""
+    the two files' shapes when they have been read already (_shapes_in_head_frame). `lid_fix`: the largest lid move
+    bake recorded for this head."""
+    from .bake import _is_eye
     a = a if a is not None else _shapes_in_head_frame(src)
     b = b if b is not None else _shapes_in_head_frame(dst)
     problems = []
     if [x[0] for x in a] != [x[0] for x in b]:
         problems.append("shape names or order differ")
+    eyes = [v for n, v, t, h in a if not h and _is_eye(n)]
+    eye_pts = np.concatenate(eyes) if eyes else np.zeros((0, 3))
     for (n1, v1, t1, h1), (n2, v2, t2, h2) in zip(a, b):
         if len(v1) != len(v2) or len(t1) != len(t2):
             problems.append(f"{n1}: vertex or triangle count differs")
-        if h2 and np.abs(v2 - np.asarray(new_verts).reshape(-1, 3)).max() > 1e-3:
+        elif h2 and head_drift(v1, eye_pts, v2, new_verts, t1, lid_fix or 0.0):
             problems.append(f"{n2}: head vertices aren't the generated face")
     return problems
 
@@ -62,7 +88,7 @@ def check_one(task):
         return {"form": r["form"], "problems": [r["error"]]}, []
     dst = Path(out_dir) / r["file"]
     a, b = _shapes_in_head_frame(r["src"]), _shapes_in_head_frame(dst)
-    problems = compare(r["src"], dst, np.load(verts_path), a, b)
+    problems = compare(r["src"], dst, np.load(verts_path), a, b, r.get("lid_fix", 0.0))
     entry = {"form": r["form"], "edid": r.get("edid"), "problems": problems,
              "head_move": r["head_move"], "parts": r["parts"]}
     before, after = _merged(a), _merged(b)
