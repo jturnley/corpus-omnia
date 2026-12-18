@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-GENERATE_VERSION = 1
+GENERATE_VERSION = 2                    # 2: restyle mappings (the NPC's own face, redrawn)
 BAKE_VERSION = 4
 
 _KEEP_BITS = np.uint32(0xFFFFFF00)       # float32 with its 8 lowest mantissa bits cleared: about 1 part in 32000

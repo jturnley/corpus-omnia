@@ -107,19 +107,14 @@ def test_pool_fits_and_names_members():
         report = {"NordRace_F_L": {"pairs": 30, "status": "too_few"}}
         pool = {"name": "Women", "sex": "F", "races": ["NordRace", "HighElfRace"], "inputs": ["delta"]}
         fit_pool(pool, src, out, report, {}, 40)
-        assert report["Women"]["best"] == "delta" and report["Women"]["pairs"] == len(V)
+        assert report["Women"]["best"] == "restyle" and report["Women"]["pairs"] == len(V)
         assert report["NordRace_F_L"] == {"pairs": 30, "status": "too_few", "mapping": "Women"}
         assert report["HighElfRace_F_L"]["mapping"] == "Women" and "OrcRace_F_L" not in report
-        assert FaceMapping.load(out / "Women.npz").delta and (out / "Women_review.png").is_file()
+        assert FaceMapping.load(out / "Women.npz").restyle and (out / "Women_review.png").is_file()
         small = {}
         fit_pool({"name": "Orcs", "sex": "F", "races": ["OrcRace"]}, src, out, small, {}, 40)
         assert small == {} and not (out / "Orcs.npz").exists()   # too few pairs: no mapping, no crash
-        try:
-            fit_pool({**pool, "inputs": ["delta+wieght"]}, src, out, {}, {}, 40)
-        except SystemExit:
-            pass
-        else:
-            raise AssertionError("an unknown input must stop the step")
+        fit_pool({**pool, "inputs": ["delta+wieght"]}, src, out, {}, {}, 40)     # inputs: no longer used, no stop
         assert load_pools(Path(d) / "missing.toml") == []
         rep = {}
         fit_pool({**pool, "same_as": {"NordRaceSpirit": "NordRace"}}, src, out, rep, {}, 40)
@@ -194,11 +189,11 @@ def test_small_groups_borrow_from_related_races():
         assert not report[he]["widened"] and report[we]["widened"] and report[we]["related"] == "elves"
         ne, nn = int((race == "Elf").sum()), int((race == "Human").sum())
         assert abs(report[he]["lender_weight"] - max(0.5, (40 - ne) / nn)) < 1e-12   # raised if 50% is short of 40
-        assert report[br]["lender_weight"] == 1.0 and report[br]["allowed"] == ["delta", "delta+weight"]
+        assert report[br]["lender_weight"] == 1.0 and report[br]["best"] == "restyle"
         assert report[he]["pairs"] == len(V) and (out / f"{he}.npz").is_file()
         assert any(s.startswith("HighElfRace (F)") for s in said), said
         m = FaceMapping.load(out / f"{he}.npz")
-        assert sorted(m.levels["race"]) == ["HighElfRace", "NordRace"]
+        assert m.restyle and sorted(m.rs_races) == ["HighElfRace", "NordRace"]   # each race kept apart
 
         from integrum.survey import mapped_groups
         assert mapped_groups(report) == {"NordRace_F": "NordRace_F_L", "HighElfRace_F": he, "BretonRace_F": br,
@@ -258,9 +253,10 @@ def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
     import integrum.mapstep as ms
     fitted = []
 
-    def fake_fit(name, files, out, by_form, least, allowed=None, same_as=None, workers=None, race_weight=None):
-        fitted.append((name, sorted(f.stem for f in files), allowed, race_weight))
-        return {"pool": True, "pairs": 0, "best": (allowed or ["weight"])[0], "error": 0.1, "references": {}}
+    def fake_fit(name, files, out, by_form, least, allowed=None, same_as=None, workers=None, race_weight=None,
+                 extra_groups=()):
+        fitted.append((name, sorted(f.stem for f in files), list(extra_groups), race_weight))
+        return {"pool": True, "pairs": 0, "best": "restyle", "error": 0.1, "references": {}}
 
     real = ms._fit_pooled
     ms._fit_pooled = fake_fit
@@ -284,10 +280,10 @@ def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
             assert mg["NordRace_F"] == "NordRace_F_A" and mg["BretonRace_F"] == "BretonRace_F_B"   # own ones stay
             assert mg["ImperialRace_F"] == "related-ImperialRace-F-A"              # its own, on its own layout
             imp = fit["related-ImperialRace-F-A"]
-            assert imp[1] == ["ImperialRace_F_A", "NordRace_F_A"] and imp[2] is None
+            assert imp[1] == ["ImperialRace_F_A", "NordRace_F_A"] and imp[2] == ["ImperialRace_F_A"]
             assert imp[3] == {"NordRace": 35 / 50}                 # Imperial's 5 + 0.5 x 50 < 40: raised to 35/50
             assert mg["RedguardRace_F"] == "related-RedguardRace-F-A"              # no pairs: its set's biggest layout
-            assert fit["related-RedguardRace-F-A"][2] == ["delta", "delta+weight"]
+            assert fit["related-RedguardRace-F-A"][2] == ["RedguardRace_F_A"]       # its own vanilla faces too
             assert "BretonRace_F_A" not in report and "NordRace_F_B" not in report  # no layouts made up
             assert "KhajiitRace_F" not in mg and "KhajiitRace_F_C" not in report   # Argonian heads aren't Khajiit's
             assert "ArgonianRace_M" not in mg and "KhajiitRace_M" not in mg       # no beast men: no layout to use
@@ -318,7 +314,7 @@ def test_borrowing_keeps_to_layouts_lends_to_every_set_and_is_forgotten():
             he = alone["related-HighElfRace-F-A"]
             assert he["widened"] and he["lender_weight"] == 1.0
             fit_he = next(f for f in fitted if f[0] == "related-HighElfRace-F-A")
-            assert fit_he[2] == ["delta", "delta+weight"] and fit_he[1] == ["ImperialRace_F_A", "NordRace_F_A"]
+            assert fit_he[2] == ["HighElfRace_F_A"] and fit_he[1] == ["ImperialRace_F_A", "NordRace_F_A"]
             assert "WoodElfRace_F" not in mapped_groups(alone)                    # no vanilla heads, no set layout
             assert any(s.startswith("WoodElfRace (F)") and "no vanilla heads" in s for s in said), said
 
@@ -375,6 +371,121 @@ def test_weighted_fit_counts_a_pair_like_copies_of_it():
         pass
     else:
         raise AssertionError("all-zero weights must be refused")
+
+
+def test_restyle_keeps_identity_and_takes_the_corpus_style():
+    """A corpus whose authors draw faces more varied than Bethesda, along some directions more than others, and
+    unrelated to the vanilla faces: the restyle keeps every NPC's place among the others, takes the corpus's mean and
+    spread, and at strength 0 is delta exactly."""
+    rng = np.random.default_rng(7)
+    d, n, m = 90, 40, 160
+    basis = rng.normal(size=(10, d))
+    Vall = rng.normal(size=(m, 10)) @ basis + 5
+    V = Vall[:n]
+    stretch = np.diag(np.linspace(0.8, 2.5, 10))
+    O = (rng.normal(size=(n, 10)) @ stretch) @ basis + 7                      # new faces, more varied
+    mods = np.where(np.arange(n) < 25, "A", "B")
+    O[mods == "B"] += 0.4
+    mp = FaceMapping.restyled("g", V, O, Vall, mods=mods)
+    new = Vall[n:]
+    G = np.array([mp.predict(v) for v in new])
+    G0 = np.array([mp.predict(v, strength=0.0) for v in new])
+    delta = new + (O - V).mean(axis=0)
+    assert np.allclose(G0, delta)                                              # strength 0: own face + the change
+
+    def dist(X):
+        X = X - X.mean(axis=0)
+        return np.linalg.norm(X[:, None] - X[None], axis=2)[np.triu_indices(len(X), 1)]
+    assert np.corrcoef(dist(new), dist(G))[0, 1] > 0.95                         # every NPC still itself
+    spread = lambda X: np.linalg.norm(X - X.mean(axis=0), axis=1).mean()       # noqa: E731
+    assert spread(G) > spread(new) * 1.2                                        # widened toward the corpus's
+    assert abs(spread(G) / spread(O) - 1) < 0.35
+    assert np.linalg.norm(G.mean(axis=0) - O.mean(axis=0)) < np.linalg.norm(new.mean(axis=0) - O.mean(axis=0)) / 2
+    a, b = mp.predict(new[0], mod="A"), mp.predict(new[0], mod="B")
+    assert np.linalg.norm(b - a) > 0.1                                          # a mod's own style is there
+    with tempfile.TemporaryDirectory() as t:
+        mp.save(Path(t) / "r.npz")
+        m2 = FaceMapping.load(Path(t) / "r.npz")
+    assert m2.restyle and m2.own_face and m2.keeps_own and m2.detail(rng) == 0.0
+    assert np.allclose(m2.predict(new[3], mod="B"), mp.predict(new[3], mod="B"), atol=1e-3)
+    try:
+        mp.predict(None)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a restyle mapping must refuse to predict without the NPC's face")
+
+
+def test_restyle_keeps_races_apart():
+    """Two races in one mapping: each NPC is measured from its own race's average face, so a race's look is not
+    taken for the NPC's own and exaggerated."""
+    rng = np.random.default_rng(8)
+    d = 60
+    basis = rng.normal(size=(6, d))
+    elf_look = rng.normal(size=d) * 3
+    Vh = rng.normal(size=(50, 6)) @ basis
+    Ve = rng.normal(size=(50, 6)) @ basis + elf_look
+    Vall = np.vstack([Vh, Ve])
+    races_all = np.array(["Human"] * 50 + ["Elf"] * 50)
+    pick = np.r_[0:20, 50:70]
+    V, races = Vall[pick], races_all[pick]
+    O = V + 1.0 + rng.normal(size=V.shape) * 0.5
+    mp = FaceMapping.restyled("pool", V, O, Vall, races=races, all_races=races_all)
+    elf = np.array([mp.predict(v, race="Elf") for v in Ve[20:]])
+    assert np.linalg.norm(elf.mean(axis=0) - (Ve[20:].mean(axis=0) + 1.0)) < 1.0   # the elves where they were
+    assert 0.7 < mp.rs_scale < 1.5 and sorted(mp.rs_races) == ["Elf", "Human"]     # few faces: no blow-up
+
+
+def test_restyle_reads_faces_through_the_vanilla_span_and_keeps_fine_detail():
+    """A head off the span of the vanilla faces (a mod's FaceGen head on another base mesh) is drawn from its part in
+    that span, so the vanilla-to-corpus change isn't added onto a shape no vanilla face has; with the head's
+    triangles, only the smooth sculpt is rescaled and the fine surface detail is kept as it is."""
+    rng = np.random.default_rng(9)
+    nv = 30                                                  # a strip of vertices, each joined to its neighbours
+    d = nv * 3
+    tris = np.array([[i, i + 1, i + 2] for i in range(nv - 2)])
+    smooth = np.array([np.sin(np.linspace(0, np.pi * (j + 1) / 2, nv)) for j in range(4)])   # slow shapes
+    basis = np.repeat(smooth, 3, axis=1) * np.tile([1.0, 0.5, 0.2], nv)
+    Vall = rng.normal(size=(120, 4)) @ basis + 2
+    V = Vall[:40]
+    O = V * 1.0 + rng.normal(size=(40, 4)) @ basis * 0.8 + 0.3
+    mp = FaceMapping.restyled("g", V, O, Vall, tris=tris)
+    v = Vall[50]
+    off = np.zeros(d)
+    off[3 * 10:3 * 10 + 3] = [0.0, 0.0, 2.0]                 # a spike: its part no vanilla face has
+    q = np.linalg.qr(basis.T)[0]
+    off -= q @ (q.T @ off)
+    assert np.allclose(mp.predict(v + off), mp.predict(v), atol=1e-6)
+    fine = np.tile([0.0, 0.0, 0.1], nv) * np.repeat((-1.0) ** np.arange(nv), 3)
+    Vf = Vall + rng.normal(size=(len(Vall), 1)) * fine                   # the vanilla faces vary in that detail too
+    parted, whole = FaceMapping.restyled("g", Vf[:40], O, Vf, tris=tris), FaceMapping.restyled("g", Vf[:40], O, Vf)
+    gap = [np.abs((m.predict(Vf[50] + fine) - m.predict(Vf[50])) - fine).max() for m in (parted, whole)]
+    assert parted.rs_scale > 1.1 and gap[0] < 0.2 * gap[1], gap             # the detail kept, not rescaled
+    with tempfile.TemporaryDirectory() as t:
+        mp.save(Path(t) / "s.npz")
+        m3 = FaceMapping.load(Path(t) / "s.npz")
+    assert m3.rs_B is not None and m3.rs_smooth == mp.rs_smooth
+    assert np.allclose(m3.predict(v + off), mp.predict(v), atol=1e-3)
+
+
+def test_restyle_unknown_race_and_pinned_vertices():
+    """A race the mapping never saw (a mod race with no Bethesda heads) keeps its own face and gets the average change;
+    vertices no face moves (a pinned seam) don't pull the overall scale to nothing."""
+    rng = np.random.default_rng(10)
+    d = 60
+    basis = rng.normal(size=(5, d))
+    basis[:, :30] = 0                                          # half the coordinates never move
+    Vall = rng.normal(size=(80, 5)) @ basis
+    races_all = np.array(["A"] * 40 + ["B"] * 40)
+    pick = np.r_[0:20, 40:60]
+    V, races = Vall[pick], races_all[pick]
+    O = V * 1.5 + 0.3
+    mp = FaceMapping.restyled("pool", V, O, Vall, races=races, all_races=races_all)
+    assert 1.2 < mp.rs_scale < 1.8, mp.rs_scale
+    vC = rng.normal(size=d) * 4                                # far off the races' span
+    change = np.mean(mp.rs_d, axis=0)
+    for strength in (0.0, 1.0):
+        assert np.allclose(mp.predict(vC, race="C", strength=strength), vC + change)
 
 
 if __name__ == "__main__":

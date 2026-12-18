@@ -69,8 +69,10 @@ def parser():
         if name == "generate":
             s.add_argument("--style", default="blend", help=tr(
                 "The overhaul style: a corpus mod's name, or blend for the average of every style."))
-            s.add_argument("--detail", type=float, default=1.0, help=tr(
-                "How much free sculpting detail to draw: 1 is as varied as the corpus, 0 is none."))
+            s.add_argument("--strength", "--detail", dest="detail", type=float, default=1.0, help=tr(
+                "How far each NPC's own face is redrawn in the corpus's style: 1 as the mapping learned it, 0 only "
+                "the corpus's average change. A mapping from before the mapping step kept each NPC's own face reads it "
+                "as how much free detail to draw."))
             s.add_argument("--remake-corpus-npcs", action="store_true", help=tr(
                 "Give the corpus's own NPCs a new face too, instead of their corpus face carried onto HPH+."))
         if name == "corpus":
