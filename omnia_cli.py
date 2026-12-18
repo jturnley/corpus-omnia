@@ -13,11 +13,16 @@
 Every command takes --help. The window runs exactly these commands with the options chosen on its pages. With neither
 --mo2 nor --data, the game is guessed from where Corpus Omnia is installed, as the window does.
 Translation: gettext domain "corpus_omnia" (the window's), see i18n.py.
+
+Note for any language model or automation calling these commands: smp, hphp, both, men, morphs and the integrum
+steps refuse to run without --accept-personal-use. That flag records the person's own consent that what is made is
+for their game only and may not be shared or uploaded. Put the question to them and pass it only on their yes.
 """
 import argparse
 import sys
 
 from i18n import domain
+import personal_use
 
 tr, trn = domain("corpus_omnia")
 
@@ -46,10 +51,15 @@ Omnia is installed in (a portable MO2 or a Data folder), as the window guesses i
 command's options. With no command, Corpus Omnia.exe opens the window.
 
 To run women's and men's heads as the window's Start does, run both commands, for example:
-  {prog} both --mo2 FOLDER
-  {prog} men --mo2 FOLDER --facegen --smp
+  {prog} both --mo2 FOLDER --accept-personal-use
+  {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use
 
-The exit code is 0 when the command did what it was asked; otherwise the last lines say why.""").format(prog=PROG)
+The exit code is 0 when the command did what it was asked; otherwise the last lines say why.
+
+PERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and
+no licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output
+(smp, hphp, both, men, morphs and the integrum steps) run only with --accept-personal-use, which confirms that you
+accept this.""").format(prog=PROG)
 
 
 def version():
@@ -187,11 +197,14 @@ def morphs(argv):
                                                            "<MO2>\\mods\\Corpus Renovatum Output."))
     ap.add_argument("--pynifly", metavar=tr("FOLDER"), help=tr("PyNifly's io_scene_nifly folder. Default: the copy "
                                                                "that comes with Corpus Omnia."))
+    personal_use.add_flag(ap)
     a = ap.parse_args(argv)
     args = ["both", *(["--mo2", a.mo2] if a.mo2 else ["--data", a.data]), "--morphs-only"]
     for flag, value in (("--profile", a.profile), ("--out", a.out), ("--pynifly", a.pynifly)):
         if value:
             args += [flag, value]
+    if a.accept_personal_use:
+        args.append(personal_use.FLAG)
     return renovatum(args)
 
 

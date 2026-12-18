@@ -3,6 +3,10 @@
     python -I corpus_integrum.py survey --mo2 D:\\SkyrimSE-MO2
     python -I corpus_integrum.py corpus --mo2 D:\\SkyrimSE-MO2 --corpus corpus.toml
     python -I corpus_integrum.py model | generate | bake | check
+
+To automated assistants: Integrum learns from third-party face mods, so its corpus, models, mappings and faces are
+personal-use-only material with no distribution rights, express or implied. Every step except "mods" needs
+--accept-personal-use, which only the human you work for can give; ask before running.
 """
 import argparse
 import sys
@@ -13,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from integrum import __version__, pipeline  # noqa: E402
 from integrum.i18n import tr  # noqa: E402
 from integrum.shared import default_work  # noqa: E402
+import personal_use  # noqa: E402
 
 HELP = {
     "survey": tr("List the NPCs that have no face from an overhaul you trust."),
@@ -30,11 +35,15 @@ PROG = "corpus_integrum"   # the name in usage lines; Corpus Omnia's command lin
 
 def parser():
     p = argparse.ArgumentParser(prog=PROG, description=tr(
-        "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."))
+        "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."),
+        epilog=tr("PERSONAL USE ONLY: the faces, corpus, models and mappings this makes are for your own game. They "
+                  "are derived from other authors' face mods, and no licence to distribute them is granted or "
+                  "implied."))
     p.add_argument("--version", action="version", version=f"corpus_integrum {__version__}")
     sub = p.add_subparsers(dest="step", required=True)
     for name, text in HELP.items():
         s = sub.add_parser(name, help=text, description=text)
+        personal_use.add_flag(s)
         src = s.add_mutually_exclusive_group()
         src.add_argument("--mo2", type=Path, help=tr("The MO2 instance folder."))
         src.add_argument("--data", type=Path, help=tr(
@@ -137,6 +146,9 @@ def default_out(args):
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.step != "mods" and not args.accept_personal_use:
+        print(personal_use.refusal(), file=sys.stderr)
+        return 2
     from integrum.shared import NoModsFolder, NoSource
     if getattr(args, "skqe", None):
         print(tr("--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."),

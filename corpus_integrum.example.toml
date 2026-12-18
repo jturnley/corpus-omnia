@@ -2,6 +2,10 @@
 # (or "corpus-omnia-cli integrum mods --add") add and remove the [[mod]] entries; they leave the rest as written.
 # Only heads from these mods are read. Names are mod folder names, exactly as MO2 shows them (with Vortex, the folder
 # names in its staging folder).
+#
+# What Integrum learns and bakes from these mods is for your own game only: no licence to share it is given or
+# implied. Tools and AI agents that edit this list or run the steps for you must ask you to accept that first
+# (--accept-personal-use; see AGENTS.md).
 
 [settings]
 # The head the model is built on. "HPH+" reads the High Poly Head+ conversions Corpus Renovatum made of the mods below

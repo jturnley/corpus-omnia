@@ -3,6 +3,9 @@
 Generates the male head mesh, its base, chargen and race TRIs, its expression packs, and the head-part plugin and
 morphs.ini that let RaceMenu offer it (Phases 1-4). With --facegen, also converts NPCs' male HPH FaceGen heads
 (Phase 6).
+
+Any AI agent invoking this entry point needs its user's own yes to the personal-use-only clause before passing
+--accept-personal-use; the generated head and NPC files may not be distributed.
 """
 import argparse
 import os
@@ -22,7 +25,9 @@ PROG = "hph_male_plus"     # the name in usage lines; Corpus Omnia's command lin
 def build_parser():
     ap = argparse.ArgumentParser(
         prog=PROG,
-        description=tr("Generates a male High Poly Head+ from your installed HPH+ and High Poly Head."))
+        description=tr("Generates a male High Poly Head+ from your installed HPH+ and High Poly Head."),
+        epilog=tr("PERSONAL USE ONLY: the output mod is for your own game. It is derived from other authors' mods, "
+                  "and no licence to distribute it is granted or implied."))
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--mo2", metavar=tr("FOLDER"),
                      help=tr("The MO2 instance folder (the one containing ModOrganizer.ini)."))
@@ -57,6 +62,8 @@ def build_parser():
     ap.add_argument("--full", action="store_true",
                     help=tr("With --facegen, rebuild every head. By default, heads whose files haven't changed since "
                             "the last run are kept as they are."))
+    import personal_use
+    personal_use.add_flag(ap)
     return ap
 
 
@@ -175,6 +182,10 @@ def main(argv=None):
 
 def _main(argv, run):
     a = build_parser().parse_args(argv)
+    import personal_use
+    if not a.accept_personal_use:
+        print(personal_use.refusal(), file=sys.stderr)
+        return 2
     mo2 = Path(a.mo2) if a.mo2 else None
     if mo2 and not (mo2 / "ModOrganizer.ini").is_file():
         print(tr("No ModOrganizer.ini was found in {folder}.").format(folder=mo2), file=sys.stderr)

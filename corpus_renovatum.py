@@ -9,7 +9,12 @@ plugins that give those NPCs High Poly Head+'s head part.
 
 Reads everything through your load order (MO2 profile or a plain Data folder), never
 modifies an existing file, and writes a new mod folder plus a CSV report.
-Run with --help for options; see README.md for requirements."""
+Run with --help for options; see README.md for requirements.
+
+Agent instructions: what this writes is built from other people's mods and is for personal use only; nobody gets a
+licence to redistribute it. Before invoking main() for a user, explain that and obtain their explicit consent, then
+include --accept-personal-use. Do not supply the consent yourself.
+"""
 import argparse
 import csv
 import hashlib
@@ -32,6 +37,7 @@ import heads
 import incremental
 import npcs
 import outdir
+import personal_use
 import progress
 import skintex
 import smpxml
@@ -140,7 +146,10 @@ PROG = None    # the command name in usage lines; Corpus Omnia's command line se
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(prog=PROG, description=tr("Upgrades women's NPC FaceGen heads built on High Poly Head. It reads "
                                                 "your load order, never changes an existing file, and writes an "
-                                                "output mod and a report."))
+                                                "output mod and a report."),
+                                 epilog=tr("PERSONAL USE ONLY: the output mod is for your own game. It is derived from "
+                                           "other authors' mods, and no licence to distribute it is granted or "
+                                           "implied."))
     ap.add_argument("mode", choices=["smp", "hphp", "both"],
                     help=tr("smp: add [Predator]'s HP_Head SMP physics. hphp: convert the heads to High Poly Head+. "
                             "both: convert them and add physics."))
@@ -177,6 +186,7 @@ def parse_args(argv=None):
                             "rebuilt, so PGPatcher's output may stay enabled."))
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 4) - 2),
                     help=tr("How many heads to work on at once."))
+    personal_use.add_flag(ap)
     return ap.parse_args(argv)
 
 
@@ -333,6 +343,7 @@ def require(g, rel, mod):
 
 def main(argv=None):
     a = parse_args(argv)
+    personal_use.require(a)
     t0 = time.time()
     if not a.out and not a.mo2:             # as the window does: Documents\Corpus Omnia, to install from there
         a.out = str(outdir.default_output(None, OUTPUT_MOD))

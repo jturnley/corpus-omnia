@@ -3,203 +3,207 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: corpus_integrum.py:18
+#: corpus_integrum.py:23
 msgid "List the NPCs that have no face from an overhaul you trust."
 msgstr ""
 
-#: corpus_integrum.py:19
+#: corpus_integrum.py:24
 msgid "Collect the realistic heads the model learns from."
 msgstr ""
 
-#: corpus_integrum.py:20
+#: corpus_integrum.py:25
 msgid "Convert the game's own faces to HPH+ and pair them with the corpus faces of the same NPCs."
 msgstr ""
 
-#: corpus_integrum.py:21
+#: corpus_integrum.py:26
 msgid "Fit one face model per race, sex and age group."
 msgstr ""
 
-#: corpus_integrum.py:22
+#: corpus_integrum.py:27
 msgid "Learn what predicts an overhaul face from the vanilla pairs: weight, the vanilla face, the mod."
 msgstr ""
 
-#: corpus_integrum.py:23
+#: corpus_integrum.py:28
 msgid "Make a new face for each target NPC from its current face."
 msgstr ""
 
-#: corpus_integrum.py:24
+#: corpus_integrum.py:29
 msgid "Write the new faces as FaceGen files into the output mod."
 msgstr ""
 
-#: corpus_integrum.py:25
+#: corpus_integrum.py:30
 msgid "Check the output against the plugins and write the report."
 msgstr ""
 
-#: corpus_integrum.py:101
+#: corpus_integrum.py:110
 msgid "List your installed mods with how many faces each gives the corpus, or add and remove mods in the corpus list. Not a step: it runs only when named."
 msgstr ""
 
-#: corpus_integrum.py:32
+#: corpus_integrum.py:37
 msgid "Gives NPCs without an overhaul face a realistic High Poly Head face based on their current one."
 msgstr ""
 
-#: corpus_integrum.py:105 corpus_integrum.py:39
+#: corpus_integrum.py:39
+msgid "PERSONAL USE ONLY: the faces, corpus, models and mappings this makes are for your own game. They are derived from other authors' face mods, and no licence to distribute them is granted or implied."
+msgstr ""
+
+#: corpus_integrum.py:114 corpus_integrum.py:48
 msgid "The MO2 instance folder."
 msgstr ""
 
-#: corpus_integrum.py:106
+#: corpus_integrum.py:115
 msgid "The Skyrim Data folder, with Vortex. Choosing mods by name needs Mod Organizer 2 or Vortex."
 msgstr ""
 
-#: corpus_integrum.py:108 corpus_integrum.py:42
+#: corpus_integrum.py:117 corpus_integrum.py:51
 msgid "The MO2 profile to read. The default is the profile MO2 has selected."
 msgstr ""
 
-#: corpus_integrum.py:109
+#: corpus_integrum.py:118
 msgid "Corpus Renovatum's output folder, whose reports give the face counts. The default is found in the mods folder."
 msgstr ""
 
-#: corpus_integrum.py:112
+#: corpus_integrum.py:121
 msgid "The corpus list to show or change; --add makes it when it doesn't exist."
 msgstr ""
 
-#: corpus_integrum.py:114 corpus_integrum.py:118
+#: corpus_integrum.py:123 corpus_integrum.py:127
 msgid "TEXT"
 msgstr ""
 
-#: corpus_integrum.py:114
+#: corpus_integrum.py:123
 msgid "Only list mods whose name contains this text."
 msgstr ""
 
-#: corpus_integrum.py:115
+#: corpus_integrum.py:124
 msgid "Only list mods with faces to learn from."
 msgstr ""
 
-#: corpus_integrum.py:116 corpus_integrum.py:121
+#: corpus_integrum.py:125 corpus_integrum.py:130
 msgid "MOD"
 msgstr ""
 
-#: corpus_integrum.py:116
+#: corpus_integrum.py:125
 msgid "Put these mods in the corpus list, by their names as MO2 or Vortex shows them."
 msgstr ""
 
-#: corpus_integrum.py:118
+#: corpus_integrum.py:127
 msgid "Put every installed mod whose name contains this text in the corpus list (with --with-faces, only those with faces to learn from)."
 msgstr ""
 
-#: corpus_integrum.py:121
+#: corpus_integrum.py:130
 msgid "Take these mods out of the corpus list."
 msgstr ""
 
-#: corpus_integrum.py:123
+#: corpus_integrum.py:132
 msgid "With --add or --add-matching: the mods give only women's (F) or only men's (M) faces, or both. Mods already in the list change to this too. Without it, new mods give both and listed mods keep theirs."
 msgstr ""
 
-#: corpus_integrum.py:142
+#: corpus_integrum.py:154
 msgid "--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."
 msgstr ""
 
-#: corpus_integrum.py:40
+#: corpus_integrum.py:49
 msgid "The Skyrim Data folder, for Vortex or a game with no mod manager. With Vortex, deploy your mods first."
 msgstr ""
 
-#: corpus_integrum.py:43
+#: corpus_integrum.py:52
 msgid "Corpus Renovatum's output folder, whose reports and heads are read. The default is the mod named Corpus Renovatum Output (or HPHP_Tool_Output) in the mods folder, which only MO2 and Vortex have."
 msgstr ""
 
-#: corpus_integrum.py:49
+#: corpus_integrum.py:58
 msgid "The output mod folder. The default is <MO2>\\mods\\Corpus Integrum Output with --mo2, else Documents\\Corpus Omnia\\Corpus Integrum Output."
 msgstr ""
 
-#: corpus_integrum.py:53
+#: corpus_integrum.py:62
 msgid "N"
 msgstr ""
 
-#: corpus_integrum.py:53
+#: corpus_integrum.py:62
 msgid "How many heads to work on at once. The default is every logical CPU but two, so the system stays responsive; 1 does everything in this process."
 msgstr ""
 
-#: corpus_integrum.py:153
+#: corpus_integrum.py:165
 msgid "Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."
 msgstr ""
 
-#: corpus_integrum.py:157
+#: corpus_integrum.py:169
 msgid "This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla head, each as a folder (kind = \"folder\" with its path)."
 msgstr ""
 
-#: corpus_integrum.py:58
+#: corpus_integrum.py:67
 msgid "The list of mods whose heads the model may learn from. The model and mapping steps read its min_group_size and [related] races, and the mapping step its [[pool]] tables."
 msgstr ""
 
-#: corpus_integrum.py:62
+#: corpus_integrum.py:71
 msgid "Only NPCs whose current head comes from this source (as in Corpus Renovatum's report, for example a mod or a BSA)."
 msgstr ""
 
-#: corpus_integrum.py:64
+#: corpus_integrum.py:73
 msgid "Pick this many NPCs, half women and half men."
 msgstr ""
 
-#: corpus_integrum.py:65
+#: corpus_integrum.py:74
 msgid "Only women (F) or only men (M)."
 msgstr ""
 
-#: corpus_integrum.py:66
+#: corpus_integrum.py:75
 msgid "Leave vampire-race NPCs as they are. Normally they get a new face of their living race, made gaunt the way Bethesda made its vampires."
 msgstr ""
 
-#: corpus_integrum.py:70
+#: corpus_integrum.py:79
 msgid "The overhaul style: a corpus mod's name, or blend for the average of every style."
 msgstr ""
 
-#: corpus_integrum.py:72
+#: corpus_integrum.py:81
 msgid "How far each NPC's own face is redrawn in the corpus's style: 1 as the mapping learned it, 0 only the corpus's average change. A mapping from before the mapping step kept each NPC's own face reads it as how much free detail to draw."
 msgstr ""
 
-#: corpus_integrum.py:76
+#: corpus_integrum.py:85
 msgid "Give the corpus's own NPCs a new face too, instead of their corpus face carried onto HPH+."
 msgstr ""
 
-#: corpus_integrum.py:79
+#: corpus_integrum.py:88
 msgid "Read every corpus head again, even when the corpus hasn't changed since the last run."
 msgstr ""
 
-#: corpus_integrum.py:82
+#: corpus_integrum.py:91
 msgid "SKIN"
 msgstr ""
 
-#: corpus_integrum.py:82
+#: corpus_integrum.py:91
 msgid "The skin the new heads wear: own keeps each NPC's (the default); largest follows the corpus mod that gave the most heads; or a corpus mod's name follows that mod. An NPC that wears a skin armor of its own keeps it, so hair or wigs it carries aren't lost."
 msgstr ""
 
-#: corpus_integrum.py:86
+#: corpus_integrum.py:95
 msgid "The new heads' face tints: corpus gives each generated NPC one corpus author's tint (brows, lash lines, lips, blush, freckles) on its own skin tone (the default); own leaves each NPC's tint as it is."
 msgstr ""
 
-#: corpus_integrum.py:91
+#: corpus_integrum.py:100
 msgid "Make every head again, even those whose inputs haven't changed since the last run."
 msgstr ""
 
-#: corpus_integrum.py:94
+#: corpus_integrum.py:103
 msgid "Fit only the groups whose name contains this text."
 msgstr ""
 
-#: corpus_integrum.py:95
+#: corpus_integrum.py:104
 msgid "The fewest heads a group needs for a model of its own; a smaller group borrows from its related races. The default is the corpus list's min_group_size, else 40."
 msgstr ""
 
-#: corpus_integrum.py:46
+#: corpus_integrum.py:55
 msgid "The folder for intermediate files. The default is %LOCALAPPDATA%\\Corpus Omnia\\Corpus Integrum work, which the window uses too."
 msgstr ""
 
-#: corpus_integrum.py:100
+#: corpus_integrum.py:109
 msgid "The share of the corpus's variation the model keeps."
 msgstr ""
 
-#: corpus_integrum.py:147
+#: corpus_integrum.py:159
 msgid "The output mod goes to {folder} (--out chooses another folder)."
 msgstr ""
 
-#: corpus_integrum.py:162
+#: corpus_integrum.py:174
 msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
 msgstr ""
 

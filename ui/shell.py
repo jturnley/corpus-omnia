@@ -98,7 +98,8 @@ class Section(QWidget):
             help_btn.setCursor(Qt.PointingHandCursor)
             help_btn.clicked.connect(lambda: webbrowser.open(guide))
             v.addWidget(help_btn, 0, Qt.AlignLeft)
-        v.addWidget(label(tr("Free software under the GNU GPL, version 3."), muted=True))
+        v.addWidget(label(tr("Free software under the GNU GPL, version 3. What it generates is for personal use "
+                             "only; no licence to distribute it is granted or implied."), muted=True))
         h.addWidget(side)
         h.addWidget(self.stack, 1)
         if pages:

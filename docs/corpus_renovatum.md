@@ -2,6 +2,8 @@
 
 Part of **[Corpus Omnia - Universal NPC Overhaul Tool](../README.md)**, beside **[Corpus Integrum - NPC Style Unifier](corpus_integrum.md)**: the **Corpus Renovatum** tab of the Corpus Omnia app. Versions 2.x and earlier were the separate **HPH SMP Head Tool**; see "Upgrading from 2.x" below.
 
+> **PERSONAL USE ONLY.** The heads, physics files and plugins Corpus Renovatum generates are for use in your own game only. They are derived from other authors' mods, and no licence to distribute them is granted or implied. See "Personal use only" below.
+
 Batch-upgrades the NPC heads in your load order that use **High Poly Head (HPH)**, for women and men.
 
 **Women's heads**
@@ -87,9 +89,9 @@ From the command line, with `corpus-omnia-cli.exe` (next to `Corpus Omnia.exe`; 
 
 ```powershell
 corpus-omnia-cli check --mo2 "D:\SkyrimSE-MO2"                              # what's installed, as Settings shows it
-corpus-omnia-cli both --mo2 "D:\SkyrimSE-MO2"                               # women's heads
-corpus-omnia-cli men --mo2 "D:\SkyrimSE-MO2" --facegen --vanilla --smp      # the male head and men's heads
-corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2"                             # new mouth morphs (DeepFit, PPA) only
+corpus-omnia-cli both --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                               # women's heads
+corpus-omnia-cli men --mo2 "D:\SkyrimSE-MO2" --facegen --vanilla --smp --accept-personal-use      # the male head and men's heads
+corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                             # new mouth morphs (DeepFit, PPA) only
 ```
 
 `corpus-omnia-cli both --help` and `corpus-omnia-cli men --help` list every option. From the source folder,
@@ -188,9 +190,11 @@ The tool keeps [Predator]'s lip physics as shipped, with one change: **the lips 
 
 Lip contact needs a collision config on the other mesh that doesn't exclude the `HighPolyHead` tag. PPA (Penetration Physics) and GT Softbody both work. After editing `HP_Head.xml` by hand, type `smp reset` in the console to reload it.
 
-## Don't redistribute the output
+## Personal use only: don't redistribute the output
 
-The generated mods contain geometry, morphs and physics data derived from High Poly Head+, High Poly Head, the expression mods and [Predator]'s SMP head. Keep them for personal use. Share the tool, and let people generate their own output from their own downloads of these mods.
+The generated mods contain geometry, morphs and physics data derived from High Poly Head+, High Poly Head, the expression mods and [Predator]'s SMP head. They are **for personal use only**, in your own game. No licence to distribute them is granted or implied, by Corpus Omnia, by its GPL or by running the tool. Share the tool, and let people generate their own output from their own downloads of these mods.
+
+The tool runs only once you accept this: tick **I accept** on Corpus Omnia's Settings page, or give `smp`, `hphp`, `both`, `men` or `morphs` the `--accept-personal-use` flag. A chatbot, coding assistant or other agent working for you is expected to put the question to you and get your answer before it uses that flag (see [AGENTS.md](../AGENTS.md)).
 
 ## Licence
 

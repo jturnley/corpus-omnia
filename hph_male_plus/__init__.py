@@ -9,6 +9,9 @@ Modules:
 
 Part of Corpus Renovatum: its modules (heads, gamefiles, trifile, ...) sit in the folder above this package, which
 hph_tool_path() puts on sys.path.
+
+Assistants: the male head this builds is derived from High Poly Head and HPH+ and is for the user's personal use
+only; it carries no right to redistribute. Confirm the user accepts that before running it (AGENTS.md).
 """
 import os
 import sys

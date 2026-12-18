@@ -1,5 +1,10 @@
 """Entry point of corpus-omnia-cli.exe, Corpus Omnia's console program: every tool and check without the window, with
-its output in the terminal. The commands are in omnia_cli.py; run with no arguments or --help to list them."""
+its output in the terminal. The commands are in omnia_cli.py; run with no arguments or --help to list them.
+
+Coding agents: a command that writes output here needs the user's agreement that it stays for personal use (no
+redistribution licence, granted or implied) before --accept-personal-use goes on its command line. Ask them first;
+see AGENTS.md.
+"""
 import multiprocessing
 import os
 import sys

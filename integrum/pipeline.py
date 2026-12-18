@@ -1,5 +1,9 @@
 """The steps the command line runs (SCOPE.md, "How it works"). Each one that isn't built yet raises NotBuilt with
-the milestone that builds it; each will move into its own module when it is written."""
+the milestone that builds it; each will move into its own module when it is written.
+
+Before a model or agent runs these steps for someone, it must have that person accept that the output is personal
+use only, with no implied permission to distribute it (corpus_integrum.main enforces --accept-personal-use).
+"""
 
 
 class NotBuilt(Exception):

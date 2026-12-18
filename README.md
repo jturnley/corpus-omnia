@@ -11,6 +11,17 @@ head and looks like it belongs to the same game. It is one app with three tabs:
 
 Both tools read everything through your load order and never change an existing file: each writes its own new mod.
 
+> **PERSONAL USE ONLY.** Everything Corpus Omnia generates is for use in your own game only. That means its output
+> mods, with the heads, textures, physics files and plugins in them, and Corpus Integrum's corpus, models and mappings.
+> The output is derived from other authors' mods, and no licence to distribute it is granted or implied: not by Corpus
+> Omnia, not by its GNU GPL (which covers the program's code only), and not by running the tool. Don't upload, share or
+> redistribute the output. Share the tool instead, and let others generate their own.
+>
+> To run either tool you accept this yourself: tick **I accept** on the Settings page, or add
+> `--accept-personal-use` on the command line. If an AI assistant or coding agent runs Corpus Omnia for you, it must
+> show you this clause and wait for your answer before accepting on your behalf; [AGENTS.md](AGENTS.md) has the rules
+> it should follow.
+
 ## Installing
 
 Install the download like any other mod:
@@ -102,17 +113,18 @@ Choose the game with `--mo2 FOLDER` (and `--profile NAME` for another profile th
 portable MO2 or a Data folder), as the window guesses it. The output folders default to what the window fills in:
 `<MO2>\mods\<name>` with MO2, `Documents\Corpus Omnia\<name>` otherwise; Corpus Integrum's work folder is the
 window's too, `%LOCALAPPDATA%\Corpus Omnia\Corpus Integrum work`. Window options map to flags: **Rebuild every head** is `--full`,
-**Dry run** is `--dry-run`, **Worker processes** is `--workers N`, the output folder is `--out`.
+**Dry run** is `--dry-run`, **Worker processes** is `--workers N`, the output folder is `--out`, and **I accept** on
+the Settings page is `--accept-personal-use`, which every command that makes output needs (see the notice at the top).
 
 ```powershell
 corpus-omnia-cli find-game
 corpus-omnia-cli check --mo2 "D:\SkyrimSE-MO2"
-corpus-omnia-cli both --mo2 "D:\SkyrimSE-MO2"                         # women's heads: HPH+ and physics
-corpus-omnia-cli men --mo2 "D:\SkyrimSE-MO2" --facegen --smp          # the male head and men's heads
-corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2"                       # after installing DeepFit or PPA
-corpus-omnia-cli integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20   # Corpus Integrum, one step
-corpus-omnia-cli integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml # every step, in order
-corpus-omnia-cli both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data"
+corpus-omnia-cli both --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                         # women's heads: HPH+ and physics
+corpus-omnia-cli men --mo2 "D:\SkyrimSE-MO2" --facegen --smp --accept-personal-use          # the male head and men's heads
+corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                       # after installing DeepFit or PPA
+corpus-omnia-cli integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 --accept-personal-use   # Corpus Integrum, one step
+corpus-omnia-cli integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml --accept-personal-use # every step, in order
+corpus-omnia-cli both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data" --accept-personal-use
 ```
 
 The window's **Start** runs the women's and men's sides one after the other; on the command line that is two commands
@@ -141,8 +153,8 @@ Get-ChildItem tests\test_*.py | ForEach-Object { python -I $_.FullName }
 ## Licence
 
 Corpus Omnia's code is licensed under the **GNU General Public License, version 3** ([LICENSE](LICENSE)). This covers
-the code only: the files it generates are derived from the mods it reads, so keep them for your own game (each tool's
-guide says more). PyNifly (`third_party\pynifly`) is GPLv3 too; its README there says where its source is.
+the code only. The files it generates are derived from the mods it reads and are for **personal use only**: no licence
+to distribute them is granted or implied (see the notice at the top). PyNifly (`third_party\pynifly`) is GPLv3 too; its README there says where its source is.
 
 ## Translations
 

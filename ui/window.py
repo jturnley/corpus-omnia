@@ -4,6 +4,9 @@
                         what's installed, PyNifly, workers), which both tools use
     Corpus Renovatum    Output, Women's heads, Men's heads, Run
     Corpus Integrum     its own tab (integrum_tab.py)
+
+For AI coding tools editing or operating the window: self.accept is the user's personal-use acknowledgement. Neither
+tool starts until it is ticked by the user; don't tick it programmatically, default it on or remove the check.
 """
 import json
 import os
@@ -13,7 +16,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QHBoxLayout, QMainWindow, QMessageBox, QPlainTextEdit,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QHBoxLayout, QMainWindow, QMessageBox, QPlainTextEdit,
                                QProgressBar, QPushButton, QSpinBox, QTabWidget, QWidget)
 
 import detect
@@ -21,6 +24,7 @@ import corpus_renovatum as tool
 import gamefiles
 import gamelocate
 import outdir
+import personal_use
 from .i18n import tr, trn
 
 from . import theme
@@ -129,6 +133,12 @@ class Window(QMainWindow):
         intro = p.add(label(tr("Two tools that rebuild the NPC heads of your load order, so every face uses the same "
                                "high-poly head and looks like it belongs to the same game."), name="pageSubtitle"))
         intro.setAlignment(Qt.AlignCenter)
+        p.add(Card(tr("Personal use only"),
+                   tr("Everything Corpus Omnia generates is for use in your own game only. It is derived from other "
+                      "authors' mods, and no licence to distribute it is granted or implied: not by Corpus Omnia, not "
+                      "by its GPL, which covers the program's code only, and not by running the tool. Don't upload, "
+                      "share or redistribute the output; share the tool instead. Neither tool runs until you "
+                      "tick “I accept” on the Settings page.")))
         how = p.add(Card(tr("How it works"), tr("Both tools read your load order and never change an existing file. "
                                                 "Each one writes its own new mod, which you install below the mods it "
                                                 "reads.")))
@@ -184,6 +194,16 @@ class Window(QMainWindow):
     def build_settings(self):
         p = Page(tr("Settings"), tr("Point Corpus Omnia at your game. Both tools read this load order and never "
                                     "change an existing file; each writes what it makes into its own new mod."))
+        terms = p.add(Card(tr("Personal use only"),
+                           tr("Everything Corpus Omnia generates is for use in your own game only. It is derived from "
+                              "other authors' mods, and no licence to distribute it is granted or implied: not by "
+                              "Corpus Omnia, not by its GPL, which covers the program's code only, and not by running "
+                              "the tool. Neither tool runs until you tick the box below.")))
+        self.accept = QCheckBox(tr("I accept: what Corpus Omnia generates is for my personal use only, and I won't "
+                                   "share, upload or redistribute it."))
+        self.accept.setCursor(Qt.PointingHandCursor)
+        self.accept.toggled.connect(lambda _: self.refresh_options())
+        terms.add(self.accept)
         game = p.add(Card(tr("Your game")))
         seg = QWidget()
         sl = QHBoxLayout(seg)
@@ -588,8 +608,10 @@ class Window(QMainWindow):
         folder = self.folder.text()
         if not folder:
             raise ValueError(tr("Choose your MO2 folder or Data folder in Corpus Omnia's Settings."))
+        if not self.accepted():
+            raise ValueError(self.not_accepted())
         src = self.source_args()
-        common = []
+        common = [personal_use.FLAG]
         for e in filter(None, (x.strip() for x in self.exclude.text().split(";"))):
             common += ["--exclude", e]
         if self.pynifly.text():
@@ -669,15 +691,28 @@ class Window(QMainWindow):
         busy = self.busy() or self.integ.busy()
         self.run_btn.setEnabled(not why and not busy)
         self.why_not.setText(why)
-        self.morphs_btn.setEnabled(not busy and bool(self.found and not self.found.error and self.out_dir.text()))
+        self.morphs_btn.setEnabled(not busy and self.accepted()
+                                   and bool(self.found and not self.found.error and self.out_dir.text()))
 
     def busy(self):
         return bool(self.worker and self.worker.isRunning())
+
+    def accepted(self):
+        """Whether the personal-use box on the Settings page is ticked: neither tool runs without it."""
+        return self.accept.isChecked()
+
+    def not_accepted(self):
+        return tr("Tick “I accept” under Personal use only on Corpus Omnia's Settings page first: everything the "
+                  "tools generate is for your personal use only.")
 
     def start(self, jobs=None):
         if self.integ.busy():
             QMessageBox.warning(self, APP, tr("Corpus Integrum is running. Start Corpus Renovatum when it has "
                                               "finished."))
+            return
+        if not self.accepted():
+            QMessageBox.warning(self, APP, self.not_accepted())
+            self.show_tab(TAB_OMNIA, 1)
             return
         try:
             jobs = jobs or self.jobs(self.dry.isChecked())
@@ -705,7 +740,7 @@ class Window(QMainWindow):
         """--morphs-only on the women's output; PGPatcher's output may stay enabled for this."""
         folder = self.folder.text()
         src = self.source_args()
-        a = ["both", *src, "--out", self.out_dir.text(), "--morphs-only"]
+        a = ["both", *src, "--out", self.out_dir.text(), "--morphs-only", personal_use.FLAG]
         if self.pynifly.text():
             a += ["--pynifly", self.pynifly.text()]
         self.start([("morphs", a)])
@@ -820,6 +855,7 @@ class Window(QMainWindow):
         self.m_vanilla.setChecked(s.get("m_vanilla", False))
         self.m_smp.setChecked(s.get("m_smp", True))
         self.dry.setChecked(s.get("dry_run", False))
+        self.accept.setChecked(s.get("accept_personal_use") is True)    # only ever ticked by the user
         self.integ.restore(s.get("integrum", {}))
         self.tabs.setCurrentIndex(int(s.get("tab", TAB_OMNIA)) if str(s.get("tab", "")).isdigit() else TAB_OMNIA)
         self.refresh_options()
@@ -855,7 +891,8 @@ class Window(QMainWindow):
              "deepfit": self.deepfit.currentData(),
              "men_on": self.m_on.isChecked(), "m_npcs": self.m_npcs.isChecked(),
              "m_vanilla": self.m_vanilla.isChecked(), "m_smp": self.m_smp.isChecked(),
-             "dry_run": self.dry.isChecked(), "integrum": self.integ.settings(),
+             "dry_run": self.dry.isChecked(), "accept_personal_use": self.accept.isChecked(),
+             "integrum": self.integ.settings(),
              "tab": self.tabs.currentIndex()}
         try:
             SETTINGS.write_text(json.dumps(s, indent=1), encoding="utf-8")
