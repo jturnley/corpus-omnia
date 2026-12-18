@@ -173,6 +173,35 @@ def test_cli_still_takes_skqe_and_mapping_needs_a_game():
         assert "--skqe" in err.getvalue() and "--mo2" in err.getvalue()
 
 
+def test_paint_levels_from_tint_layers():
+    """Paint is read from the NPC's tint layers that use one of its race's paint masks, for its own sex; a traits
+    template's layers stand in for its own; no layers means the record can't tell."""
+    def mask(i, kind):
+        return sub(b"TINI", struct.pack("<H", i)) + sub(b"TINT", zs(f"m{i}.dds")) + sub(b"TINP", struct.pack("<H", kind))
+
+    def layers(*pairs):
+        return b"".join(sub(b"TINI", struct.pack("<H", i)) + sub(b"TINC", bytes(4)) + sub(b"TINV", struct.pack("<i", v))
+                        for i, v in pairs)
+
+    race = (sub(b"EDID", zs("NordRace")) + sub(b"MNAM", b"") + sub(b"FNAM", b"") + sub(b"NAM0", b"")
+            + sub(b"MNAM", b"") + mask(1, 2) + mask(5, 7)                 # men: paint is mask 5
+            + sub(b"FNAM", b"") + mask(1, 2) + mask(44, 7) + mask(45, 7))  # women: paint is 44 and 45
+    npcs = [
+        record(b"NPC_", 0x100, npc("Narri", True, 0x50) + layers((1, 80), (44, 0), (45, 0))),
+        record(b"NPC_", 0x101, npc("Warrior", True, 0x50) + layers((1, 80), (45, 60))),
+        record(b"NPC_", 0x102, npc("Man", False, 0x50) + layers((44, 90), (5, 10))),  # 44 isn't paint for men
+        record(b"NPC_", 0x103, npc("NoLayers", True, 0x50)),
+        record(b"NPC_", 0x104, npc("Copy", True, 0x50, template=0x101, traits=True) + layers((1, 50))),
+        record(b"NPC_", 0x105, npc("Loop", True, 0x50, template=0x105, traits=True)),
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        plugin(Path(d) / "S.esm", [], [group(b"RACE", [record(b"RACE", 0x50, race)]), group(b"NPC_", npcs)])
+        got = records.paint_levels([("S.esm", str(Path(d) / "S.esm"))],
+                                   [f"S.esm:000{i:03X}" for i in range(0x100, 0x106)] + ["S.esm:000999"], workers=1)
+    assert got == {"S.esm:000100": 0.0, "S.esm:000101": 0.6, "S.esm:000102": 0.1, "S.esm:000103": None,
+                   "S.esm:000104": 0.6, "S.esm:000105": None, "S.esm:000999": None}, got
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

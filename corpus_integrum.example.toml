@@ -16,6 +16,13 @@ min_group_size = 40
 [[mod]]
 name = "Modpocalypse NPCs v4"
 
+# A mod can give only women's (sex = "F") or only men's (sex = "M") faces, so men and women each take the style of
+# their own mods. A sex no entry gives faces of keeps the faces it has. Choose mods... sets this with its Women and
+# Men ticks.
+# [[mod]]
+# name = "Some Women's Overhaul"
+# sex = "F"
+
 # [[mod]]
 # name = "Women of Skyrim Refined"
 

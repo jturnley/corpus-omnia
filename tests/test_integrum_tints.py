@@ -96,6 +96,12 @@ def test_paint_is_told_from_makeup():
         _save(own, plain)
         got = tints.write_tint("S.esm:0A0009", own, pools["OrcRace_F"], Path(d) / "new.dds")
         assert got == (None, None, tints.PLAIN) and not (Path(d) / "new.dds").exists()
+        _save(Path(d) / "o0.dds", painted)
+        pools = {tints.PLAIN: [], tints.PAINTED: [("S.esm:000030", Path(d) / "o0.dds")]}
+        got = tints.write_tint("S.esm:0A0009", own, pools, Path(d) / "new.dds", kind=tints.PAINTED)
+        assert got[2] == tints.PAINTED and (Path(d) / "new.dds").is_file()  # the record's kind wins over the image
+    assert tints.record_kind(None) is None and tints.record_kind(0.0) == tints.PLAIN
+    assert tints.record_kind(tints.PAINT_LAYER) == tints.PAINTED and tints.record_kind(0.1) == tints.PLAIN
 
 
 def rec_kind(work, form):
@@ -300,6 +306,36 @@ def test_bake_tint_edge_cases_keep_heads_and_stay_incremental():
         finally:
             bk.bake_one, bk._game, bk.hph = real
 
+
+def test_eye_sockets_are_shaded_dark_on_the_own_skin_tone():
+    """The skin inside an eye socket (bake.eye_sockets) is marked in the tint by its UVs and shaded as a shadow of the
+    NPC's own skin tone; the rest keeps the donor's pattern."""
+    from integrum.bake import eye_sockets
+    own, donor = _tint((180, 150, 140), (120, 40, 40)), _tint((200, 200, 200), (90, 30, 30))
+    uvs = np.array([[0.30, 0.30], [0.40, 0.30], [0.35, 0.36], [0.7, 0.7], [0.9, 0.7], [0.8, 0.9]])
+    tris = np.array([[0, 1, 2], [3, 4, 5]])
+    m = tints.socket_mask(uvs, tris, np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0]), 256)
+    assert m[int(0.32 * 256), int(0.35 * 256)] > 0.95 and m[int(0.8 * 256), int(0.8 * 256)] < 0.01
+    img = tints.make_tint(own, donor, 256, m)
+    shade = np.array(tints.background(own)) * tints.SOCKET_SHADE
+    assert np.abs(img[int(0.32 * 256), int(0.35 * 256)] - shade).max() <= 2
+    plain = tints.make_tint(own, donor, 256)
+    assert np.array_equal(img[200:, 200:], plain[200:, 200:])          # away from the socket, unchanged
+    # a flat face at y = 0 with a shallow pit behind an eye: the pit's floor is socket, the face around it isn't
+    g = np.linspace(-2, 2, 21)
+    X, Z = np.meshgrid(g, g)
+    Y = np.where(X * X + Z * Z < 1.0, -0.35, 0.0)
+    H = np.c_[X.ravel(), Y.ravel(), Z.ravel()]
+    q = np.arange(21 * 21).reshape(21, 21)
+    T = np.concatenate([np.c_[q[:-1, :-1].ravel(), q[1:, :-1].ravel(), q[:-1, 1:].ravel()],
+                        np.c_[q[1:, :-1].ravel(), q[1:, 1:].ravel(), q[:-1, 1:].ravel()]])
+    t = np.linspace(0, 2 * np.pi, 13)[:-1]
+    ring = np.c_[np.cos(t) * 1.2, np.full(12, -0.2), np.sin(t) * 1.2]
+    eye = np.r_[ring, [[0.0, 0.1, 0.0]]]
+    etris = np.array([[12, i, (i + 1) % 12] for i in range(12)])
+    w = eye_sockets(H, T, [(eye + [0.01, 0, 0], etris)])
+    pit = (X.ravel() ** 2 + Z.ravel() ** 2 < 0.5)
+    assert w[pit].mean() > 0.5 and w[~pit & (np.abs(Y.ravel()) < 1e-9) & (X.ravel() ** 2 + Z.ravel() ** 2 > 2.0)].max() == 0
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

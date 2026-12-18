@@ -33,6 +33,7 @@ import incremental
 import npcs
 import outdir
 import progress
+import skintex
 import smpxml
 import trifile
 from i18n import tr, trn
@@ -71,16 +72,23 @@ def _init(pynifly_dir, predator, hphp_nif, vanilla_nif=None, cotr=()):
             W["topos"].append(fit.topology)
 
 
+def head_textures(nif, head):
+    """{slot: path} of the head shape's skin texture slots (skintex.SLOTS), as JSON keeps them (string keys)."""
+    got = {str(s): heads._read_slot(nif, head, s) for s in skintex.SLOTS}
+    return {s: t for s, t in got.items() if t}
+
+
 def _classify(item):
     key, path = item
     try:
         nif = heads.pynifly.NifFile(str(path))
         head, topo = heads.find_head(nif, W["topos"])
         r = {"key": key, "shapes": [s.name for s in nif.shapes], "head": None, "kind": None,
-             "smp": heads.smp_strings(nif), "uv": "", "odd_bones": []}
+             "smp": heads.smp_strings(nif), "uv": "", "odd_bones": [], "tex": {}}
         if head is not None:
             r.update(head=head.name, kind=topo.name, uv=f"{topo.uv_diff(head):.4f}",
-                     odd_bones=sorted(set(head.bone_names) - set(W["hph"].bones)))
+                     odd_bones=sorted(set(head.bone_names) - set(W["hph"].bones)),
+                     tex=head_textures(nif, head))
             if getattr(topo, "fit", None):
                 r["gap"] = topo.fit.head_gap(head)
         return r
@@ -89,7 +97,7 @@ def _classify(item):
 
 
 def _process(task):
-    key, action, src, dst, base, van, smp_string = task
+    key, action, src, dst, base, van, smp_string, textures = task
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -100,6 +108,7 @@ def _process(task):
             if fit:
                 topo = fit.topology_for(head)
             heads.add_smp(nif, head, topo, smp_string=smp_string)
+            heads.set_textures(nif, head, textures)
             nif.filepath = str(dst)
             nif.save()
             probs = heads.verify(dst, topo, smp=True, smp_string=smp_string)
@@ -108,9 +117,10 @@ def _process(task):
             smp_string = smp_string if smp else None
             if van:
                 heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, vfit=W["vfit"],
-                                      rename=van["rename"], conform=van["conform"], smp_string=smp_string)
+                                      rename=van["rename"], conform=van["conform"], smp_string=smp_string,
+                                      textures=textures)
             else:
-                heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, smp_string=smp_string)
+                heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, smp_string=smp_string, textures=textures)
             probs = heads.verify(dst, W["hp"].topology, smp=smp, smp_string=smp_string)
         if probs:
             raise ValueError("verify: " + "; ".join(probs))
@@ -553,7 +563,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         info, todo = {}, []
         for k, p in sorted(source.items()):
             r = reuse.info(k, stamps.get(k)) if reuse else None
-            if r is None:
+            if r is None or ("head" in r and r["head"] and "tex" not in r):     # cached before textures were read
                 todo.append((k, p))
                 continue
             info[k] = r
@@ -687,6 +697,12 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             van = plan_vanilla(g, info, action, reason, vanilla, hp_recs)
             vanilla &= set(van)
 
+        # ---- skin textures the heads name but nothing installs: take the NPC's own (skintex.py)
+        fixes = skintex.plan({k: {int(s): t for s, t in (info[k].get("tex") or {}).items()}
+                              for k, v in action.items() if v},
+                             _facegen_npc, skintex.Installed(g), lambda: skintex.Records(g.plugins, a.workers))
+        say_skin_fixes(fixes)
+
         # ---- process, then fall back any head part group with a failure
         results, fps = {}, {}
         pending = [k for k, v in action.items() if v]
@@ -695,13 +711,17 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             tasks = [(k, action[k], str(source[k]), str(out / k),
                       van[k]["base"] if k in van else base.get(info[k]["head"].lower()),
                       {"rename": van[k]["rename"], "conform": van[k]["conform"]} if k in van else None,
-                      merged_pointer(hair[k]) if k in hair else None)
+                      merged_pointer(hair[k]) if k in hair else None,
+                      fixes[k]["textures"] or None if k in fixes else None)
                      for k in pending]
             # a head made from the same inputs last run is put back instead of being converted again
             kept, tasks_run = [], []
             for t in tasks:
                 k = t[0]
-                fps[k] = incremental.task_fingerprint(stamps.get(k), t[1], t[4], (t[5], t[6]) if t[6] else t[5])
+                extra = (t[5], t[6]) if t[6] else t[5]
+                if t[7]:
+                    extra = (extra, sorted(t[7].items()))
+                fps[k] = incremental.task_fingerprint(stamps.get(k), t[1], t[4], extra)
                 if reuse and k in stamps and reuse.take(k, fps[k]):
                     kept.append((k, "ok", KEPT))
                 else:
@@ -780,6 +800,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         act = action.get(k)
         status, detail = results.get(k, ("planned" if act and a.dry_run else ("ok" if act else "skipped"),
                                           reason.get(k, "")))
+        if act and k in fixes and status in ("ok", "planned"):
+            detail = "; ".join(x for x in (detail, skintex.detail(fixes[k])) if x)
         rows.append({"file": k, "source": origin[k], "head_shape": r.get("head") or "", "kind": r.get("kind") or "",
                      "action": act or "", "status": status, "detail": detail or reason.get(k, ""),
                      "uv_diff": r.get("uv", "")})
@@ -818,6 +840,23 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                   "With Vortex, {n} files that a left-out mod deployed are also in several other mods, and no "
                   "deployment showed which of them wins, so the first by name was read. For an exact result, "
                   "disable that mod in Vortex, deploy, and run again.", len(g.ambiguous)).format(n=len(g.ambiguous)))
+
+
+def say_skin_fixes(fixes, out=print):
+    """Say (through `out`) how many heads name face skin textures that aren't installed, and what was done about it.
+    The men's side calls this too."""
+    fixed = sum(1 for f in fixes.values() if f["textures"])
+    unfixed = sum(1 for f in fixes.values() if f["unfixed"])
+    if fixed:
+        out(trn("{n} head names face skin textures that aren't installed, so it gets its NPC's own head textures "
+                  "instead (the report names them).",
+                  "{n} heads name face skin textures that aren't installed, so they get their NPCs' own head textures "
+                  "instead (the report names them).", fixed).format(n=fixed))
+    if unfixed:
+        out(trn("{n} head names face skin textures that aren't installed, and its NPC's head textures aren't "
+                  "installed either, so it keeps naming them (the report lists them).",
+                  "{n} heads name face skin textures that aren't installed, and their NPCs' head textures aren't "
+                  "installed either, so they keep naming them (the report lists them).", unfixed).format(n=unfixed))
 
 
 def say_data_install(out, data):

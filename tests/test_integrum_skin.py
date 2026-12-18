@@ -29,6 +29,40 @@ def test_the_largest_contributor_and_one_named():
     assert skin.contributor({}, skin.LARGEST) is None
 
 
+def test_each_sex_follows_its_own_mod():
+    """With women from one mod and men from another, largest picks each sex's own; the report and INI name both."""
+    import io
+    from contextlib import redirect_stdout
+    import integrum.bake as bk
+    heads = {"Women": [("Skyrim.esm:000001", "NordRace", "F", "a.nif")] * 3,
+             "Men": [("Skyrim.esm:000002", "NordRace", "M", "b.nif")] * 2,
+             "Both": [("Skyrim.esm:000003", "NordRace", "F", "c.nif"), ("Skyrim.esm:000004", "NordRace", "M", "d.nif")]}
+    real = skin.corpus_heads, skin.plan, skin.rsv_ignored
+    seen = []
+    skin.corpus_heads = lambda d: heads
+    skin.plan = lambda rows, *a, **k: seen.append(sorted({r[0] for r in rows})) or {}
+    import integrum.records as records
+    real_rec = records.load_npcs, records.skin_armor_slots
+    records.load_npcs, records.skin_armor_slots = (lambda g, w=None: {}), (lambda *a: {})
+    try:
+        g = SimpleNamespace(plugins=[])
+        args = SimpleNamespace(workers=1)
+        mods, *_ = bk._skin_plan(args, Path("."), g, skin.LARGEST)
+        assert mods == {"F": "Women", "M": "Men"} and seen[-1] == ["Skyrim.esm:000001", "Skyrim.esm:000002"]
+        mods, *_ = bk._skin_plan(args, Path("."), g, "women")
+        assert mods == {"F": "Women"}
+    finally:
+        skin.corpus_heads, skin.plan, skin.rsv_ignored = real
+        records.load_npcs, records.skin_armor_slots = real_rec
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        skin.report({}, {"F": "Women", "M": "Men"}, False, "x.ini")
+    assert "Women's heads follow the skin of Women." in buf.getvalue() and "Men's heads" in buf.getvalue()
+    assert "Women and Men" in skin.ini_text({"F": "Women", "M": "Men"}, [("Skyrim.esm:000001", "Skyrim.esm:000800")],
+                                            False) or "Men and Women" in skin.ini_text(
+        {"F": "Women", "M": "Men"}, [("Skyrim.esm:000001", "Skyrim.esm:000800")], False)
+
+
 def test_corpus_heads_needs_a_corpus_that_records_files():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)

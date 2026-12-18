@@ -466,6 +466,12 @@ def _read_slot(nif, shape, layer):
     return buf.value.decode("utf-8")
 
 
+def set_textures(nif, shape, textures):
+    """Point texture slots of `shape` in `nif` at new files: `textures`, {slot: path}."""
+    for layer, t in sorted((textures or {}).items()):
+        nifly.setShaderTextureSlot(nif._handle, shape._handle, layer, t.encode("utf-8"))
+
+
 def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=None, weights=None, s2b=None,
                partitions=None, partition_tris=None, frame=None, textures=None):
     """Recreate shape `src` in `dst`, optionally with new geometry and skinning. Keeps block
@@ -563,9 +569,10 @@ def _to_model(t, verts):
 
 
 def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit: "VanillaFit" = None,
-                    rename=None, conform=(), smp_string=None):
+                    rename=None, conform=(), smp_string=None, textures=None):
     """Write a copy of FaceGen nif `src_path` with its HPH head (or vanilla head, with
     `vfit`) replaced by HPH+ (sculpt carried over), with SMP skinning if `smp`.
+    `textures`, {slot: path}, replaces those texture slots of the head (skintex.py).
     `rename` renames the head shape (it must match the NPC's head part editor ID);
     shapes named in `conform` are moved with the skin under them. A head whose hair has its own SMP config keeps it
     without `smp`; with `smp` it needs `smp_string`, a config holding both (see smpxml.merge_hair), which replaces the
@@ -621,7 +628,7 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
                 w, x = hp.native_w, {b: head.get_shape_skin_to_bone(b) for b in hp.native_w}
             new = copy_shape(dst, s, made[s.parent.name], verts=verts, tris=hp.tris, uvs=hp.uvs, normals=normals,
                              weights=w, s2b=x, partitions=hp.partitions, partition_tris=hp.partition_tris,
-                             frame=frame)
+                             frame=frame, textures=textures)
             if rename:
                 new.name = rename
         elif vfit and s.name.lower() in conform and _bone_xf(s) is not None:

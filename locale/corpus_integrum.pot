@@ -91,7 +91,11 @@ msgstr ""
 msgid "Take these mods out of the corpus list."
 msgstr ""
 
-#: corpus_integrum.py:137
+#: corpus_integrum.py:121
+msgid "With --add or --add-matching: the mods give only women's (F) or only men's (M) faces, or both. Mods already in the list change to this too. Without it, new mods give both and listed mods keep theirs."
+msgstr ""
+
+#: corpus_integrum.py:140
 msgid "--skqe is no longer needed and is ignored: the NPC records are read from the plugins directly."
 msgstr ""
 
@@ -115,11 +119,11 @@ msgstr ""
 msgid "How many heads to work on at once. The default is every logical CPU but two, so the system stays responsive; 1 does everything in this process."
 msgstr ""
 
-#: corpus_integrum.py:148
+#: corpus_integrum.py:151
 msgid "Choose the game to read: --mo2 with Mod Organizer 2, or --data with Vortex or no mod manager."
 msgstr ""
 
-#: corpus_integrum.py:152
+#: corpus_integrum.py:155
 msgid "This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla head, each as a folder (kind = \"folder\" with its path)."
 msgstr ""
 
@@ -191,143 +195,143 @@ msgstr ""
 msgid "The share of the corpus's variation the model keeps."
 msgstr ""
 
-#: corpus_integrum.py:142
+#: corpus_integrum.py:145
 msgid "The output mod goes to {folder} (--out chooses another folder)."
 msgstr ""
 
-#: corpus_integrum.py:157
+#: corpus_integrum.py:160
 msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
 msgstr ""
 
-#: integrum/bake.py:688
+#: integrum/bake.py:743
 msgid "Baking heads"
 msgstr ""
 
-#: integrum/bake.py:560
+#: integrum/bake.py:612
 msgid "Choosing a skin needs the corpus: run the corpus step first."
 msgstr ""
 
-#: integrum/bake.py:562
+#: integrum/bake.py:614
 msgid "The corpus was made by an older version, which didn't record each head's file. Run the corpus step again, then bake."
 msgstr ""
 
-#: integrum/bake.py:717
+#: integrum/bake.py:772
 msgid "Baked {n} head into {out}."
 msgid_plural "Baked {n} heads into {out}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:456
+#: integrum/bake.py:505
 msgid "Reading the corpus's face tints"
 msgstr ""
 
-#: integrum/bake.py:519
+#: integrum/bake.py:569
 msgid "{n} NPC got a face tint in the corpus's style, on its own skin tone."
 msgid_plural "{n} NPCs got face tints in the corpus's style, on their own skin tones."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:523
+#: integrum/bake.py:573
 msgid "{n} vampire keeps its own face tint."
 msgid_plural "{n} vampires keep their own face tints."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:526
+#: integrum/bake.py:576
 msgid "{n} NPC keeps its own face tint: the corpus has no tints for its race and sex."
 msgid_plural "{n} NPCs keep their own face tints: the corpus has no tints for their race and sex."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:530
+#: integrum/bake.py:580
 msgid "{n} NPC keeps its own face tint: the corpus has no plain tints for its race and sex, and it isn't given another's paint."
 msgid_plural "{n} NPCs keep their own face tints: the corpus has no plain tints for their race and sex, and they aren't given another's paint."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:536
+#: integrum/bake.py:586
 msgid "{n} NPC keeps its own face tint, since its new one couldn't be made; see bake.json."
 msgid_plural "{n} NPCs keep their own face tints, since their new ones couldn't be made; see bake.json."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:540
+#: integrum/bake.py:590
 msgid "{n} corpus face tint couldn't be read, so no NPC takes it."
 msgid_plural "{n} corpus face tints couldn't be read, so no NPC takes them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:544
+#: integrum/bake.py:594
 msgid "{n} NPC has no face tint to keep the skin tone of, so it gets none."
 msgid_plural "{n} NPCs have no face tint to keep the skin tone of, so they get none."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:566
+#: integrum/bake.py:620
 msgid "{mod} gave the corpus no heads. Name a corpus mod, or use largest for the one with the most heads."
 msgstr ""
 
-#: integrum/bake.py:596
+#: integrum/bake.py:651
 msgid "Left {file} in place: it changed after the bake that wrote it. Delete it to have bake write it again."
 msgstr ""
 
-#: integrum/bake.py:720
+#: integrum/bake.py:775
 msgid "{n} of them was kept from the last bake, since nothing it is made from changed."
 msgid_plural "{n} of them were kept from the last bake, since nothing they are made from changed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:728
+#: integrum/bake.py:783
 msgid "Deleted {n} head an earlier run baked for an NPC that is no longer a target."
 msgid_plural "Deleted {n} heads an earlier run baked for NPCs that are no longer targets."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:732
+#: integrum/bake.py:787
 msgid "Deleted {n} face tint an earlier run made that this one doesn't."
 msgid_plural "Deleted {n} face tints earlier runs made that this one doesn't."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:739
+#: integrum/bake.py:794
 msgid "Couldn't delete {n} face tint an earlier run made (it may be open in another program); the next bake tries again."
 msgid_plural "Couldn't delete {n} face tints earlier runs made (they may be open in another program); the next bake tries again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:744
+#: integrum/bake.py:799
 msgid "Left {n} face tint an earlier run made in place, since it changed after that run."
 msgid_plural "Left {n} face tints earlier runs made in place, since they changed after that run."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:749
+#: integrum/bake.py:804
 msgid "Couldn't delete {n} head an earlier run baked (it may be open in another program); the next bake tries again."
 msgid_plural "Couldn't delete {n} heads an earlier run baked (they may be open in another program); the next bake tries again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:754
+#: integrum/bake.py:809
 msgid "Left {n} head an earlier run baked in place, since it changed after that run."
 msgid_plural "Left {n} heads an earlier run baked in place, since they changed after that run."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:763
+#: integrum/bake.py:818
 msgid "{out} already held other files, so it isn't marked as Corpus Integrum's output: survey counts its heads as another mod's. Bake into a folder of its own."
 msgstr ""
 
-#: integrum/bake.py:766
+#: integrum/bake.py:821
 msgid "The last bake wrote to {old}; its heads there are left as they are."
 msgstr ""
 
-#: integrum/bake.py:768
+#: integrum/bake.py:823
 msgid "{n} head failed; see bake.json."
 msgid_plural "{n} heads failed; see bake.json."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:593
+#: integrum/bake.py:648
 msgid "Left {file} in place: it changed after the bake that wrote it."
 msgstr ""
 
@@ -351,179 +355,197 @@ msgstr[1] ""
 msgid "No problems found. Review the sheets in {folder}."
 msgstr ""
 
-#: integrum/corpus.py:33 integrum/survey.py:25 integrum/vanilla.py:100
+#: integrum/corpus.py:35 integrum/survey.py:25 integrum/vanilla.py:100
 msgid "no winning NPC record"
 msgstr ""
 
-#: integrum/corpus.py:34 integrum/vanilla.py:101
+#: integrum/corpus.py:36 integrum/vanilla.py:101
 msgid "a child, or no race"
 msgstr ""
 
-#: integrum/corpus.py:35
+#: integrum/corpus.py:37
 msgid "no head shape in the file"
 msgstr ""
 
-#: integrum/corpus.py:36
+#: integrum/corpus.py:38
 msgid "a rotated head shape"
 msgstr ""
 
-#: integrum/corpus.py:37
+#: integrum/corpus.py:39
 msgid "the pack has no head file for its clone"
 msgstr ""
 
-#: integrum/corpus.py:38
+#: integrum/corpus.py:40
 msgid "not on High Poly Head's layout"
 msgstr ""
 
-#: integrum/corpus.py:39 integrum/vanilla.py:102
+#: integrum/corpus.py:41 integrum/vanilla.py:102
 msgid "not on the vanilla human head (beast races and custom heads)"
 msgstr ""
 
-#: integrum/corpus.py:40 integrum/vanilla.py:103
+#: integrum/corpus.py:42 integrum/vanilla.py:103
 msgid "head not skinned to the head bone"
 msgstr ""
 
-#: integrum/corpus.py:41
+#: integrum/corpus.py:43
 msgid "the same NPC twice from one source"
 msgstr ""
 
-#: integrum/corpus.py:42
+#: integrum/corpus.py:44
 msgid "an earlier source already has this NPC"
 msgstr ""
 
-#: integrum/corpus.py:43
+#: integrum/corpus.py:45
+msgid "its source gives faces of the other sex only"
+msgstr ""
+
+#: integrum/corpus.py:46
 msgid "not on the COtR head"
 msgstr ""
 
-#: integrum/corpus.py:44
+#: integrum/corpus.py:47
 msgid "a rotated head shape on the COtR head"
 msgstr ""
 
-#: integrum/corpus.py:45
+#: integrum/corpus.py:48
 msgid "the COtR head lies too far from HPH+ to carry a face across"
 msgstr ""
 
-#: integrum/corpus.py:396 integrum/mapstep.py:123 integrum/survey.py:123 integrum/vanilla.py:151
+#: integrum/corpus.py:422 integrum/mapstep.py:123 integrum/survey.py:126 integrum/vanilla.py:151
 msgid "Reading NPC records from the plugins."
 msgstr ""
 
-#: integrum/corpus.py:297
+#: integrum/corpus.py:67
+msgid "{file}: {mod} has sex = {value}; it must be \"F\" (women's faces only) or \"M\" (men's faces only), or left out for both."
+msgstr ""
+
+#: integrum/corpus.py:321
 msgid "Reading heads"
 msgstr ""
 
-#: integrum/corpus.py:95
+#: integrum/corpus.py:116
 msgid "{file}: each entry of [related] must be a list of race EditorIDs, for example human = [\"NordRace\", \"ImperialRace\", \"BretonRace\"]."
 msgstr ""
 
-#: integrum/corpus.py:99
+#: integrum/corpus.py:120
 msgid "{file}: min_group_size must be a whole number of {min} or more."
 msgstr ""
 
-#: integrum/corpus.py:280
+#: integrum/corpus.py:301
 msgid "{mod}: {n} head to read."
 msgid_plural "{mod}: {n} heads to read."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:404
+#: integrum/corpus.py:430
 msgid "The corpus hasn't changed since the last run, so its heads are taken from {folder} as they are."
 msgstr ""
 
-#: integrum/corpus.py:436
+#: integrum/corpus.py:462
 msgid "{group}: {n} head."
 msgid_plural "{group}: {n} heads."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:438 integrum/vanilla.py:211
+#: integrum/corpus.py:464 integrum/vanilla.py:211
 msgid "Skipped {n} head: {reason}."
 msgid_plural "Skipped {n} heads: {reason}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:90
+#: integrum/corpus.py:111
 msgid "{file} can't be read as a corpus list ({error})."
 msgstr ""
 
-#: integrum/corpus.py:110
+#: integrum/corpus.py:131
 msgid "--min-group-size must be {min} or more."
 msgstr ""
 
-#: integrum/corpuslist.py:51
+#: integrum/corpuslist.py:52
 msgid "{path} can't be used as a corpus list: its mod entries aren't [[mod]] tables."
 msgstr ""
 
-#: integrum/corpuslist.py:52
+#: integrum/corpuslist.py:53
 msgid "{path} can't be used as a corpus list: a [[mod]] entry has no name."
 msgstr ""
 
-#: integrum/corpuslist.py:53
+#: integrum/corpuslist.py:54
 msgid "{path} can't be used as a corpus list: it isn't saved as UTF-8 text."
 msgstr ""
 
-#: integrum/corpuslist.py:54
+#: integrum/corpuslist.py:55
 msgid "{path} can't be used as a corpus list: it isn't valid TOML ({detail})."
 msgstr ""
 
-#: integrum/corpuslist.py:55
+#: integrum/corpuslist.py:56
 msgid "{path} wasn't changed: it couldn't be edited safely. Add or remove its [[mod]] entries by hand."
 msgstr ""
 
-#: integrum/corpuslist.py:57
+#: integrum/corpuslist.py:58
 msgid "{path} couldn't be saved ({detail})."
 msgstr ""
 
-#: integrum/corpuslist.py:286
+#: integrum/corpuslist.py:327
 msgid "{mod} (not installed)"
 msgstr ""
 
-#: integrum/corpuslist.py:288
+#: integrum/corpuslist.py:329
 msgid "{mod} (disabled in this profile)"
 msgstr ""
 
-#: integrum/corpuslist.py:290
+#: integrum/corpuslist.py:331
 msgid "{mod} ({n} face)"
 msgid_plural "{mod} ({n} faces)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:344
+#: integrum/corpuslist.py:391
 msgid "Not in the corpus list, so not removed: {mods}"
 msgstr ""
 
-#: integrum/corpuslist.py:352
+#: integrum/corpuslist.py:400
 msgid "{path} already lists these mods, so it wasn't changed."
 msgstr ""
 
-#: integrum/corpuslist.py:357
+#: integrum/corpuslist.py:407
 msgid "{path} now lists {n} mod."
 msgid_plural "{path} now lists {n} mods."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:326
+#: integrum/corpuslist.py:370
+msgid "[F] marks a mod that gives only women's faces, [M] only men's."
+msgstr ""
+
+#: integrum/corpuslist.py:379
+msgid "{mod} isn't one of your mods. Check its name with the mods command (it must match MO2's left pane or Vortex's staging folder)."
+msgstr ""
+
+#: integrum/corpuslist.py:368
 msgid "{path} lists {n} mod, marked [x]."
 msgid_plural "{path} lists {n} mods, marked [x]."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:335
-msgid "{mod} isn't one of your mods. Check its name with the mods command (it must match MO2's left pane or Vortex's staging folder)."
-msgstr ""
-
-#: integrum/corpuslist.py:326
+#: integrum/corpuslist.py:368
 msgid "{n} mod shown."
 msgid_plural "{n} mods shown."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:356
+#: integrum/corpuslist.py:404
 msgid "{n} mod removed."
 msgid_plural "{n} mods removed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:355
+#: integrum/corpuslist.py:405
+msgid "Changed whose faces {n} mod gives."
+msgid_plural "Changed whose faces {n} mods give."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/corpuslist.py:403
 msgid "{n} mod added."
 msgid_plural "{n} mods added."
 msgstr[0] ""
@@ -777,63 +799,71 @@ msgstr ""
 msgid "rest of the head"
 msgstr ""
 
-#: integrum/skin.py:271
-msgid "The heads follow the skin of {mod}."
-msgstr ""
-
-#: integrum/skin.py:279
+#: integrum/skin.py:292
 msgid "Racial Skin Variance is active: this NPC gets its RSVignore keyword, so it leaves the skin alone."
 msgid_plural "Racial Skin Variance is active: these NPCs get its RSVignore keyword, so it leaves their skin alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:288
+#: integrum/skin.py:301
 msgid "Racial Skin Variance is active and gives it its race's skin and head textures in game."
 msgid_plural "Racial Skin Variance is active and gives them their race's skin and head textures in game."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:274
+#: integrum/skin.py:279
+msgid "The heads follow the skin of {mod}."
+msgstr ""
+
+#: integrum/skin.py:287
 msgid "{n} NPC gets its head textures and body skin."
 msgid_plural "{n} NPCs get its head textures and body skin."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:276
+#: integrum/skin.py:289
 msgid "Its body skin is set in {file}, which needs SkyPatcher."
 msgid_plural "Their body skin is set in {file}, which needs SkyPatcher."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:285
+#: integrum/skin.py:298
 msgid "{n} NPC wears its race's own skin, as that mod's NPCs do: nothing to change."
 msgid_plural "{n} NPCs wear their race's own skin, as that mod's NPCs do: nothing to change."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:293
+#: integrum/skin.py:306
 msgid "{n} NPC of a vampire race keeps its race's skin and head textures."
 msgid_plural "{n} NPCs of vampire races keep their races' skin and head textures."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:297
+#: integrum/skin.py:310
 msgid "{n} NPC keeps the skin armor it wears, which may carry hair, a wig or a body of its own."
 msgid_plural "{n} NPCs keep the skin armors they wear, which may carry hair, wigs or bodies of their own."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:302
+#: integrum/skin.py:315
 msgid "{n} NPC keeps its skin: that mod has no heads of its race and sex with a skin other NPCs can wear."
 msgid_plural "{n} NPCs keep their skin: that mod has no heads of their race and sex with a skin other NPCs can wear."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/skin.py:308
+#: integrum/skin.py:321
 msgid "{n} NPC keeps its skin: none of that mod's heads with the skin could be read."
 msgid_plural "{n} NPCs keep their skin: none of that mod's heads with the skin could be read."
 msgstr[0] ""
 msgstr[1] ""
+
+#: integrum/skin.py:282
+msgid "Women's heads follow the skin of {mod}."
+msgstr ""
+
+#: integrum/skin.py:284
+msgid "Men's heads follow the skin of {mod}."
+msgstr ""
 
 #: integrum/survey.py:26
 msgid "a child"
@@ -856,32 +886,36 @@ msgid "no mapping for its race and sex yet"
 msgstr ""
 
 #: integrum/survey.py:31
+msgid "no corpus mod gives faces of its sex"
+msgstr ""
+
+#: integrum/survey.py:32
 msgid "another mod's head wins in the load order"
 msgstr ""
 
-#: integrum/survey.py:156
+#: integrum/survey.py:159
 msgid "{n} target NPC."
 msgid_plural "{n} target NPCs."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/survey.py:159
+#: integrum/survey.py:162
 msgid "{n} of them is of a vampire race: it gets a new face of its living race, made gaunt."
 msgid_plural "{n} of them are of vampire races: they get new faces of their living races, made gaunt."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/survey.py:163
+#: integrum/survey.py:166
 msgid "Not a target, {n} head: {reason}."
 msgid_plural "Not targets, {n} heads: {reason}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/survey.py:166
+#: integrum/survey.py:169
 msgid "After installing the new heads, run again the tool that builds {mods}: it copies these heads and must copy the new ones."
 msgstr ""
 
-#: integrum/survey.py:44
+#: integrum/survey.py:45
 msgid "{file} isn't in Corpus Renovatum's output; run that side of the tool first."
 msgstr ""
 

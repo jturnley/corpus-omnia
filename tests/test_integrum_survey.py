@@ -47,7 +47,7 @@ def test_filters():
         unmeasured = candidates(d, npcs, {"NordRace_M": "Men"})
         unmapped = candidates(d, npcs, {}, vampires=True)
     assert "skip" not in on[0] and on[0]["group"] == "NordRace_M" and on[0]["vampire"], on
-    assert unmeasured[0]["skip"] == "no vampire look" and unmapped[0]["skip"] == "no mapping for the group"
+    assert unmeasured[0]["skip"] == "no vampire look" and unmapped[0]["skip"] == "no corpus for the sex"
     assert "vampire" not in next(t for t in out if "skip" not in t)
     plain = next(t for t in out if "skip" not in t)
     assert plain["group"] == "NordRace_F" and plain["weight"] == 40.0

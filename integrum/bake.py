@@ -180,6 +180,50 @@ def fit_eye(pts, old_surface, new_surface, start):
     return start + (off * (EYE_MAX_FIT / n) if n > EYE_MAX_FIT else off)
 
 
+SOCKET_RES = 0.02        # the grid the eyes' outline is drawn on, in head units
+SOCKET_DEPTH = 0.05      # skin up to this far in front of the eyeball's surface still counts as behind it
+SOCKET_FACING = 0.0      # socket skin faces the eye's centre: the cosine between its normal and the way out from there
+
+
+def eye_sockets(head, tris, eyes):
+    """Per head vertex, 1 for the skin inside an eye socket, else 0: the skin within an eye's outline seen from the
+    front that lies behind that eye's surface (or less than SOCKET_DEPTH in front of it), facing in towards the eye's
+    centre (lids, temples and the skin over the eye face away from it), and no further back than the eye. All in the
+    head bone's frame (+y forward); `eyes`: [(points, tris)] of the eye shapes, after bake moved them."""
+    from scipy import ndimage
+    from .render import _normals, rasterize
+    H = np.asarray(head, dtype=float)
+    T = np.asarray(tris, dtype=np.int64)
+    out = np.zeros(len(H))
+    if not eyes:
+        return out
+    E = np.concatenate([np.asarray(p, dtype=float) for p, _ in eyes])
+    offs = np.cumsum([0] + [len(p) for p, _ in eyes])
+    ET = np.concatenate([np.asarray(t, dtype=np.int64) + o for (_, t), o in zip(eyes, offs)])
+    N = _normals(H, T)
+    for side in (E[:, 0] < 0, E[:, 0] >= 0):
+        if not side.any():
+            continue
+        P = E[side]
+        keep = side[ET].all(axis=1)
+        idx = np.full(len(E), -1)
+        idx[np.flatnonzero(side)] = np.arange(side.sum())
+        PT = idx[ET[keep]]
+        lo = P[:, [0, 2]].min(0) - SOCKET_RES
+        n = int(np.ceil((P[:, [0, 2]].max(0) - lo).max() / SOCKET_RES)) + 2
+        front, hit = rasterize((P[:, 0] - lo[0]) / SOCKET_RES, (P[:, 2] - lo[1]) / SOCKET_RES, P[:, 1], P[:, 1], PT, n)
+        hit = ndimage.binary_closing(hit)                    # cracks between the eye's pieces
+        gx = np.rint((H[:, 0] - lo[0]) / SOCKET_RES).astype(int)
+        gz = np.rint((H[:, 2] - lo[1]) / SOCKET_RES).astype(int)
+        on = (gx >= 0) & (gx < n) & (gz >= 0) & (gz < n)
+        inside = np.zeros(len(H), dtype=bool)
+        inside[on] = hit[gz[on], gx[on]] & (H[on, 1] < front[gz[on], gx[on]] + SOCKET_DEPTH)
+        d = H - P.mean(axis=0)
+        facing = (N * d).sum(axis=1) / np.maximum(np.linalg.norm(d, axis=1), 1e-9)
+        out[inside & (facing < SOCKET_FACING) & (H[:, 1] > P[:, 1].min() - 0.2)] = 1.0
+    return out
+
+
 def _is_rigid(name):
     n = name.lower()
     return any(k in n for k in RIGID) and not any(k in n for k in NOT_RIGID)
@@ -222,7 +266,7 @@ def bake_one(src, dst, new_verts, textures=None):
     for nid, n in sorted(nif.node_ids.items()):
         if nid and type(n) is P.NiNode:
             made[n.name] = out.add_node(n.name, n.transform, made[n.parent.name])
-    moves, lifts = {}, {}
+    moves, lifts, eyes = {}, {}, []
     surface = Surface(new, T)
     eye_shift, eye_pts = _eye_shifts(nif, hx, heads, old, new, T, surface)
     new, lid_fix = pin_lids(old, new, eye_pts, eye_shift)
@@ -246,6 +290,7 @@ def bake_one(src, dst, new_verts, textures=None):
                 left = pts[:, 0] < 0
                 moved[left] += eye_shift[0]
                 moved[~left] += eye_shift[1]
+            eyes.append((hx.to_bone(moved), np.asarray(s.tris, dtype=np.int64)))
         elif _is_rigid(s.name):
             off = skin_offsets(pts, old, new, T, RIGID_RADIUS)
             w = np.linalg.norm(off, axis=1) > 0
@@ -263,24 +308,29 @@ def bake_one(src, dst, new_verts, textures=None):
     for name, value in root_extra:
         P.NiStringExtraData.New(out, name=name, string_value=value, parent=out.rootNode)
     out.save()
+    socket = None
+    if hx is not None and eyes and getattr(head, "uvs", None) is not None and len(head.uvs) == len(new):
+        socket = (np.asarray(head.uvs, dtype=float), T, eye_sockets(hx.to_bone(new), T, eyes))
     return {"head": head.name, "head_move": float(np.linalg.norm(new - old, axis=1).max()), "neck_fix": neck_fix,
             "lid_fix": lid_fix,
-            "parts": moves, "lifted": lifts}
+            "parts": moves, "lifted": lifts, "_socket": socket}
 
 
 def _bake_task(task):
     """One head for run(); runs in a worker. Returns the bake.json entry. `tint`: (the NPC's own tint, its race and
-    sex's donor pools, where the new one goes, its path in the output folder) or None."""
+    sex's donor pools, where the new one goes, its path in the output folder, its kind as its record gives it or None)
+    or None."""
     t, src, dst, verts, textures, tint = task
     try:
         if src is None:
             raise FileNotFoundError(t["file"])
         info = bake_one(Path(src), Path(dst), np.load(verts), textures)
+        socket = info.pop("_socket", None)                 # arrays for the tint, not for bake.json
         if tint:                                   # a tint that fails leaves the NPC its own; the head stands
             from .tints import write_tint
-            own, pools, tdst, rel = tint
+            own, pools, tdst, rel, kind = tint
             try:
-                size, donor, kind = write_tint(t["form"], own, pools, tdst)
+                size, donor, kind = write_tint(t["form"], own, pools, tdst, socket, kind)
             except Exception as e:  # noqa: BLE001 (report and go on)
                 info["tint_error"] = str(e)
             else:
@@ -396,10 +446,11 @@ TINTS_CORPUS, TINTS_OWN = "corpus", "own"
 UNREADABLE = "unreadable"
 
 
-def _tint_plan(work, g, out_mod, workers=None):
+def _tint_plan(work, g, out_mod, workers=None, forms=()):
     """What bake needs to give NPCs corpus-style tints (tints.py): the donor pools, the corpus's installed NPCs (they
-    keep their tint), pack NPCs' own pack tints, the base game's archives and the mods to leave out when finding an
-    NPC's own tint (Integrum's outputs, as survey finds them, and the folder this bake writes to)."""
+    keep their tint), pack NPCs' own pack tints, the base game's archives, the mods to leave out when finding an
+    NPC's own tint (Integrum's outputs, as survey finds them, and the folder this bake writes to) and how strongly
+    each of the NPCs `forms` is painted, from its record's tint layers (records.paint_levels)."""
     from . import tints
     from .corpus import SETTINGS, load_config
     from .survey import integrum_outputs
@@ -427,7 +478,10 @@ def _tint_plan(work, g, out_mod, workers=None):
     ids = {}
     for group, by_kind in pools.items():         # what a group's tints are made from, for the heads' keys
         ids[group] = [[k, [[f, _content_id(p)] for f, p in by_kind[k]]] for k in sorted(by_kind)]
-    return {"pools": pools, "ids": ids, "corpus": installed, "pack_own": pack_own, "g": g,
+    from .records import paint_levels
+    plugins = getattr(g, "plugins", None) or []
+    paint = paint_levels(plugins, sorted(set(forms)), workers) if plugins and forms else {}
+    return {"pools": pools, "ids": ids, "corpus": installed, "pack_own": pack_own, "g": g, "paint": paint,
             "skip": tuple(sorted(skip)), "base": tints.base_archives(g), "unreadable": len(unreadable)}
 
 
@@ -484,8 +538,10 @@ def _tint_for(t, plan, out_mod):
     if own is None:
         return "no tint", None, None
     rel = tints.tint_rel(t["form"])
-    key = [tints.TINT_VERSION, tints.MAX_SIZE, tints.MIN_SIZE, tints.PAINT_SETTINGS, _content_id(own), pool_id]
-    return "made", (own, pool, str(Path(out_mod) / rel), rel), key
+    kind = tints.record_kind(plan.get("paint", {}).get(t["form"]))      # None: its own tint's image tells
+    key = [tints.TINT_VERSION, tints.MAX_SIZE, tints.MIN_SIZE, tints.PAINT_SETTINGS, tints.SOCKET_SETTINGS,
+           [SOCKET_RES, SOCKET_DEPTH, SOCKET_FACING], _content_id(own), pool_id, [tints.PAINT_LAYER, kind]]
+    return "made", (own, pool, str(Path(out_mod) / rel), rel, kind), key
 
 
 def _tint_kept(tdst, o, pending):
@@ -552,7 +608,9 @@ def _game(args):
 
 
 def _skin_plan(args, work, g, choice):
-    """(mod, its skins by race and sex, every NPC, whether RSV is active) for --skin `choice` (skin.py)."""
+    """({sex: mod}, the mods' skins by race and sex, every NPC, whether RSV is active) for --skin `choice` (skin.py).
+    Each sex follows its own mod: the one that gave the most of that sex's heads (largest), or the named mod where it
+    gave heads of that sex. Women and men may learn from different mods, so one mod's skin can't speak for both."""
     from .records import load_npcs
     try:
         heads = skin.corpus_heads(work / "corpus")
@@ -561,19 +619,22 @@ def _skin_plan(args, work, g, choice):
     except skin.OldCorpus:
         raise SystemExit(tr("The corpus was made by an older version, which didn't record each head's file. Run "
                             "the corpus step again, then bake."))
-    mod = skin.contributor(heads, choice)
-    if mod is None:
+    by_sex = {sex: {m: [h for h in rows if h[2] == sex] for m, rows in heads.items()} for sex in ("F", "M")}
+    by_sex = {sex: {m: rows for m, rows in mods.items() if rows} for sex, mods in by_sex.items()}
+    mods = {sex: m for sex in ("F", "M") if (m := skin.contributor(by_sex[sex], choice))}
+    if not mods:
         raise SystemExit(tr("{mod} gave the corpus no heads. Name a corpus mod, or use largest for the one with the "
                             "most heads.").format(mod=choice))
     from .records import HEAD_SLOTS, skin_armor_slots
     workers = getattr(args, "workers", None)
     npcs = load_npcs(g, workers)
-    worn = {npcs[skin.npc_key(f)].skin for f, *_ in heads[mod] if skin.npc_key(f) in npcs} - {""}
+    followed = [h for sex, m in sorted(mods.items()) for h in by_sex[sex][m]]
+    worn = {npcs[skin.npc_key(f)].skin for f, *_ in followed if skin.npc_key(f) in npcs} - {""}
     slots = skin_armor_slots(g.plugins, sorted(worn), workers)
     usable = lambda form: form in slots and not slots[form] & set(HEAD_SLOTS)    # noqa: E731
     rsv = any(n.lower() == skin.RSV_PLUGIN.lower() for n, _ in g.plugins)
-    skins = skin.plan(heads[mod], npcs, usable, skin.rsv_ignored(g) if rsv else None, workers)
-    return mod, skins, npcs, rsv
+    skins = skin.plan(followed, npcs, usable, skin.rsv_ignored(g) if rsv else None, workers)
+    return mods, skins, npcs, rsv
 
 
 def _write_skin_ini(out_mod, prev, text, pending=None, pending_time=None):
@@ -640,7 +701,8 @@ def run(args):
     tint_plan = None
     if tint_mode == TINTS_CORPUS:
         g = g or _game(args)
-        tint_plan = _tint_plan(work, g, out_mod, getattr(args, "workers", None))
+        tint_plan = _tint_plan(work, g, out_mod, getattr(args, "workers", None),
+                               [t["form"] for t in gen["targets"]])
     tint_why = Counter()
     slots, tasks, kept = [], [], 0
     for t in gen["targets"]:

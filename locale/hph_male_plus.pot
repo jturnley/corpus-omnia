@@ -357,30 +357,30 @@ msgstr ""
 msgid "Enable {plugin} and every 'HPHP Male Heads' plugin, after every other plugin."
 msgstr ""
 
-#: hph_male_plus/facegen.py:760
+#: hph_male_plus/facegen.py:769
 msgid "Switching the converted heads' head parts to the male HPH+ head…"
 msgstr ""
 
-#: hph_male_plus/facegen.py:564
+#: hph_male_plus/facegen.py:566
 msgid "MFEE: {file} now points at male HPH+ copies of its morphs."
 msgstr ""
 
-#: hph_male_plus/facegen.py:692
+#: hph_male_plus/facegen.py:694
 msgid "Found {n} other head mesh with male head parts (such as COtR); those heads get physics on their own mesh."
 msgid_plural "Found {n} other head meshes with male head parts (such as COtR); those heads get physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/facegen.py:535
+#: hph_male_plus/facegen.py:537
 msgid "MFEE: {path} wasn't found, so the male HPH+ head parts don't get this morph extension."
 msgstr ""
 
-#: hph_male_plus/facegen.py:720
+#: hph_male_plus/facegen.py:729
 msgid "{n} head hasn't changed since the last run, so it's kept as it is."
 msgid_plural "{n} heads haven't changed since the last run, so they're kept as they are."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/facegen.py:553
+#: hph_male_plus/facegen.py:555
 msgid "MFEE: {path} isn't built on HPH male ({count} vertices), so the male HPH+ head parts don't get this morph extension."
 msgstr ""
