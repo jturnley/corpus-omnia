@@ -44,7 +44,7 @@ import smpxml
 import trifile
 from i18n import tr, trn
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 
 FACEGEOM = r"meshes\actors\character\facegendata\facegeom"
 FACEGENMORPHS = r"meshes\actors\character\facegenmorphs"

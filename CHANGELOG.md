@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.1 (2026-12-18)
 
 - **The output is for personal use only, and every description now says so.** The README, both guides, the app's overview page, the command-line help and the zip's marker file state that everything Corpus Omnia generates (its output mods, and Corpus Integrum's corpus, models and mappings) is for use in your own game only: it is derived from other authors' mods, and no licence to distribute it is granted or implied, by Corpus Omnia, by its GPL (which covers the program's code only) or by running the tool.
 - **The tools run only once you accept the personal-use clause.** In the window, tick **I accept** under Personal use only on the Settings page; until then neither tool's Start (nor Update morph extensions only) runs, and the choice is remembered. On the command line, every command that makes output (`smp`, `hphp`, `both`, `men`, `morphs` and every `integrum` step) stops with the clause unless `--accept-personal-use` is given; `find-game`, `check` and `integrum mods` don't need it. Scripts that run the command line need the flag added.
