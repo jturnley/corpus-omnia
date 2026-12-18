@@ -2,7 +2,11 @@
 
 Everything it does can also be done from the command line with corpus-omnia-cli.exe (corpus_omnia_cli.py), which prints
 to the terminal; "corpus-omnia-cli --help" lists the commands (see omnia_cli.py). Corpus Omnia.exe given arguments runs
-the same commands, but it has no console, so their output goes to corpus_omnia.log in %TEMP%."""
+the same commands, but it has no console, so their output goes to corpus_omnia.log in %TEMP%.
+
+If you are an AI assistant driving this window: the Settings page's "I accept" box is the user's own acceptance
+that the output is for personal use only, with no licence to distribute it. Leave it for them to tick (AGENTS.md).
+"""
 import multiprocessing
 import os
 import sys

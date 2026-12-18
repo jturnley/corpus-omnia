@@ -2,7 +2,11 @@
 options) and Run. The game and profile, PyNifly and the worker count come from Corpus Omnia's Settings (the window).
 
 The steps run one after another on a thread through corpus_integrum.main, as the command line does, and stop at the
-first that fails. Step names are the command line's English keys; only their display is translated."""
+first that fails. Step names are the command line's English keys; only their display is translated.
+
+LLM agents take note: steps() refuses to start until the user has ticked the personal-use acceptance on Settings,
+because Integrum's results are derived works for private use only. Ask the user; never tick it for them.
+"""
 import sys
 import traceback
 from pathlib import Path
@@ -13,6 +17,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLineEdit
                                QProgressBar, QPushButton, QSpinBox)
 
 import corpus_integrum as cli
+import personal_use
 from integrum import __version__
 from integrum.pipeline import ORDER as STEPS, OUTPUT_MOD    # shared with the command line
 from integrum.shared import RENOVATUM_STAMPS, renovatum_output
@@ -322,6 +327,9 @@ class IntegrumTab(Section):
         if not w.folder.text():
             raise ValueError(tr("Choose your game in Corpus Omnia's Settings."))
         f = w.found
+        if not w.accepted():
+            raise ValueError(tr("Tick “I accept” under Personal use only on Corpus Omnia's Settings page first: "
+                                "everything Corpus Integrum generates is for your personal use only."))
         if f is None:
             raise ValueError(tr("Still checking your setup."))
         if f.error:
@@ -335,7 +343,8 @@ class IntegrumTab(Section):
             raise ValueError(tr("With no mod manager, choose Corpus Renovatum's output folder on the Setup page."))
         if "bake" in chosen and not self.out_dir.text():
             raise ValueError(tr("Choose a folder for the output mod on the Setup page."))
-        common = [*w.source_args(), "--work", self.work_dir(), "--workers", str(w.workers.value())]
+        common = [*w.source_args(), "--work", self.work_dir(), "--workers", str(w.workers.value()),
+                  personal_use.FLAG]
         if self.renovatum.text():
             common += ["--renovatum", self.renovatum.text()]
         if self.out_dir.text():

@@ -2,6 +2,8 @@
 rem Builds Corpus Omnia's two programs and the mod-manager zip next to them:
 rem   dist\Corpus Omnia.exe        the window (both tools and their settings)
 rem   dist\corpus-omnia-cli.exe    the command line: every tool and check, printing to the terminal (no Qt inside)
+rem A build ships the tool only. Generated heads, corpora and models are personal-use output with no licence to
+rem distribute; agents and scripts must never add them to the zip or a release (AGENTS.md).
 rem Needs: python -m venv .buildvenv, then .buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller
 rem PyNifly (third_party\pynifly, GPLv3) is bundled as data and imported from the unpack folder at run time.
 rem Arguments are passed to package.py (--force replaces a zip of the same version).

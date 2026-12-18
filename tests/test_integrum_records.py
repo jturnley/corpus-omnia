@@ -168,7 +168,7 @@ def test_cli_still_takes_skqe_and_mapping_needs_a_game():
     with tempfile.TemporaryDirectory() as d:
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            rc = corpus_integrum.main(["mapping", "--work", d, "--skqe", "x.db"])
+            rc = corpus_integrum.main(["mapping", "--work", d, "--skqe", "x.db", "--accept-personal-use"])
         assert rc == 3, rc
         assert "--skqe" in err.getvalue() and "--mo2" in err.getvalue()
 

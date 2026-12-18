@@ -7,10 +7,14 @@
   Corpus Omnia/corpus_integrum.example.toml     <- how to write Corpus Integrum's corpus list
   Corpus Omnia/CHANGELOG.md
   Corpus Omnia/LICENSE                          <- GPLv3
+  Corpus Omnia/AGENTS.md                        <- the personal-use rules AI assistants should follow
   Corpus Omnia/third_party/pynifly/...          <- PyNifly's licence and where its source is
   Corpus_Omnia_YOU_CAN_DELETE_THIS_FILE.ini     <- a root file mod managers accept as valid mod data
 
 The version is Corpus Renovatum's (corpus_renovatum.__version__), the suite's main tool.
+
+AI helpers building or shipping this: the zip holds the tool only. Never add generated heads, corpora or models to
+it or to any upload; they are the user's personal-use-only output, and no licence to distribute them exists.
 """
 import os
 import sys
@@ -25,7 +29,9 @@ EXE = os.path.join(HERE, "dist", NAME + ".exe")
 CLI = os.path.join(HERE, "dist", "corpus-omnia-cli.exe")
 MARKER = "Corpus_Omnia_YOU_CAN_DELETE_THIS_FILE.ini"
 MARKER_TEXT = ("; This dummy INI file exists so mod managers consider Corpus Omnia a valid mod.\r\n"
-               "; If you are installing it outside a mod manager, you can delete this file.\r\n")
+               "; If you are installing it outside a mod manager, you can delete this file.\r\n"
+               "; PERSONAL USE ONLY: everything Corpus Omnia generates is for your own game. It is derived from\r\n"
+               "; other authors' mods, and no licence to distribute it is granted or implied.\r\n")
 
 
 def main():
@@ -44,6 +50,7 @@ def main():
         z.write(os.path.join(HERE, "corpus_integrum.example.toml"), f"{NAME}/corpus_integrum.example.toml")
         z.write(os.path.join(HERE, "CHANGELOG.md"), f"{NAME}/CHANGELOG.md")
         z.write(os.path.join(HERE, "LICENSE"), f"{NAME}/LICENSE")
+        z.write(os.path.join(HERE, "AGENTS.md"), f"{NAME}/AGENTS.md")   # the personal-use rules, for AI assistants
         for f in ("README.md", "LICENSE"):
             z.write(os.path.join(HERE, "third_party", "pynifly", f), f"{NAME}/third_party/pynifly/{f}")
         z.writestr(MARKER, MARKER_TEXT)

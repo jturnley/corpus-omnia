@@ -2,6 +2,8 @@
 
 Part of **[Corpus Omnia - Universal NPC Overhaul Tool](../README.md)**, beside **[Corpus Renovatum - NPC Remaster Tool](corpus_renovatum.md)**, whose High Poly Head+ conversions and code it builds on: the **Corpus Integrum** tab of the Corpus Omnia app. It was called Face Synth until it was renamed.
 
+> **PERSONAL USE ONLY.** The faces Corpus Integrum generates, and its corpus, models and mappings, are for use in your own game only. They are derived from other authors' face mods, and no licence to distribute them is granted or implied. See "Permissions" below.
+
 Gives NPCs who have no face from an overhaul a realistic **High Poly Head** face that is still recognisably them.
 It learns how real faces differ from the realistic face mods in your own load order, keeps each NPC's own identity
 and bakes normal FaceGen files into one new MO2 mod. Nothing runs while you play.
@@ -48,7 +50,8 @@ the order below (or name several, `corpus-omnia-cli integrum model mapping`), gi
 and stopping at the first that fails, as the window does. Intermediate files go to
 `%LOCALAPPDATA%\Corpus Omnia\Corpus Integrum work` (the window's work folder; `--work` for another), and `bake`
 writes to `<MO2>\mods\Corpus Integrum Output` with MO2, otherwise `Documents\Corpus Omnia\Corpus Integrum Output`
-(`--out` for another).
+(`--out` for another). Every step needs `--accept-personal-use`, your acceptance that the output is for personal use
+only (see Permissions); the examples below leave it out for short.
 
 `corpus-omnia-cli integrum mods` is the mod picker on the command line, and not a step: it lists your installed mods
 with their face counts (`--search TEXT`, `--with-faces`, `[x]` marking the ones in the list) and changes the corpus
@@ -307,8 +310,13 @@ python -I tests/test_integrum_cli.py
 
 ## Permissions
 
-The model is learned from other authors' face mods installed on your PC. Use the output in your own game; don't
-publish it, or a model made with this tool, without those authors' permission. Corpus Integrum contains no code from
+The model is learned from other authors' face mods installed on your PC, so everything Corpus Integrum makes (the
+output mod, and the corpus, models and mappings in its work folder) is **for personal use only**, in your own game. No
+licence to distribute it is granted or implied, by Corpus Omnia, by its GPL or by running the tool. Don't publish it
+without those authors' permission.
+Every step runs only after you accept this, with the **I accept** box on Corpus Omnia's Settings page or the
+`--accept-personal-use` flag (`integrum mods` doesn't need it). Assistants and automation acting for you have to
+ask you first and leave that choice to you; [AGENTS.md](../AGENTS.md) spells it out for them. Corpus Integrum contains no code from
 M.O.R.W.H.A or any other face mod.
 
 ## Translations
