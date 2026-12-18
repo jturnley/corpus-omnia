@@ -294,11 +294,12 @@ class IntegrumTab(Section):
             QMessageBox.warning(self, w.windowTitle(), tr("Your mods couldn't be listed ({error}). Check the game in "
                                                           "Corpus Omnia's Settings.").format(error=e))
             return
-        dlg = ModPicker(self, mods, corpuslist.face_counts(self.renovatum.text()), corpuslist.listed(old))
+        dlg = ModPicker(self, mods, corpuslist.face_counts(self.renovatum.text()), corpuslist.listed(old),
+                        corpuslist.sexes(old))
         if not dlg.exec():
             return
         try:
-            corpuslist.save(path, dlg.chosen(), [n for n, _ in mods])
+            corpuslist.save(path, dlg.chosen(), [n for n, _ in mods], dlg.sexes())
         except (corpuslist.BadList, OSError) as e:
             QMessageBox.warning(self, w.windowTitle(), corpuslist.message(path, e))
             return

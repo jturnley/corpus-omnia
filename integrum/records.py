@@ -271,3 +271,79 @@ def base_race(race):
 
 def is_child(race):
     return "child" in race.lower()
+
+
+PAINT_MASK = 7          # a race's tint mask type (TINP) for paint: war paint, tattoos, the races' face markings
+TRAITS_DEPTH = 10       # how far a chain of traits templates is followed
+
+
+def _paint_masks(body):
+    """{"M"/"F": set of tint mask indices (TINI) of the paint type} from a RACE body. A race's tint masks follow its
+    head data (NAM0), the men's after MNAM, the women's after FNAM."""
+    out, head, sex, cur = {"M": set(), "F": set()}, False, None, None
+    for t, v in _subrecords(body):
+        if t == b"NAM0":
+            head = True
+        elif head and t == b"MNAM":
+            sex = "M"
+        elif head and t == b"FNAM":
+            sex = "F"
+        elif sex and t == b"TINI" and len(v) >= 2:
+            cur = struct.unpack_from("<H", v)[0]
+        elif sex and t == b"TINP" and cur is not None and len(v) >= 2:
+            if struct.unpack_from("<H", v)[0] == PAINT_MASK:
+                out[sex].add(cur)
+    return out
+
+
+def paint_levels(plugins, forms, workers=None, log=print):
+    """{form: strength} for the NPCs `forms` ("Mod.esp:000800"), from their winning records: the strongest of the
+    tint layers (TINI with TINV, 0-1) that use one of their race's paint masks, 0.0 when none of them does, or None
+    when the record has no tint layers to tell by (or isn't found). An NPC that takes its traits from a template
+    reads its template's layers and race."""
+    win = winners(plugins, workers, log, groups=(b"NPC_", b"RACE"))
+    masks = {}
+
+    def race_masks(key):
+        if key not in masks:
+            rec = win[b"RACE"].get(key)
+            try:
+                masks[key] = _paint_masks(_decoded(rec)[2]) if rec else {"M": set(), "F": set()}
+            except Damaged:
+                masks[key] = {"M": set(), "F": set()}
+        return masks[key]
+
+    def level(key, depth=0):
+        rec = win[b"NPC_"].get(key)
+        if rec is None or depth > TRAITS_DEPTH:
+            return None
+        try:
+            names, flags, body = _decoded(rec)
+        except Damaged:
+            return None
+        female, tflags, race, template, layers, cur = False, 0, None, None, [], None
+        for t, v in _subrecords(body):
+            if t == b"ACBS" and len(v) >= 20:
+                female = bool(struct.unpack_from("<I", v, 0)[0] & FEMALE)
+                tflags = struct.unpack_from("<H", v, 18)[0]
+            elif t == b"RNAM" and len(v) >= 4:
+                race = _ref(names, v)
+            elif t == b"TPLT" and len(v) >= 4:
+                template = _ref(names, v)
+            elif t == b"TINI" and len(v) >= 2:
+                cur = [struct.unpack_from("<H", v)[0], 0.0]
+                layers.append(cur)
+            elif t == b"TINV" and cur is not None and len(v) >= 4:
+                cur[1] = struct.unpack_from("<i", v)[0] / 100
+        if template and tflags & USE_TRAITS:
+            return level(template, depth + 1)     # a leveled list as the template: None, nothing to tell by
+        if not layers or race is None:
+            return None
+        paint = race_masks(race)["F" if female else "M"]
+        return max([value for index, value in layers if index in paint], default=0.0)
+
+    out = {}
+    for form in forms:
+        plugin, oid = form.rsplit(":", 1)
+        out[form] = level((plugin.lower(), int(oid, 16)))
+    return out

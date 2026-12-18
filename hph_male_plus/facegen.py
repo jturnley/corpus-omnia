@@ -163,11 +163,12 @@ def _classify(item):
         nif = heads.pynifly.NifFile(str(path))
         head, topo = heads.find_head(nif, W["topos"])
         r = {"key": key, "shapes": [s.name for s in nif.shapes], "head": None, "kind": None,
-             "smp": heads.smp_strings(nif), "odd_bones": []}
+             "smp": heads.smp_strings(nif), "odd_bones": [], "tex": {}}
         if head is not None:
             fit = getattr(topo, "fit", None)
             r.update(head=head.name, kind=topo.name if fit else KIND_VANILLA if topo.name == "vanilla" else KIND_HPH,
-                     odd_bones=sorted(set(head.bone_names) - STOCK_BONES))
+                     odd_bones=sorted(set(head.bone_names) - STOCK_BONES),
+                     tex=_tool()[3].head_textures(nif, head))
             if fit:
                 r["gap"] = fit.head_gap(head)
         return r
@@ -176,7 +177,7 @@ def _classify(item):
 
 
 def _process(task):
-    key, src, dst, base, use_smp, van, layout = task
+    key, src, dst, base, use_smp, van, layout, textures = task
     _, _, heads, _ = _tool()
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -188,6 +189,7 @@ def _process(task):
                 raise ValueError(f"head isn't on {layout}")
             topo = topo.fit.topology_for(head)
             heads.add_smp(nif, head, topo)
+            heads.set_textures(nif, head, textures)
             nif.filepath = str(dst)
             nif.save()
             probs = heads.verify(dst, topo, smp=True)
@@ -196,9 +198,9 @@ def _process(task):
             return key, "ok", ""
         if van:
             heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp, vfit=W["vfit"], rename=van["rename"],
-                                  conform=van["conform"])
+                                  conform=van["conform"], textures=textures)
         else:
-            heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp)
+            heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp, textures=textures)
         probs = heads.verify(dst, W["hp"].topology, smp=use_smp)
         if probs:
             raise ValueError("verify: " + "; ".join(probs))
@@ -674,7 +676,7 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             info, todo = {}, []
             for k, p in sorted(source.items()):
                 r = reuse.info(k, stamps[k])
-                if r is None:
+                if r is None or (r.get("head") and "tex" not in r):     # cached before textures were read
                     todo.append((k, p))
                     continue
                 info[k] = r
@@ -696,6 +698,12 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                               {n: v for n, v in layouts.items() if n in fitted})
             if vanilla:
                 plan_vanilla(g, plan, recs, W["vfit"].topology)
+            # skin textures the heads name but nothing installs: take the NPC's own (skintex.py)
+            import skintex
+            fixes = skintex.plan({k: {int(s): t for s, t in (info[k].get("tex") or {}).items()}
+                                  for k, v in plan.action.items() if v},
+                                 _facegen_npc, skintex.Installed(g), lambda: skintex.Records(g.plugins, workers))
+            hst.say_skin_fixes(fixes, out=progress)
             results, fps = {}, {}
             pending = [k for k, v in plan.action.items() if v]
             first = True
@@ -704,13 +712,14 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                           None if k in plan.cotr else
                           plan.van[k]["base"] if k in plan.van else plan.base[info[k]["head"].lower()], use_smp,
                           {"rename": plan.van[k]["rename"], "conform": plan.van[k]["conform"]} if k in plan.van
-                          else None, plan.cotr.get(k))
+                          else None, plan.cotr.get(k), fixes[k]["textures"] or None if k in fixes else None)
                          for k in pending]
                 # a head made from the same inputs last run is put back instead of being converted again
                 kept, tasks_run = [], []
                 for t in tasks:
                     k = t[0]
-                    fps[k] = incremental.task_fingerprint(stamps[k], "convert", t[3], (t[5], t[6]))
+                    extra = (t[5], t[6]) if not t[7] else (t[5], t[6], sorted(t[7].items()))
+                    fps[k] = incremental.task_fingerprint(stamps[k], "convert", t[3], extra)
                     if reuse.take(k, fps[k]):
                         kept.append((k, "ok", KEPT))
                     else:
@@ -782,6 +791,8 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             act = ("smp" if k in plan.cotr else "convert") if plan.action.get(k) else ""
             status, detail = results.get(k, ("planned" if act and dry_run else ("ok" if act else "skipped"),
                                              plan.detail.get(k, "")))
+            if act and k in fixes and status in ("ok", "planned"):
+                detail = "; ".join(x for x in (detail, skintex.detail(fixes[k])) if x)
             rows.append({"file": k, "source": origin[k], "layout": info[k].get("kind") or "",
                          "head_shape": info[k].get("head") or "", "action": act, "status": status,
                          "reason": "" if act else plan.reason.get(k, ""), "detail": detail})

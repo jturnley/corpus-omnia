@@ -3,7 +3,8 @@ and adding or removing the plain [[mod]] entries of a corpus list (corpus.toml).
 
 An existing list is edited in place: a removed mod's [[mod]] block is cut out, new ones are added after the last
 [[mod]] block, and every other line (settings, related races, folder and pack entries, [[pool]] tables, comments)
-stays as it was. Before the file is replaced, the result is read back and compared with the old list: if anything
+stays as it was. A kept entry whose sex changes (sex = "F" or "M": women's or men's faces only; none: both) has only
+its sex line rewritten. Before the file is replaced, the result is read back and compared with the old list: if anything
 but the plain mod entries differs, nothing is written (BadList). Only a new list gets the default settings.
 
 The window's mod picker and the command line's "mods" both use this. Mod names are the mod manager's own (MO2's left
@@ -140,6 +141,19 @@ def listed(cfg):
     return [m["name"] for m in cfg.get("mod", []) if not m.get("kind")]
 
 
+SEXES = ("F", "M")
+
+
+def _sex(entry):
+    sex = entry.get("sex")
+    return sex.strip().upper() if isinstance(sex, str) and sex.strip().upper() in SEXES else None
+
+
+def sexes(cfg):
+    """{name: "F" or "M"} of the plain mod entries that give only one sex's faces (no entry: both)."""
+    return {m["name"]: _sex(m) for m in cfg.get("mod", []) if not m.get("kind") and _sex(m)}
+
+
 def _plain(m):
     return isinstance(m, dict) and not m.get("kind")
 
@@ -204,10 +218,26 @@ def _blocks(lines):
     return out
 
 
-def edit(text, kept, added):
+_SEX_LINE = re.compile(r"^[ \t]*sex[ \t]*=")
+_NAME_LINE = re.compile(r"^[ \t]*name[ \t]*=")
+
+
+def _set_sex(chunk, sex, nl):
+    """A [[mod]] block's lines with its sex line replaced: `sex = "F"`/`"M"` after its name line, or none."""
+    out = [line for line in chunk if not _SEX_LINE.match(line)]
+    if sex:
+        at = next((i + 1 for i, line in enumerate(out) if _NAME_LINE.match(line)), 1)
+        out.insert(at, f"sex = {_str(sex)}{nl}")
+    return out
+
+
+def edit(text, kept, added, sex=None):
     """The corpus list `text` with only the plain [[mod]] entries named in `kept` left (any case) and `added`
-    appended after the last [[mod]] block. Raises BadList if the result doesn't read back as exactly that."""
+    appended after the last [[mod]] block. `sex`: {name lower case: "F", "M" or None (both)} for the entries whose
+    sex to set, kept or added; any other keeps its own. Raises BadList if the result doesn't read back as exactly
+    that."""
     old = _check(tomllib.loads(text))
+    sex = sex or {}
     keep = {k.lower() for k in kept}
     nl = "\r\n" if "\r\n" in text else "\n"           # new lines follow the file's own line ends
     lines = text.splitlines(keepends=True)
@@ -230,11 +260,15 @@ def edit(text, kept, added):
                     first_gone = len(out)          # where new entries go if no [[mod]] block stays
                 out.extend(chunk[tail:])
                 continue
+            name_l = str(entry.get("name", "")).lower()
+            if _plain(entry) and name_l in sex and sex[name_l] != _sex(entry):
+                chunk = _set_sex(chunk, sex[name_l], nl)
             out.extend(chunk)
             last_mod = len(out)
         else:
             out.extend(chunk)
-    new = [f"[[mod]]{nl}name = {_str(m)}{nl}{nl}" for m in added]
+    new = [f"[[mod]]{nl}name = {_str(m)}{nl}" + (f"sex = {_str(sex[m.lower()])}{nl}" if sex.get(m.lower()) else "")
+           + nl for m in added]
     at = last_mod if last_mod is not None else first_gone
     if at is None:
         out = out + ([nl] if out and out[-1].strip() else []) + new
@@ -246,27 +280,34 @@ def edit(text, kept, added):
     except (tomllib.TOMLDecodeError, BadList):
         raise BadList("unsafe") from None
     expect = [b for b in listed(old) if b.lower() in keep] + list(added)
-    if listed(back) != expect or _without_plain(back) != _without_plain(old):
+    old_sex = {k.lower(): v for k, v in sexes(old).items()}
+    want_sex = {m: sex[m.lower()] if m.lower() in sex else old_sex.get(m.lower()) for m in expect}
+    if (listed(back) != expect or _without_plain(back) != _without_plain(old)
+            or {m: _sex(e) for m, e in zip(listed(back), [e for e in back.get("mod", []) if _plain(e)])} != want_sex):
         raise BadList("unsafe")
     return result
 
 
-def save(path, chosen, installed=()):
+def save(path, chosen, installed=(), sex=None):
     """Make the corpus list at `path` name exactly the mods in `chosen` (its folder and pack entries untouched),
-    editing it in place, or starting a new one. Returns (kept, added, removed) mod lists, or None when nothing needed
-    to change (the file isn't written)."""
+    editing it in place, or starting a new one. `sex`: {name (any case): "F", "M" or None for both} of the mods whose
+    sex to set; the others keep theirs (new ones: both). Returns (kept, added, removed, changed sex) mod lists, or
+    None when nothing needed to change (the file isn't written)."""
     path = Path(path)
     text, old = read(path)
     before = listed(old)
     kept, added = plan(before, chosen, installed)
     removed = [b for b in before if b not in kept]
+    sex = {k.lower(): (v.upper() if v else None) for k, v in (sex or {}).items()}
+    old_sex = {k.lower(): v for k, v in sexes(old).items()}
+    resexed = [k for k in kept if k.lower() in sex and sex[k.lower()] != old_sex.get(k.lower())]
     if not text:
         if not added:
             return None
         text = NEW_LIST
-    elif not added and not removed:
+    elif not added and not removed and not resexed:
         return None
-    result = edit(text, kept, added)
+    result = edit(text, kept, added, sex)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     try:
@@ -275,7 +316,7 @@ def save(path, chosen, installed=()):
     finally:
         if tmp.exists():
             tmp.unlink()
-    return kept, added, removed
+    return kept, added, removed, resexed
 
 
 def label(name, faces, enabled):
@@ -313,6 +354,7 @@ def run(args, out=print):
         return 2
     before = listed(old)
     in_list = {b.lower() for b in before}
+    one_sex = {k.lower(): v for k, v in sexes(old).items()}
     if not (args.add or args.add_matching or args.remove):
         text = (args.search or "").lower()
         shown = 0
@@ -320,15 +362,17 @@ def run(args, out=print):
             n = counts.get(name, 0)
             if (text and text not in name.lower()) or (args.with_faces and not n):
                 continue
-            mark = "[x]" if name.lower() in in_list else "[ ]"
+            mark = f"[{one_sex.get(name.lower(), 'x')}]" if name.lower() in in_list else "[ ]"
             out(f"{mark} {label(name, n, enabled.get(name.lower()))}")
             shown += 1
         out(trn("{n} mod shown.", "{n} mods shown.", shown).format(n=shown) + " " + trn(
             "{path} lists {n} mod, marked [x].", "{path} lists {n} mods, marked [x].", len(before)).format(
-            path=path, n=len(before)))
+            path=path, n=len(before)) + (" " + tr("[F] marks a mod that gives only women's faces, [M] only men's.")
+                                         if one_sex else ""))
         return 0
     by_lower = {n.lower(): n for n in names}
     chosen = list(before)
+    named = []                                   # the mods --add and --add-matching name, for --sex
     for name in args.add:
         real = by_lower.get(name.lower())
         if real is None:
@@ -336,24 +380,30 @@ def run(args, out=print):
                    "pane or Vortex's staging folder).").format(mod=name))
             return 2
         chosen.append(real)
+        named.append(real)
     for text in args.add_matching:
-        chosen += [n for n in names if text.lower() in n.lower() and (counts.get(n) or not args.with_faces)]
+        hits = [n for n in names if text.lower() in n.lower() and (counts.get(n) or not args.with_faces)]
+        chosen += hits
+        named += hits
     gone = {r.lower() for r in args.remove}
     unknown = [r for r in args.remove if r.lower() not in in_list]
     if unknown:
         out(tr("Not in the corpus list, so not removed: {mods}").format(mods=", ".join(unknown)))
     chosen = [c for c in chosen if c.lower() not in gone]
     try:
-        done = save(path, chosen, names)
+        want = getattr(args, "sex", None)
+        done = save(path, chosen, names, {n: (None if want == "both" else want) for n in named} if want else None)
     except (BadList, OSError) as e:
         out(message(path, e))
         return 2
     if done is None:
         out(tr("{path} already lists these mods, so it wasn't changed.").format(path=path))
         return 0
-    kept, added, removed = done
+    kept, added, removed, resexed = done
     out(trn("{n} mod added.", "{n} mods added.", len(added)).format(n=len(added)) + " "
         + trn("{n} mod removed.", "{n} mods removed.", len(removed)).format(n=len(removed)) + " "
+        + (trn("Changed whose faces {n} mod gives.", "Changed whose faces {n} mods give.", len(resexed)).format(
+            n=len(resexed)) + " " if resexed else "")
         + trn("{path} now lists {n} mod.", "{path} now lists {n} mods.", len(kept) + len(added)).format(
             path=path, n=len(kept) + len(added)))
     return 0

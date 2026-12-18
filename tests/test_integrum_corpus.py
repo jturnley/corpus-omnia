@@ -67,6 +67,43 @@ def test_one_face_per_npc_lets_the_first_source_win():
         corpus._items, corpus.read_item = real
 
 
+
+def test_a_source_can_give_one_sex_only():
+    """Women from one mod, men from another: an entry with sex = "F" gives no men's heads and the other way round,
+    and a bad value stops with a message."""
+    from types import SimpleNamespace
+    from integrum import corpus
+    tris = np.array([[0, 1, 2]])
+    npc = {f: SimpleNamespace(form=f, edid=f"N{f}", race="NordRace", female=f % 2 == 1) for f in (1, 2, 3, 4)}
+
+    def items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
+        for f in (1, 2, 3, 4):
+            yield npc[f], ("head", f"{mod}{f}.nif", f)
+
+    real = corpus._items, corpus.read_item
+    corpus._items, corpus.read_item = items, lambda task: (np.full((3, 3), float(task[2])), tris)
+    try:
+        groups, skipped = corpus.collect("", ["Women", "Men"], npc, {"sexes": {"Women": "F", "Men": "M"}},
+                                         log=lambda *_: None, workers=1)
+        by = {k.split("_")[1]: v for k, v in groups.items()}
+        assert by["F"]["mods"] == ["Women", "Women"] and by["F"]["ids"] == [1, 3]
+        assert by["M"]["mods"] == ["Men", "Men"] and by["M"]["ids"] == [2, 4]
+        assert skipped["other sex"] == 4 and "other sex" in corpus.SKIP_TEXT
+    finally:
+        corpus._items, corpus.read_item = real
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "c.toml"
+        f.write_text('[[mod]]\nname = "A"\nsex = "f"\n[[mod]]\nname = "B"\n', encoding="utf-8")
+        assert corpus.load_config(f)["sexes"] == {"A": "F"}
+        f.write_text('[[mod]]\nname = "A"\nsex = "women"\n', encoding="utf-8")
+        try:
+            corpus.load_config(f)
+        except SystemExit as e:
+            assert "A" in str(e)
+        else:
+            raise AssertionError("a bad sex must stop the step")
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

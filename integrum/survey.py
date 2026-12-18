@@ -28,6 +28,7 @@ SKIP_TEXT = {
     "no vampire look": noop("a vampire race, and the vampire look isn't measured yet (run the mapping step again)"),
     "face from a template": noop("the face comes from a template NPC"),
     "no mapping for the group": noop("no mapping for its race and sex yet"),
+    "no corpus for the sex": noop("no corpus mod gives faces of its sex"),
     "another mod's head wins": noop("another mod's head wins in the load order"),
 }
 
@@ -62,7 +63,9 @@ def candidates(output_dir, npcs, mapped_groups, vampires=None):
                     elif n.has_template:
                         t["skip"] = "face from a template"
                     elif group not in mapped_groups:
-                        t["skip"] = "no mapping for the group"
+                        sex = "F" if n.female else "M"
+                        t["skip"] = ("no mapping for the group" if any(m.endswith("_" + sex) for m in mapped_groups)
+                                     else "no corpus for the sex")
                     elif n.race != base_race(n.race):
                         t["vampire"] = True
                 out.append(t)

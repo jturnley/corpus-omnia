@@ -70,8 +70,8 @@ def test_saving_changes_only_the_plain_entries():
     with tempfile.TemporaryDirectory() as d:
         path = write(d, HAND_WRITTEN)
         done = corpuslist.save(path, ["second", "Third"], ["Third", "First", "Second"])
-        kept, added, removed = done
-        assert kept == ["Second"] and added == ["Third"] and removed == ["First"]
+        kept, added, removed, resexed = done
+        assert kept == ["Second"] and added == ["Third"] and removed == ["First"] and resexed == []
         text = path.read_text(encoding="utf-8")
         assert "# my own notes about this list" in text and "# the first source wins" in text
         assert "# the folder entry goes first on purpose" in text and 'note = "kept"' in text
@@ -165,9 +165,37 @@ def test_mods_command():
             assert rc == 0 and "Typo Mod" in said[0] and "wasn't changed" in said[1], said
             rc, said = run(add=["NITHI - WHITERUN"])                  # already listed, in another case
             assert rc == 0 and names() == ["NITHI - Whiterun", "NITHI Patches"], said
+            rc, said = run(add=["NITHI - Riften"], sex="F")            # women only; an old entry too
+            assert rc == 0 and corpuslist.sexes(corpuslist.read(path)[1]) == {"NITHI - Riften": "F"}, said
+            rc, said = run(search="nithi")
+            assert said[1] == "[F] NITHI - Riften (1 face)" and "[F]" in said[-1], said
+            rc, said = run(add=["NITHI - Riften"], sex="both")
+            assert rc == 0 and corpuslist.sexes(corpuslist.read(path)[1]) == {}, said
         finally:
             shared.game_files, shared.renovatum_dir = real
 
+
+
+def test_one_sex_entries_are_written_and_changed_in_place():
+    with tempfile.TemporaryDirectory() as d:
+        path = write(d, HAND_WRITTEN)
+        done = corpuslist.save(path, ["Second", "First", "Women Mod"], ["First", "Second", "Women Mod"],
+                               {"second": "M", "Women Mod": "F"})
+        assert done == (["Second", "First"], ["Women Mod"], [], ["Second"]), done
+        cfg = load_config(path)
+        assert cfg["sexes"] == {"Second": "M", "Women Mod": "F"} and cfg["mods"][-1] == "Women Mod"
+        text = path.read_text(encoding="utf-8")
+        assert 'note = "kept"' in text and "# a comment about First" in text
+        assert corpuslist.save(path, ["Second", "First", "Women Mod"], [], {"second": "M"}) is None   # no change
+        done = corpuslist.save(path, ["Second", "First", "Women Mod"], [], {"Second": None})        # back to both
+        assert done[3] == ["Second"] and load_config(path)["sexes"] == {"Women Mod": "F"}
+        done = corpuslist.save(path, ["Second", "First"], [])                                         # sexes kept
+        assert load_config(path)["sexes"] == {} and done[2] == ["Women Mod"]
+        before = path.read_text(encoding="utf-8")
+        corpuslist.save(path, ["Second", "First"], [], {"First": "F"})
+        assert path.read_text(encoding="utf-8").count("sex = ") == 1
+        corpuslist.save(path, ["Second", "First"], [], {"First": None})
+        assert path.read_text(encoding="utf-8") == before          # only the sex line came and went
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

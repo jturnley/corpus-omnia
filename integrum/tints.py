@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-TINT_VERSION = 1
+TINT_VERSION = 3          # 2: the eye sockets are shaded dark (socket_mask); 3: paint read from the NPC record
 # An NPC's own tint is painted with more than OWN_SHARE of it, away from the eyes and lips, at OWN_SIZE (where single
 # freckles average out), further than OWN_STRONG from the background in some channel (as a share of it).
 OWN_SIZE, OWN_STRONG, OWN_SHARE = 64, 0.35, 0.003
@@ -36,6 +36,10 @@ OWN_SIZE, OWN_STRONG, OWN_SHARE = 64, 0.35, 0.003
 # DONOR_LIGHT from the background's, or red further than DONOR_RED from the background's red (blush and lip colour
 # keep red; black, white, grey, blue and green paint don't).
 DONOR_SIZE, DONOR_LIGHT, DONOR_RED, DONOR_SHARE = 128, 0.25, 0.3, 0.0015
+# An NPC whose record has tint layers is painted when one of its race's paint masks (war paint, tattoos, markings) is
+# laid on at PAINT_LAYER or more; own_kind's look at the image is only for NPCs whose record has no tint layers. The
+# image can't tell paint from a pale face's blush, which read as paint for about 1,400 of 7,500 NPCs.
+PAINT_LAYER = 0.2
 PAINT_SETTINGS = [OWN_SIZE, OWN_STRONG, OWN_SHARE, DONOR_SIZE, DONOR_LIGHT, DONOR_RED, DONOR_SHARE]
 PLAIN, PAINTED = "plain", "painted"
 TINT_DIR = "textures\\actors\\character\\facegendata\\facetint"
@@ -44,6 +48,15 @@ MAX_SIZE = 1024           # the new tint is the donor's size, no larger than thi
 MIN_SIZE = 512            # ... and no smaller than this (the size of the game's own)
 FRAME = 0.06              # the background is the median colour of this share of the width along every edge
 SALT = "corpus_integrum_tint/1"
+# The eye sockets. Vanilla-shaped lids (which the baked heads keep) leave a gap around the eyeball where the skin inside
+# the socket shows; a vanilla tint is dark there, so it reads as shadow. Corpus authors' heads close tighter around the
+# eye and their tints are skin-coloured there, so a donor's pattern turned that gap pale: a bright ring around each
+# eye in game. The socket's skin is shaded as the shadow it is instead: the NPC's own skin tone, darkened (vanilla tints
+# aren't all dark there, so their own wouldn't do). Bake's eye_sockets finds the socket on each head.
+SOCKET_SHADE = 0.3        # the socket's colour: this share of the NPC's own background
+SOCKET_GROW = 0.004       # the socket's mark in the tint grows by this share of its side, to reach the lid's edge...
+SOCKET_FEATHER = 0.004    # ... and fades out over about this (a Gaussian's sigma), so there's no seam
+SOCKET_SETTINGS = [SOCKET_GROW, SOCKET_FEATHER, SOCKET_SHADE]
 
 
 def tint_rel(form):
@@ -107,11 +120,40 @@ def donor_kind(img):
     return PAINTED if float(bold[~_features(DONOR_SIZE)].mean()) > DONOR_SHARE else PLAIN
 
 
-def make_tint(own, donor, size):
-    """The new tint (size, size, 3) uint8: the donor's pattern over its background, on `own`'s background."""
+def make_tint(own, donor, size, socket=None):
+    """The new tint (size, size, 3) uint8: the donor's pattern over its background, on `own`'s background; where
+    `socket` (socket_mask, (size, size) from 0 to 1) is set, `own`'s background darkened to SOCKET_SHADE."""
     donor = resize(np.asarray(donor, dtype=np.float64), size)
-    bd, bo = background(donor), background(np.asarray(own, dtype=np.float64))
-    return np.clip(np.rint(donor / np.maximum(bd, 1.0) * bo), 0, 255).astype(np.uint8)
+    own = np.asarray(own, dtype=np.float64)
+    bd, bo = background(donor), background(own)
+    img = donor / np.maximum(bd, 1.0) * bo
+    if socket is not None:
+        m = np.asarray(socket, dtype=np.float64)[..., None]
+        img = img * (1 - m) + bo * SOCKET_SHADE * m
+    return np.clip(np.rint(img), 0, 255).astype(np.uint8)
+
+
+def socket_mask(uvs, tris, weights, size):
+    """(size, size) from 0 to 1: the head's eye-socket skin (`weights` per vertex, 1 in the socket) marked in its
+    tint by the head's UVs (`uvs`, (n, 2), v down the image as the game reads it), grown by SOCKET_GROW and faded
+    over SOCKET_FEATHER of the side."""
+    from scipy import ndimage
+    from .render import rasterize
+    uvs = np.asarray(uvs, dtype=np.float64)
+    tris = np.asarray(tris, dtype=np.int64)
+    w = np.asarray(weights, dtype=np.float64)
+    keep = tris[(w[tris] > 0).any(axis=1)]
+    if not len(keep):
+        return np.zeros((size, size))
+    m, _ = rasterize(uvs[:, 0] * size - 0.5, uvs[:, 1] * size - 0.5, np.zeros(len(uvs)), w, keep, size)
+    grow = max(1, int(round(SOCKET_GROW * size)))
+    m = ndimage.grey_dilation(m, footprint=_disc(grow))
+    return np.clip(ndimage.gaussian_filter(m, SOCKET_FEATHER * size), 0, 1)
+
+
+def _disc(r):
+    y, x = np.mgrid[-r:r + 1, -r:r + 1]
+    return x * x + y * y <= r * r
 
 
 def tint_size(donor_shape):
@@ -144,18 +186,25 @@ def dds_bytes(img):
     return bytes(head) + b"".join(level[128:] for level in levels)
 
 
-def write_tint(form, own_path, pools, dst):
+def record_kind(level):
+    """The kind an NPC's record gives (paint_levels' strength), or None when it has no tint layers to tell by."""
+    return None if level is None else (PAINTED if level >= PAINT_LAYER else PLAIN)
+
+
+def write_tint(form, own_path, pools, dst, socket=None, kind=None):
     """Write the new tint for NPC `form` to `dst`, from a donor of its own tint's kind (`pools`: {kind: [(form,
-    path)]}, as donor_pools gives one race and sex). Returns (size, donor path, kind), or (None, None, kind) when there
-    is no donor of that kind: the NPC keeps its own tint."""
+    path)]}, as donor_pools gives one race and sex), its eye sockets shaded dark (`socket`: (uvs, tris,
+    weights) of the baked head, from bake's eye_sockets; None leaves them the donor's). `kind`: its kind as its record
+    gives it (record_kind); None reads it from its own tint's image (own_kind). Returns (size, donor path,
+    kind), or (None, None, kind) when there is no donor of that kind: the NPC keeps its own tint."""
     own = read_image(Path(own_path))
-    k = own_kind(own)
+    k = kind or own_kind(own)
     if not pools.get(k):
         return None, None, k
     _, donor_path = pick(pools[k], form)
     donor = read_image(Path(donor_path))
     size = tint_size(donor.shape)
-    img = make_tint(own, donor, size)
+    img = make_tint(own, donor, size, socket_mask(*socket, size) if socket is not None else None)
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".tmp")

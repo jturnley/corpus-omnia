@@ -479,47 +479,47 @@ msgstr ""
 msgid "Nothing is selected."
 msgstr ""
 
-#: ui/integrum_tab.py:322
+#: ui/integrum_tab.py:323
 msgid "Choose your game in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:325 ui/window.py:605
+#: ui/integrum_tab.py:326 ui/window.py:605
 msgid "Still checking your setup."
 msgstr ""
 
-#: ui/integrum_tab.py:327 ui/window.py:607
+#: ui/integrum_tab.py:328 ui/window.py:607
 msgid "This setup couldn't be read. Check the folder in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:330
+#: ui/integrum_tab.py:331
 msgid "Nothing is selected: turn on at least one step on the Steps page."
 msgstr ""
 
-#: ui/integrum_tab.py:332
+#: ui/integrum_tab.py:333
 msgid "Choose a corpus list on the Setup page."
 msgstr ""
 
-#: ui/integrum_tab.py:334
+#: ui/integrum_tab.py:335
 msgid "With no mod manager, choose Corpus Renovatum's output folder on the Setup page."
 msgstr ""
 
-#: ui/integrum_tab.py:336
+#: ui/integrum_tab.py:337
 msgid "Choose a folder for the output mod on the Setup page."
 msgstr ""
 
-#: ui/integrum_tab.py:382
+#: ui/integrum_tab.py:383
 msgid "Corpus Renovatum is running. Start Corpus Integrum when it has finished."
 msgstr ""
 
-#: ui/integrum_tab.py:423 ui/window.py:754
+#: ui/integrum_tab.py:424 ui/window.py:754
 msgid "Stopped with an error."
 msgstr ""
 
-#: ui/integrum_tab.py:425 ui/window.py:757
+#: ui/integrum_tab.py:426 ui/window.py:757
 msgid "Finished."
 msgstr ""
 
-#: ui/integrum_tab.py:433 ui/window.py:772
+#: ui/integrum_tab.py:434 ui/window.py:772
 msgid "Done"
 msgstr ""
 
@@ -527,19 +527,19 @@ msgstr ""
 msgid "Choose mods… lists your installed mods with a search box: tick the face mods and save, and it writes the list for you (into the work folder, unless you chose a list here first). The more face mods it lists, the more varied the new faces."
 msgstr ""
 
-#: ui/integrum_tab.py:409 ui/window.py:720
+#: ui/integrum_tab.py:410 ui/window.py:720
 msgid "Step {step} of {count}: {what}"
 msgstr ""
 
-#: ui/integrum_tab.py:429
+#: ui/integrum_tab.py:430
 msgid "Install or enable the output mod in your mod manager, below Corpus Renovatum's output, then run PGPatcher again if you use it."
 msgstr ""
 
-#: ui/integrum_tab.py:432
+#: ui/integrum_tab.py:433
 msgid "The check sheets show each NPC before and after."
 msgstr ""
 
-#: ui/integrum_tab.py:434
+#: ui/integrum_tab.py:435
 msgid "The steps finished."
 msgstr ""
 
@@ -551,7 +551,7 @@ msgstr ""
 msgid "Fix it, or clear the corpus list box to start a new list in the work folder."
 msgstr ""
 
-#: ui/integrum_tab.py:417
+#: ui/integrum_tab.py:418
 msgid "The step “{step}” stopped with an error; the log has the details."
 msgstr ""
 
@@ -559,63 +559,81 @@ msgstr ""
 msgid "Your mods couldn't be listed ({error}). Check the game in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/integrum_tab.py:363
+#: ui/integrum_tab.py:364
 msgid "Name the corpus mod whose skin the heads follow, on the Steps page."
 msgstr ""
 
-#: ui/mod_picker.py:33
+#: ui/mod_picker.py:37
 msgid "Choose the face mods to learn from"
 msgstr ""
 
-#: ui/mod_picker.py:41
+#: ui/mod_picker.py:46
 msgid "Search, for example nithi"
 msgstr ""
 
-#: ui/mod_picker.py:45
+#: ui/mod_picker.py:50
 msgid "Only mods with faces to learn from"
 msgstr ""
 
-#: ui/mod_picker.py:69
+#: ui/mod_picker.py:86
 msgid "Tick all shown"
 msgstr ""
 
-#: ui/mod_picker.py:71
+#: ui/mod_picker.py:88
 msgid "Untick all shown"
 msgstr ""
 
-#: ui/mod_picker.py:80
+#: ui/mod_picker.py:97
 msgid "Save the corpus list"
 msgstr ""
 
-#: ui/mod_picker.py:81
+#: ui/mod_picker.py:98
 msgid "Cancel"
 msgstr ""
 
-#: ui/mod_picker.py:20
+#: ui/mod_picker.py:24
 msgid "{mod} (not installed)"
 msgstr ""
 
-#: ui/mod_picker.py:22
+#: ui/mod_picker.py:26
 msgid "{mod} (disabled in this profile)"
 msgstr ""
 
-#: ui/mod_picker.py:24
+#: ui/mod_picker.py:28
 msgid "{mod} ({n} face)"
 msgid_plural "{mod} ({n} faces)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/mod_picker.py:36
-msgid "Tick the mods that give NPCs new faces. The number beside a mod is how many of its faces Corpus Renovatum converted to High Poly Head+, which is what Corpus Integrum learns from; a mod without one adds nothing until Corpus Renovatum has run with it enabled."
+#: ui/mod_picker.py:40
+msgid "Tick the mods that give NPCs new faces. The number beside a mod is how many of its faces Corpus Renovatum converted to High Poly Head+, which is what Corpus Integrum learns from; a mod without one adds nothing until Corpus Renovatum has run with it enabled. Tick Women, Men or both: women and men can learn from different mods, and a sex with no mod ticked keeps its faces."
 msgstr ""
 
-#: ui/mod_picker.py:51
+#: ui/mod_picker.py:62
+msgid "Mod"
+msgstr ""
+
+#: ui/mod_picker.py:62
+msgid "Women"
+msgstr ""
+
+#: ui/mod_picker.py:62
+msgid "Men"
+msgstr ""
+
+#: ui/mod_picker.py:56
 msgid "Corpus Renovatum's reports weren't found, so no face counts are shown. Run Corpus Renovatum first, or check its output folder on the Setup page."
 msgstr ""
 
-#: ui/mod_picker.py:123
-msgid "{n} mod ticked"
-msgid_plural "{n} mods ticked"
+#: ui/mod_picker.py:147
+msgid "{n} mod for men"
+msgid_plural "{n} mods for men"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/mod_picker.py:146
+msgid "{n} mod for women"
+msgid_plural "{n} mods for women"
 msgstr[0] ""
 msgstr[1] ""
 

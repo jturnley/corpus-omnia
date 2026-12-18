@@ -19,7 +19,9 @@ open the **Corpus Integrum** tab:
 1. **Setup:** choose the corpus list, the face mods to learn from. **Choose mods…** lists your installed mods with a
    search box and how many faces each gives the corpus (the heads Corpus Renovatum converted from it): search, for
    example, `nithi`, tick the results and save, and it writes the list (`corpus.toml` in the work folder, or the list
-   you chose). Mods disabled in the profile are listed too, marked as disabled. A list you already have is changed
+   you chose). Each mod has two ticks, **Women** and **Men**: women and men can learn from different mods (men of one
+   style, women of another), and a sex with no mod ticked keeps the faces it has. A mod ticked for one sex only is
+   saved with `sex = "F"` or `sex = "M"`; folder and pack entries take that line by hand. Mods disabled in the profile are listed too, marked as disabled. A list you already have is changed
    only in its plain `[[mod]]` entries: comments, settings, folder and pack entries, pools and related races stay as
    they are. `corpus_integrum.example.toml` explains the list's settings. Then a work folder (one per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
    `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). Corpus Renovatum's output folder is filled in from
@@ -50,7 +52,8 @@ writes to `<MO2>\mods\Corpus Integrum Output` with MO2, otherwise `Documents\Cor
 `corpus-omnia-cli integrum mods` is the mod picker on the command line, and not a step: it lists your installed mods
 with their face counts (`--search TEXT`, `--with-faces`, `[x]` marking the ones in the list) and changes the corpus
 list (`--corpus`, default `corpus.toml`): `--add "Mod name"`, `--add-matching nithi` (with `--with-faces`, only mods
-with faces), `--remove "Mod name"`. Names match without regard to case. As in the window, only the plain `[[mod]]` entries change;
+with faces), `--remove "Mod name"`, and `--sex F`, `--sex M` or `--sex both` with `--add` or `--add-matching` for the
+faces they give (`[F]` and `[M]` mark one-sex mods in the listing). Names match without regard to case. As in the window, only the plain `[[mod]]` entries change;
 the rest of the file, comments included, stays as written, and a list that already names those mods isn't rewritten.
 
 ```powershell
@@ -158,16 +161,20 @@ from the NPC record's skin tone, which the NPC's own tint was made to match (Sky
 background would show as a seam at the neck. Tints come in two kinds, told apart by bold marks away from the eyes and
 lips: plain (makeup, freckles, blush, age spots, dirt) and painted (war paint, tattoos, skull paint, white or black
 patches). An NPC takes a donor of its own tint's kind, so a bard doesn't get a Forsworn's war paint and a bandit with
-vanilla war paint gets an overhaul author's paint. The test leans the safe way: a corpus tint with any bold mark counts
-as painted, so the plain donors are clean, while an NPC's own tint counts as painted only with clearly visible paint,
-and a plain NPC never borrows a painted donor. A race and sex with fewer than 3 donors of a kind borrows its related
+vanilla war paint gets an overhaul author's paint. A corpus tint with any bold mark counts as painted, so the plain
+donors are clean. An NPC's own kind comes from its record: it is painted when one of its tint layers uses a mask its
+race marks as paint (war paint, tattoos, the races' markings) at 20% strength or more, following its traits template
+when it has one. The image can't tell paint from blush on a pale face: read from the image, about 1,400 of 7,500
+NPCs on a test load order counted as painted with no paint in their record. Only an NPC whose record has no tint
+layers (420 of those 7,500) is judged from its own tint's image, as painted only with clearly visible paint. A plain
+NPC never borrows a painted donor. A race and sex with fewer than 3 donors of a kind borrows its related
 races' (the corpus list's `[related]`, which the corpus step records in `corpus\settings.json` in the work folder; a
 corpus made before this version is read from `corpus.toml` in the work folder until the corpus step runs again). An
 NPC whose race and sex have no plain donors, even borrowed, keeps its own tint if it is plain. On a test load order 453 corpus tints split 243 plain and 210 painted. Vampires keep
 their own tint, and so do the corpus's own NPCs from installed mods (their tint in game is already that mod's); an NPC
 from a face pack that isn't installed (recast, folder and COtR packs) gets its own pack tint, on its in-game skin
 tone. A corpus tint that can't be read (a DDS format Pillow doesn't decode) is never used, and an NPC whose own tint
-can't be read keeps it; bake says how many of each, and the head is baked either way. The new tint is square, the largest power of two not above the donor's size, from 512 to
+can't be read keeps it; bake says how many of each, and the head is baked either way. The skin inside each eye socket, which the vanilla-shaped lids leave showing in a gap around the eyeball, isn't taken from the donor (overhaul tints are skin-coloured there, which showed as a pale ring): bake finds it on each head and shades it as a shadow, the NPC's own skin tone at 30%. The new tint is square, the largest power of two not above the donor's size, from 512 to
 1024 pixels, in DXT1 with mipmaps (about 0.7 MB at 1024; about 5 GB for 7,700 NPCs). The NPC's own tint is the copy that wins in the load
 order, leaving out Corpus Integrum's own outputs (as survey finds them), else the base game's archives. Which corpus tints are painted is kept in
 `tints\kinds.json` in the work folder, so only new or changed ones are read again; a head is baked again when its own
@@ -175,7 +182,9 @@ tint, its race and sex's donors or the tint settings change.
 
 **The skin the heads wear.** By default every baked head keeps the textures its NPC's FaceGen head named, and the
 NPC its body skin (**Skin: Each NPC's own**, `--skin own`). **The corpus mod with the most heads** (`--skin largest`)
-or **One corpus mod** (`--skin "<mod>"`) makes the new heads follow that mod's skin instead. For each race and sex, bake
+or **One corpus mod** (`--skin "<mod>"`) makes the new heads follow that mod's skin instead. Each sex follows its own:
+the mod with the most heads of that sex, or the named mod for the sex it gives faces of (with women and men from
+different mods, one mod's skin can't speak for both). For each race and sex, bake
 takes the skin most of that mod's NPCs of that race and sex wear in game, and the head textures most of those heads
 name. Only skins other NPCs can wear count: the race's own (no skin armor, or the race's skin set again), or a skin
 armor at least two of the mod's heads wear with no head, hair, wig, circlet or ear piece (biped slots 30, 31, 41, 42,

@@ -1,7 +1,9 @@
 """The corpus step: gather the realistic heads the model learns from (SCOPE.md, step 2).
 
 Reads loose FaceGen heads from the mods allowed in corpus.toml (heads packed in BSAs aren't read yet), groups them by
-head layout, race and sex, aligns each group (rigid, no scaling) and writes work/corpus/<group>.npz.
+head layout, race and sex, aligns each group (rigid, no scaling) and writes work/corpus/<group>.npz. An entry with
+sex = "F" or "M" gives only women's or men's faces, so men and women can each take the style of their own mods; a sex
+no entry gives faces of gets no groups, and its NPCs keep the faces they have.
 
 Three kinds of source:
   - an MO2 mod (the default): its heads as Corpus Renovatum converted them to HPH+ (base "HPH+"), or its own heads;
@@ -40,6 +42,7 @@ SKIP_TEXT = {
     "head not skinned to the head bone": noop("head not skinned to the head bone"),
     "duplicate": noop("the same NPC twice from one source"),
     "covered": noop("an earlier source already has this NPC"),
+    "other sex": noop("its source gives faces of the other sex only"),
     "no COtR head": noop("not on the COtR head"),
     "head in another frame": noop("a rotated head shape on the COtR head"),
     "COtR head far from HPH+": noop("the COtR head lies too far from HPH+ to carry a face across"),
@@ -50,11 +53,29 @@ def group_name(layout, race, female):
     return f"{race}_{'F' if female else 'M'}_{layout}"
 
 
+SEXES = ("F", "M")
+
+
+def entry_sex(entry, path=None):
+    """The sex a corpus list entry gives faces of: "F" (women only), "M" (men only) or None (both, when it has no
+    `sex`). Stops with a message for any other value."""
+    sex = entry.get("sex")
+    if sex is None:
+        return None
+    if isinstance(sex, str) and sex.strip().upper() in SEXES:
+        return sex.strip().upper()
+    raise SystemExit(tr("{file}: {mod} has sex = {value}; it must be \"F\" (women's faces only) or \"M\" (men's "
+                        "faces only), or left out for both.").format(file=path or "corpus list",
+                                                                     mod=entry.get("name"), value=sex))
+
+
 def load_config(path):
     with open(path, "rb") as f:
         cfg = tomllib.load(f)
     s = cfg.get("settings", {})
     return {"mods": [m["name"] for m in cfg.get("mod", [])],
+            # mods that give only one sex's faces ({name: "F" or "M"}): men of one style, women of another
+            "sexes": {m["name"]: x for m in cfg.get("mod", []) if (x := entry_sex(m, path))},
             "packs": {m["name"]: m for m in cfg.get("mod", []) if m.get("kind") in ("recast", "folder", "cotr")},
             "base": s.get("base", "HPH+"),
             "converted_by": s.get("converted_by", ""),          # "": Corpus Renovatum's output, found by name
@@ -293,6 +314,9 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
             if is_child(npc.race) or not npc.race:
                 skipped["child or no race"] += 1
                 continue
+            if cfg.get("sexes", {}).get(mod) not in (None, "F" if npc.female else "M"):
+                skipped["other sex"] += 1
+                continue
             todo.append((npc, task))
         read = pmap(read_item, [t for _, t in todo], workers, progress=tr("Reading heads"))
         for (npc, task), (verts, tris) in zip(todo, read):
@@ -354,6 +378,8 @@ def corpus_fingerprint(cfg, plan, base_heads):
             heads.append([mod, None if npc is None else [npc.form, npc.race, bool(npc.female)], task[0],
                           path, stamp(path) if path else None])
     keep = {k: cfg.get(k) for k in ("mods", "packs", "base", "converted_by", "one_face_per_npc")}
+    if cfg.get("sexes"):                          # only when set, so a list without any keeps its corpus
+        keep["sexes"] = cfg["sexes"]
     return digest("corpus", CORPUS_VERSION, keep, heads, [[str(p), stamp(p)] for p in base_heads])
 
 

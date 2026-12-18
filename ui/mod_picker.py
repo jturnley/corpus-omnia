@@ -1,17 +1,21 @@
 """The corpus list's mod picker: every installed mod in a list with a search box, ticked to put it in the corpus list.
+Each mod has two ticks, women's faces and men's faces, so men and women can learn from different mods (or only one
+sex from any); a mod ticked for one sex only is saved with sex = "F" or "M".
 
 Each mod shows how many faces it gives the corpus step (heads Corpus Renovatum converted from it, from its reports),
 so face mods stand out. Mods the list already names are ticked (matched without regard to case); its names that aren't
 installed stay in it, shown as not installed. Mod names are stored in each row's data, never read back from the
 translated text."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QListWidget,
-                               QListWidgetItem, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLineEdit,
+                               QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 from .i18n import tr, trn
 from .widgets import label
 
 NAME, FACES = Qt.UserRole, Qt.UserRole + 1
+MOD, WOMEN, MEN = 0, 1, 2                      # the columns
+SEX_COLUMN = {"F": WOMEN, "M": MEN}
 
 
 def row_text(name, faces, enabled):
@@ -26,9 +30,9 @@ def row_text(name, faces, enabled):
 
 
 class ModPicker(QDialog):
-    def __init__(self, parent, mods, counts, listed):
+    def __init__(self, parent, mods, counts, listed, sexes=None):
         """mods: [(mod name, enabled)], highest priority first; counts: {mod: faces to learn from}; listed: the mods
-        the corpus list already names."""
+        the corpus list already names; sexes: {mod: "F" or "M"} of those that give only one sex's faces."""
         super().__init__(parent)
         self.setWindowTitle(tr("Choose the face mods to learn from"))
         self.resize(640, 680)
@@ -36,7 +40,8 @@ class ModPicker(QDialog):
         lay.addWidget(label(tr(
             "Tick the mods that give NPCs new faces. The number beside a mod is how many of its faces Corpus "
             "Renovatum converted to High Poly Head+, which is what Corpus Integrum learns from; a mod without one "
-            "adds nothing until Corpus Renovatum has run with it enabled.")))
+            "adds nothing until Corpus Renovatum has run with it enabled. Tick Women, Men or both: women and men "
+            "can learn from different mods, and a sex with no mod ticked keeps its faces.")))
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr("Search, for example nithi"))
         self.search.setClearButtonEnabled(True)
@@ -51,19 +56,31 @@ class ModPicker(QDialog):
             lay.addWidget(label(tr("Corpus Renovatum's reports weren't found, so no face counts are shown. Run "
                                    "Corpus Renovatum first, or check its output folder on the Setup page."),
                                 muted=True))
-        self.list = QListWidget()
+        self.list = QTreeWidget()
+        self.list.setRootIsDecorated(False)
+        self.list.setUniformRowHeights(True)
+        self.list.setHeaderLabels([tr("Mod"), tr("Women"), tr("Men")])
+        head = self.list.header()
+        head.setStretchLastSection(False)
+        head.setSectionResizeMode(MOD, QHeaderView.Stretch)
+        for c in (WOMEN, MEN):
+            head.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         lay.addWidget(self.list, 1)
         chosen = {m.lower() for m in listed}
+        one_sex = {k.lower(): v for k, v in (sexes or {}).items()}
         enabled = {n.lower(): on for n, on in mods}
         rows = list(mods) + [(m, None) for m in listed if m.lower() not in enabled]
         for name, on in rows:
             n = counts.get(name, 0)
-            it = QListWidgetItem(row_text(name, n, on))
-            it.setData(NAME, name)
-            it.setData(FACES, n)
+            it = QTreeWidgetItem([row_text(name, n, on), "", ""])
+            it.setData(MOD, NAME, name)
+            it.setData(MOD, FACES, n)
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
-            it.setCheckState(Qt.Checked if name.lower() in chosen else Qt.Unchecked)
-            self.list.addItem(it)
+            only = one_sex.get(name.lower())
+            for sex, c in SEX_COLUMN.items():
+                on_ = name.lower() in chosen and only in (None, sex)
+                it.setCheckState(c, Qt.Checked if on_ else Qt.Unchecked)
+            self.list.addTopLevelItem(it)
         self.list.itemChanged.connect(self.count_chosen)
         row = QHBoxLayout()
         tick = QPushButton(tr("Tick all shown"))
@@ -97,14 +114,18 @@ class ModPicker(QDialog):
         super().keyPressEvent(e)
 
     def items(self):
-        return [self.list.item(i) for i in range(self.list.count())]
+        return [self.list.topLevelItem(i) for i in range(self.list.topLevelItemCount())]
+
+    @staticmethod
+    def ticked(it):
+        return any(it.checkState(c) == Qt.Checked for c in (WOMEN, MEN))
 
     def filter(self, *_):
         text = self.search.text().strip().lower()
         faces = self.faces_only.isChecked()
         for it in self.items():
-            hide = (bool(text) and text not in it.data(NAME).lower()) or (
-                faces and not it.data(FACES) and it.checkState() != Qt.Checked)
+            hide = (bool(text) and text not in it.data(MOD, NAME).lower()) or (
+                faces and not it.data(MOD, FACES) and not self.ticked(it))
             it.setHidden(hide)
 
     def set_shown(self, state):
@@ -112,16 +133,28 @@ class ModPicker(QDialog):
         try:
             for it in self.items():
                 if not it.isHidden():
-                    it.setCheckState(state)
+                    for c in (WOMEN, MEN):
+                        it.setCheckState(c, state)
         finally:
             self.list.blockSignals(False)
         self.list.viewport().update()
         self.count_chosen()
 
     def count_chosen(self, *_):
-        n = len(self.chosen())
-        self.chosen_label.setText(trn("{n} mod ticked", "{n} mods ticked", n).format(n=n))
+        women = sum(1 for it in self.items() if it.checkState(WOMEN) == Qt.Checked)
+        men = sum(1 for it in self.items() if it.checkState(MEN) == Qt.Checked)
+        self.chosen_label.setText(trn("{n} mod for women", "{n} mods for women", women).format(n=women) + ", "
+                                  + trn("{n} mod for men", "{n} mods for men", men).format(n=men))
 
     def chosen(self):
-        """The ticked mods' names, in the list's order."""
-        return [it.data(NAME) for it in self.items() if it.checkState() == Qt.Checked]
+        """The ticked mods' names (for either sex), in the list's order."""
+        return [it.data(MOD, NAME) for it in self.items() if self.ticked(it)]
+
+    def sexes(self):
+        """{name: "F", "M" or None (both)} of the ticked mods."""
+        out = {}
+        for it in self.items():
+            women, men = (it.checkState(c) == Qt.Checked for c in (WOMEN, MEN))
+            if women or men:
+                out[it.data(MOD, NAME)] = None if women and men else ("F" if women else "M")
+        return out

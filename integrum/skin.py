@@ -2,8 +2,8 @@
 
 own (the default): each head keeps the textures its NPC's FaceGen head named, and the NPC its body skin.
 
-largest, or a corpus mod's name: the heads follow the skin of one corpus mod, by default the one that gave the corpus
-the most heads. For each race and sex, the skin most of that mod's NPCs of that race and sex wear (their WNAM skin
+largest, or a corpus mod's name: the heads follow the skin of one corpus mod for each sex, by default the one that gave
+the corpus the most heads of that sex (women and men may learn from different mods). For each race and sex, the skin most of that mod's NPCs of that race and sex wear (their WNAM skin
 armor, or none: the race's own skin), and the head textures most of those heads name. Then, for each target:
   - an NPC that wears a skin armor of its own keeps it, and its head keeps its textures. Skin armors carry more than a
     body: wigs and hair (Racial Skin Variance's "keep skin-armor hair" problem), creature and corpse bodies, a
@@ -243,13 +243,19 @@ def choose(target, skins, npcs):
     return s["textures"], s["skin"], "skin"
 
 
+def _mods(mod):
+    """{sex: mod} from bake's choice: one mod name (both sexes) or {sex: mod}."""
+    return {"F": mod, "M": mod} if isinstance(mod, str) else dict(mod)
+
+
 def ini_text(mod, reskinned, rsv):
     """The SkyPatcher INI for `reskinned`, [(target form, skin armor form)], sorted; "" when there is none. With
     `rsv`, those NPCs also get RSV's RSVignore."""
     if not reskinned:
         return ""
-    lines = [f"; Corpus Integrum: the body skin of {mod}, the corpus mod the new heads follow, for the NPCs that",
-             "; got its head textures. Written by Corpus Integrum's bake step, which rewrites or removes it."]
+    names = " and ".join(sorted(set(_mods(mod).values())))
+    lines = [f"; Corpus Integrum: the body skin of {names}, the corpus mod(s) the new heads follow, for the NPCs that",
+             "; got their head textures. Written by Corpus Integrum's bake step, which rewrites or removes it."]
     by_skin = defaultdict(list)
     for form, skin in sorted(reskinned):
         by_skin[skin].append(skypatcher_form(form))
@@ -268,7 +274,14 @@ def ini_text(mod, reskinned, rsv):
 def report(why, mod, rsv, ini):
     """Print what the skin choice did: `why`, a Counter of choose()'s reasons."""
     from .i18n import trn
-    print(tr("The heads follow the skin of {mod}.").format(mod=mod))
+    mods = _mods(mod)
+    if len(set(mods.values())) == 1 and len(mods) == 2:
+        print(tr("The heads follow the skin of {mod}.").format(mod=mods["F"]))
+    else:
+        if mods.get("F"):
+            print(tr("Women's heads follow the skin of {mod}.").format(mod=mods["F"]))
+        if mods.get("M"):
+            print(tr("Men's heads follow the skin of {mod}.").format(mod=mods["M"]))
     n = why.get("skin", 0)
     if n:
         print(trn("{n} NPC gets its head textures and body skin.", "{n} NPCs get its head textures and body skin.",

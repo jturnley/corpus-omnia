@@ -118,6 +118,9 @@ def parser():
         "with faces to learn from)."))
     m.add_argument("--remove", nargs="+", default=[], metavar=tr("MOD"), help=tr(
         "Take these mods out of the corpus list."))
+    m.add_argument("--sex", choices=("F", "M", "both"), help=tr(
+        "With --add or --add-matching: the mods give only women's (F) or only men's (M) faces, or both. Mods already "
+        "in the list change to this too. Without it, new mods give both and listed mods keep theirs."))
     return p
 
 
