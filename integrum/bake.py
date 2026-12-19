@@ -369,7 +369,7 @@ def _owned(path, rec, prev_time, pending=None, pending_time=None):
 def _files(prev):
     """The file records a bake.json lists: each head, each tint it wrote ("tint_file", "tint_stamp") and the
     leftovers it couldn't delete; every one as {"file", "out_stamp"} (and "error" for a head that failed)."""
-    for r in prev.get("results", []):
+    for r in prev.get("results", []) + prev.get("held", []):
         yield r
         if r.get("tint_file"):
             yield {"file": r["tint_file"], "out_stamp": r.get("tint_stamp")}
@@ -688,7 +688,13 @@ def run(args):
         pending, pending_time = {}, None
     old = {}
     if prev and prev.get("out") and norm(prev["out"]) == norm(out_mod):
-        old = {norm(Path(out_mod) / r["file"]): r for r in prev.get("results", []) if r.get("file")}
+        old = {norm(Path(out_mod) / r["file"]): r for r in prev.get("results", []) + prev.get("held", [])
+               if r.get("file")}
+    # NPCs generate left out this run (survey's --sex, --source or --count): their heads stay as the last bake made
+    # them, recorded again so a later run can still replace or remove them.
+    held_forms = set(gen.get("held_forms", [])) - {t["form"] for t in gen["targets"]}
+    held = [r for r in old.values() if r.get("form") in held_forms and "error" not in r
+            and (out_mod / r["file"]).is_file()]
     g = None
     choice = (getattr(args, "skin", None) or skin.OWN).strip()
     if choice.lower() in (skin.OWN, skin.LARGEST):
@@ -762,9 +768,15 @@ def run(args):
                 r["tint_file"], r["tint_stamp"] = o["tint_file"], stamp(tp)    # and its tint, likewise
     results = [s if isinstance(s, dict) else made[s] for s in slots]
     current = {norm(out_mod / t["file"]) for t in gen["targets"]}
-    current |= {norm(out_mod / r["tint_file"]) for r in results if r.get("tint_file")}
+    current |= {norm(out_mod / r["file"]) for r in held}
+    current |= {norm(out_mod / r["tint_file"]) for r in results + held if r.get("tint_file")}
     delete, changed = _leftovers(prev, out_mod, current, prev_time, pending, pending_time)
-    reskinned = sorted((r["form"], bodies[r["form"]]) for r in results     # a head that failed keeps its body
+    if choice != skin.OWN:                        # a held head keeps the body that goes with it
+        for r in held:
+            body = skin.choose(r, skins, npcs)[1]
+            if body:
+                bodies[r["form"]] = body
+    reskinned = sorted((r["form"], bodies[r["form"]]) for r in results + held   # a head that failed keeps its body
                        if "error" not in r and r.get("form") in bodies)
     ini = _write_skin_ini(out_mod, prev, skin.ini_text(mod, reskinned, rsv) if choice != skin.OWN else "",
                           pending, pending_time)
@@ -772,7 +784,8 @@ def run(args):
     failed = sum(1 for r in results if "error" in r)
     leftovers = [{"file": str(p.relative_to(out_mod)), "out_stamp": stamp(p)} for p in stuck
                  if norm(p).startswith(norm(out_mod) + "\\")]
-    (work / "bake.json").write_text(json.dumps({"out": str(out_mod), "results": results, "leftovers": leftovers,
+    (work / "bake.json").write_text(json.dumps({"out": str(out_mod), "results": results, "held": held,
+                                                "leftovers": leftovers,
                                                 "skin": choice, "skin_ini": ini, "tints": tint_mode}, indent=1),
                                     encoding="utf-8")
     (work / PENDING).unlink(missing_ok=True)
@@ -782,6 +795,10 @@ def run(args):
         print(trn("{n} of them was kept from the last bake, since nothing it is made from changed.",
                   "{n} of them were kept from the last bake, since nothing they are made from changed.",
                   kept).format(n=kept))
+    if held:
+        print(trn("Left {n} head of an NPC this run leaves out (by sex, mod or count) as it was.",
+                  "Left {n} heads of NPCs this run leaves out (by sex, mod or count) as they were.",
+                  len(held)).format(n=len(held)))
     is_tint = lambda path: "\\facetint\\" in norm(path)          # noqa: E731
     stuck_set = {norm(x) for x in stuck}
     gone = sum(1 for x in delete if norm(x) not in stuck_set and not is_tint(x))

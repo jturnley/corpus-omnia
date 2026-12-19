@@ -164,9 +164,13 @@ pairs, so the mapping step doesn't fit it from old heads; files the steps didn't
 changed since the last run: the mapping's numbers (or the corpus face), the NPC's record values (weight, race), the
 style and detail options, and the head it starts from. `bake` keeps a head when its face and the NIF it is built
 from are the same and the baked file is still as it left it. So after a corpus change only the groups whose mapping
-changed are made again, and a refit that comes out the same makes nothing new. Heads an earlier bake wrote into
-the same output folder for NPCs that are no longer targets (say, a run for women only after one for everyone) are
-deleted; a head you changed after it was baked, and every file Integrum didn't bake, is left alone, and a head that
+changed are made again, and a refit that comes out the same makes nothing new. A run that leaves NPCs out on purpose
+(**Women only** or **Men only** on the Steps page, one mod's NPCs, or a count; survey's `--sex`, `--source`,
+`--count`) makes only those it
+picks, and every other NPC that could be a target keeps the face and head it has from earlier runs: a run for women
+only after one for everyone leaves the men as they are. Heads an earlier bake wrote into the same output folder for
+NPCs that can no longer be targets at all (their race and sex lost its mapping, another mod's head now wins, the NPC
+is gone) are deleted; a head you changed after it was baked, and every file Integrum didn't bake, is left alone, and a head that
 can't be deleted (open in another program) is tried again next time. Bake puts `CorpusIntegrum.json` in the output
 folder: `survey` passes over a mod with it, so once you install the output, its heads don't count as another mod's and
 their NPCs stay targets. Bake into a folder of its own: a folder that already held other files isn't marked (bake

@@ -207,7 +207,7 @@ msgstr ""
 msgid "The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md."
 msgstr ""
 
-#: integrum/bake.py:750
+#: integrum/bake.py:756
 msgid "Baking heads"
 msgstr ""
 
@@ -219,7 +219,7 @@ msgstr ""
 msgid "The corpus was made by an older version, which didn't record each head's file. Run the corpus step again, then bake."
 msgstr ""
 
-#: integrum/bake.py:779
+#: integrum/bake.py:792
 msgid "Baked {n} head into {out}."
 msgid_plural "Baked {n} heads into {out}."
 msgstr[0] ""
@@ -279,57 +279,63 @@ msgstr ""
 msgid "Left {file} in place: it changed after the bake that wrote it. Delete it to have bake write it again."
 msgstr ""
 
-#: integrum/bake.py:782
+#: integrum/bake.py:795
 msgid "{n} of them was kept from the last bake, since nothing it is made from changed."
 msgid_plural "{n} of them were kept from the last bake, since nothing they are made from changed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:790
+#: integrum/bake.py:799
+msgid "Left {n} head of an NPC this run leaves out (by sex, mod or count) as it was."
+msgid_plural "Left {n} heads of NPCs this run leaves out (by sex, mod or count) as they were."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/bake.py:807
 msgid "Deleted {n} head an earlier run baked for an NPC that is no longer a target."
 msgid_plural "Deleted {n} heads an earlier run baked for NPCs that are no longer targets."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:794
+#: integrum/bake.py:811
 msgid "Deleted {n} face tint an earlier run made that this one doesn't."
 msgid_plural "Deleted {n} face tints earlier runs made that this one doesn't."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:801
+#: integrum/bake.py:818
 msgid "Couldn't delete {n} face tint an earlier run made (it may be open in another program); the next bake tries again."
 msgid_plural "Couldn't delete {n} face tints earlier runs made (they may be open in another program); the next bake tries again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:806
+#: integrum/bake.py:823
 msgid "Left {n} face tint an earlier run made in place, since it changed after that run."
 msgid_plural "Left {n} face tints earlier runs made in place, since they changed after that run."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:811
+#: integrum/bake.py:828
 msgid "Couldn't delete {n} head an earlier run baked (it may be open in another program); the next bake tries again."
 msgid_plural "Couldn't delete {n} heads an earlier run baked (they may be open in another program); the next bake tries again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:816
+#: integrum/bake.py:833
 msgid "Left {n} head an earlier run baked in place, since it changed after that run."
 msgid_plural "Left {n} heads an earlier run baked in place, since they changed after that run."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/bake.py:825
+#: integrum/bake.py:842
 msgid "{out} already held other files, so it isn't marked as Corpus Integrum's output: survey counts its heads as another mod's. Bake into a folder of its own."
 msgstr ""
 
-#: integrum/bake.py:828
+#: integrum/bake.py:845
 msgid "The last bake wrote to {old}; its heads there are left as they are."
 msgstr ""
 
-#: integrum/bake.py:830
+#: integrum/bake.py:847
 msgid "{n} head failed; see bake.json."
 msgid_plural "{n} heads failed; see bake.json."
 msgstr[0] ""
@@ -555,29 +561,35 @@ msgid_plural "{n} mods added."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:204
+#: integrum/generate.py:211
 msgid "Making faces"
 msgstr ""
 
-#: integrum/generate.py:218
+#: integrum/generate.py:226
 msgid "Generated {n} face."
 msgid_plural "Generated {n} faces."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:220
+#: integrum/generate.py:228
 msgid "{n} of them was kept from the last run, since nothing it is made from changed."
 msgid_plural "{n} of them were kept from the last run, since nothing they are made from changed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:225
+#: integrum/generate.py:233
 msgid "{n} of them is the corpus's own face for that NPC, carried onto HPH+."
 msgid_plural "{n} of them are the corpus's own faces for those NPCs, carried onto HPH+."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/generate.py:228
+#: integrum/generate.py:236
+msgid "{n} NPC this run leaves out (by sex, mod or count) keeps the face it has."
+msgid_plural "{n} NPCs this run leaves out (by sex, mod or count) keep the faces they have."
+msgstr[0] ""
+msgstr[1] ""
+
+#: integrum/generate.py:240
 msgid "Deleted {n} face of an NPC that is no longer a target."
 msgid_plural "Deleted {n} faces of NPCs that are no longer targets."
 msgstr[0] ""
@@ -587,7 +599,7 @@ msgstr[1] ""
 msgid "{npc}: skipped, its current head can't be read ({reason})."
 msgstr ""
 
-#: integrum/generate.py:181
+#: integrum/generate.py:188
 msgid "{npc}: skipped, there is no vampire look for its race and sex (run the mapping step again)."
 msgstr ""
 
