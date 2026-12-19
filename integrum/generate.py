@@ -120,7 +120,9 @@ def run(args):
 
     A face whose inputs haven't changed since the last run (its fingerprint: the mapping's numbers or the corpus
     face, the record values, the options, and the stamp of the head it starts from) is kept as it is, unless
-    --rebuild-all; faces of NPCs that are no longer targets are deleted from work/generate."""
+    --rebuild-all; faces of NPCs that are no longer targets are deleted from work/generate. NPCs that could be
+    targets but this run leaves out (survey's --sex, --source or --count) keep their faces from the last run, listed
+    in generate.json's "held" (and every such NPC in "held_forms", so bake keeps their heads too)."""
     import json
 
     from .fingerprint import GENERATE_VERSION, array_digest, digest, npz_digest, same_file, stamp
@@ -134,13 +136,18 @@ def run(args):
     out.mkdir(parents=True, exist_ok=True)
     style, scale = getattr(args, "style", "blend"), getattr(args, "detail", 1.0)
     keep = {} if getattr(args, "remake_corpus_npcs", False) else corpus_faces(work)
-    prev = {}
-    if not getattr(args, "rebuild_all", False):
-        try:
-            prev = {e["form"]: e for e in json.loads((out / "generate.json").read_text(encoding="utf-8"))["targets"]
-                    if e.get("key")}
-        except (OSError, ValueError, KeyError, TypeError):
-            prev = {}
+    try:                                          # the last run's faces, and those it left out but kept
+        last = json.loads((out / "generate.json").read_text(encoding="utf-8"))
+        earlier = {e["form"]: e for e in last["targets"] + last.get("held", []) if e.get("key")}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        earlier = {}
+    prev = {} if getattr(args, "rebuild_all", False) else earlier
+    # NPCs that could be targets but this run leaves out (survey's --sex, --source or --count): their faces are kept
+    # as the last run made them, so a run for women only, a pilot or one mod's NPCs doesn't delete the others'.
+    picked = {t["form"] for t in survey["targets"]}
+    held_forms = sorted({t["form"] for t in survey.get("all", []) if "skip" not in t and t.get("form")} - picked)
+    held = [earlier[f] for f in held_forms if f in earlier and same_file(out / earlier[f]["verts"],
+                                                                         earlier[f].get("verts_stamp"))]
     maps = {}
 
     def mapping_info(name):                       # (numbers' digest, reads the NPC's own face, keeps it)
@@ -210,8 +217,9 @@ def run(args):
         made.append({**entry, "verts_stamp": stamp(out / name), "verts_digest": array_digest({"verts": face})})
     done = [s if isinstance(s, dict) else made[s] for s in slots]
     done = [d for d in done if d is not None]
-    (out / "generate.json").write_text(json.dumps({"targets": done}, indent=1), encoding="utf-8")
-    wanted = {d["verts"] for d in done}
+    (out / "generate.json").write_text(json.dumps({"targets": done, "held": held, "held_forms": held_forms},
+                                                  indent=1), encoding="utf-8")
+    wanted = {d["verts"] for d in done} | {h["verts"] for h in held}
     gone = [f for f in out.glob("*.npy") if f.name not in wanted]
     for f in gone:                                # this folder is the step's own: faces of former targets go
         f.unlink()
@@ -224,6 +232,10 @@ def run(args):
     if kept:
         print(trn("{n} of them is the corpus's own face for that NPC, carried onto HPH+.",
                   "{n} of them are the corpus's own faces for those NPCs, carried onto HPH+.", kept).format(n=kept))
+    if held_forms:
+        print(trn("{n} NPC this run leaves out (by sex, mod or count) keeps the face it has.",
+                  "{n} NPCs this run leaves out (by sex, mod or count) keep the faces they have.",
+                  len(held_forms)).format(n=len(held_forms)))
     if gone:
         print(trn("Deleted {n} face of an NPC that is no longer a target.",
                   "Deleted {n} faces of NPCs that are no longer targets.", len(gone)).format(n=len(gone)))

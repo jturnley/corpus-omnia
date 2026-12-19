@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A Corpus Integrum run for women only (or men only) no longer deletes the other sex's heads.** Generate and bake treated every NPC outside the run as no longer a target, so a run with **Women only** after one for everyone deleted every man's generated face and baked head (4,647 of them on a test load order), and the same went for a run limited to one mod's NPCs or to a count. Now an NPC that could be a target but that the run leaves out keeps the face and head it has, and the next run that includes it uses them again when nothing they are made from changed. Heads are still deleted for NPCs that can no longer be targets at all. If a women-only run already removed your men, run survey, generate and bake again for women and men.
+
 ## 2.0.1 (2026-12-18)
 
 - **The output is for personal use only, and every description now says so.** The README, both guides, the app's overview page, the command-line help and the zip's marker file state that everything Corpus Omnia generates (its output mods, and Corpus Integrum's corpus, models and mappings) is for use in your own game only: it is derived from other authors' mods, and no licence to distribute it is granted or implied, by Corpus Omnia, by its GPL (which covers the program's code only) or by running the tool.
