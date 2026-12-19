@@ -172,6 +172,87 @@ def test_bake_keeps_unchanged_heads_and_removes_only_its_own_leftovers():
         bk._bake_task, bk.hph = real_task, real_hph
 
 
+def test_a_run_for_one_sex_keeps_the_other_sexs_faces_and_heads():
+    import integrum.bake as bk
+    with tempfile.TemporaryDirectory() as d:
+        work = _work(d)
+        _mapping(work, "NordRace_F_L")
+        _mapping(work, "NordRace_M_L", shift=0.3)
+        woman = _t("0A0001")
+        man = {**_t("0A0002"), "female": False, "mapping": "NordRace_M_L"}
+
+        def survey(targets, eligible):
+            (work / "survey.json").write_text(json.dumps({"targets": targets, "all": eligible}), encoding="utf-8")
+
+        survey([woman, man], [woman, man])
+        _gen(work)
+        first = _mtimes(work / "generate")
+        survey([woman], [woman, man])                     # a run for women only (--sex F)
+        said = _gen(work)
+        assert _mtimes(work / "generate") == first, said  # the man's face stays
+        doc = json.loads((work / "generate" / "generate.json").read_text(encoding="utf-8"))
+        assert [t["form"] for t in doc["targets"]] == [woman["form"]]
+        assert [h["form"] for h in doc["held"]] == doc["held_forms"] == [man["form"]]
+        assert any("leaves out" in s for s in said), said
+        survey([woman, man], [woman, man])                # both again: his face is still his, not made again
+        said = _gen(work)
+        assert _mtimes(work / "generate") == first and any("2 of them were kept" in s for s in said), said
+        survey([woman], [woman, {**man, "skip": "no mapping for the group"}])   # no longer a target at all
+        _gen(work)
+        assert sorted(_mtimes(work / "generate")) == ["skyrim.esm_0A0001.npy"]
+
+    calls = []
+
+    def fake_task(task):
+        t, src, dst, verts = task[:4]
+        calls.append(t["form"])
+        Path(dst).parent.mkdir(parents=True, exist_ok=True)
+        Path(dst).write_bytes(np.load(verts).tobytes())
+        return {**t, "head": "h", "src": src}
+
+    real_task, real_hph = bk._bake_task, bk.hph
+    bk._bake_task, bk.hph = fake_task, (lambda name: None)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            work = _work(d)
+            out, src = work / "out", work / "src.nif"
+            src.write_bytes(b"nif")
+            (work / "generate").mkdir()
+
+            def gen(forms, held=()):
+                ts = []
+                for f in forms:
+                    v = work / "generate" / f"{f}.npy"
+                    if not v.is_file():
+                        np.save(v, np.full((3, 3), ord(f[0]), np.float32))
+                    ts.append({"form": f, "file": f"meshes\\x\\{f}.nif", "verts": v.name, "src": str(src)})
+                doc = {"targets": ts, "held": [], "held_forms": list(held)}
+                (work / "generate" / "generate.json").write_text(json.dumps(doc), encoding="utf-8")
+
+            head = lambda f: out / "meshes" / "x" / f"{f}.nif"         # noqa: E731
+            args = SimpleNamespace(work=work, out=str(out), workers=1, rebuild_all=False)
+            gen(["W", "M"])
+            bk.run(args)
+            calls.clear()
+            gen(["W"], held=["M"])                                     # women only: the man's head stays
+            np.save(work / "generate" / "W.npy", np.zeros((3, 3), np.float32))
+            gen(["W"], held=["M"])
+            bk.run(args)
+            assert calls == ["W"] and head("M").is_file()
+            assert [r["form"] for r in json.loads((work / "bake.json").read_text(encoding="utf-8"))["held"]] == ["M"]
+            bk.run(args)                                               # again, women only: still there
+            assert head("M").is_file()
+            calls.clear()
+            gen(["W", "M"])                                            # both again: his head is kept as it is
+            bk.run(args)
+            assert calls == [] and head("M").is_file()
+            gen(["W"])                                                 # no longer a target at all: it goes
+            bk.run(args)
+            assert not head("M").exists() and head("W").is_file()
+    finally:
+        bk._bake_task, bk.hph = real_task, real_hph
+
+
 def test_fingerprints_ignore_rounding_and_file_time_stamps():
     from integrum.fingerprint import array_digest, npz_digest
     a = np.random.default_rng(0).normal(size=(50, 3))
