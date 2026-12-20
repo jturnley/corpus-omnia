@@ -1,4 +1,4 @@
-"""Runs the jobs (women's heads, men's head and NPCs, morph extensions) one after another on a thread, sending
+"""Runs the jobs (women's heads, men's head and NPCs, morph extensions, neck seams, skin brightness) one after another on a thread, sending
 their printed output to the window."""
 import re
 import sys
@@ -25,7 +25,7 @@ class _Stream:
 
 
 class Worker(QThread):
-    """jobs: [(kind, argv)] with kind "women", "men" or "morphs". Signals: log(text, is_error), job(index, kind),
+    """jobs: [(kind, argv)] with kind "women", "men", "morphs", "neck" or "bright". Signals: log(text, is_error), job(index, kind),
     ended(index, kind, code, message), report(path)."""
     log = Signal(str, bool)
     job = Signal(int, str)
@@ -57,6 +57,19 @@ class Worker(QThread):
 
     def _one(self, kind, argv):
         errors = []
+        if kind in ("neck", "bright"):
+            import importlib
+            step = importlib.import_module({"neck": "neckseam", "bright": "skinbright"}[kind])
+            try:
+                rc = step.main(argv)
+            except SystemExit as e:
+                return FAILED, str(e.code or "")
+            except Exception as e:  # noqa: BLE001 (shown to the user, with the traceback in the log)
+                traceback.print_exc()
+                return FAILED, f"{type(e).__name__}: {e}"
+            # PARTIAL: finished, with some maps listed in the log as not done; the next run tries them again
+            from skinout import PARTIAL
+            return (DONE, "") if rc in (0, PARTIAL) else (FAILED, "")
         if kind == "men":
             from hph_male_plus import cli as male
             # the men's tool prints its errors to stderr and returns a code

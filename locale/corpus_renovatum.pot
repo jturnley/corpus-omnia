@@ -41,7 +41,7 @@ msgstr ""
 msgid "smp: add [Predator]'s HP_Head SMP physics. hphp: convert the heads to High Poly Head+. both: convert them and add physics."
 msgstr ""
 
-#: corpus_renovatum.py:157
+#: corpus_renovatum.py:157 neckseam.py:730 skinbright.py:465
 msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
 msgstr ""
 
@@ -49,7 +49,7 @@ msgstr ""
 msgid "The Skyrim Data folder, for Vortex or a game with no mod manager. With Vortex, deploy your mods first: what Vortex has deployed is what is read."
 msgstr ""
 
-#: corpus_renovatum.py:160
+#: corpus_renovatum.py:160 neckseam.py:734 skinbright.py:469
 msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
@@ -369,6 +369,162 @@ msgstr ""
 msgid "MFEE: {path} isn't built on High Poly Head ({count} vertices), so the HPH+ head parts don't get this morph extension."
 msgstr ""
 
+#: neckseam.py:91
+msgid "A mesh couldn't be read: {error}"
+msgstr ""
+
+#: neckseam.py:628
+msgid "Normal maps"
+msgstr ""
+
+#: neckseam.py:702 skinbright.py:432
+msgid "Left {n} map as it is, as its format can't be rewritten (BC7, BC1, BC3 and uncompressed ones can)."
+msgid_plural "Left {n} maps as they are, as their format can't be rewritten (BC7, BC1, BC3 and uncompressed ones can)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:705
+msgid "Left {n} map as it is, as the head and body meshes of its sex weren't found."
+msgid_plural "Left {n} maps as they are, as the head and body meshes of their sex weren't found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:708
+msgid "Left {n} map as it is, as it couldn't be read or doesn't cover the neck."
+msgid_plural "Left {n} maps as they are, as they couldn't be read or don't cover the neck."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:724
+msgid "Makes every skin's head and body normal maps meet at the neck, so no seam shows there whichever head skin and body skin an NPC wears (OSkin's packs and mixes included). The changed maps go to their own output mod, which must win over the skin mods. Run it again after adding or changing a skin; only what changed is redone."
+msgstr ""
+
+#: neckseam.py:730 neckseam.py:732 neckseam.py:735 skinbright.py:465 skinbright.py:467 skinbright.py:470
+msgid "FOLDER"
+msgstr ""
+
+#: neckseam.py:732 skinbright.py:467
+msgid "The game's Data folder, for Vortex or no mod manager."
+msgstr ""
+
+#: neckseam.py:734 skinbright.py:469
+msgid "NAME"
+msgstr ""
+
+#: neckseam.py:735
+msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Neck Seams."
+msgstr ""
+
+#: neckseam.py:737 skinbright.py:472
+msgid "Redo every map, ignoring what the last run kept."
+msgstr ""
+
+#: neckseam.py:738 skinbright.py:473
+msgid "How many maps to work on at once. Default: every logical processor but two."
+msgstr ""
+
+#: neckseam.py:576
+msgid "{n} head or body normal map found."
+msgid_plural "{n} head and body normal maps found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:626
+msgid "Correcting {n} normal map…"
+msgid_plural "Correcting {n} normal maps…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:689
+msgid "Rewrote {n} normal map."
+msgid_plural "Rewrote {n} normal maps."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:690
+msgid "Kept {n} normal map from the last run."
+msgid_plural "Kept {n} normal maps from the last run."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:692 skinbright.py:426
+msgid "Removed {n} map whose skin is gone or changed."
+msgid_plural "Removed {n} maps whose skin is gone or changed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:720 skinbright.py:454
+msgid "The output takes {size:.1f} GB. Done in {seconds:.0f} s."
+msgstr ""
+
+#: neckseam.py:759 skinbright.py:494
+msgid "Output: {folder}"
+msgstr ""
+
+#: neckseam.py:83
+msgid "A mesh has no open edge at the neck."
+msgstr ""
+
+#: neckseam.py:84
+msgid "Too few of a mesh's vertices lie at the neck."
+msgstr ""
+
+#: neckseam.py:85
+msgid "The head's and the body's neck edges are {gap:.2f} units apart; at most {limit:.1f} is allowed."
+msgstr ""
+
+#: neckseam.py:87
+msgid "The two body weights' meshes don't have the same vertices."
+msgstr ""
+
+#: neckseam.py:88
+msgid "A mesh has no shape with vertices."
+msgstr ""
+
+#: neckseam.py:531
+msgid "No female head or body mesh was found, so women's normal maps are left as they are."
+msgstr ""
+
+#: neckseam.py:533
+msgid "No male head or body mesh was found, so men's normal maps are left as they are."
+msgstr ""
+
+#: neckseam.py:695
+msgid "{n} map already meets the target at the neck and is left as it is."
+msgid_plural "{n} maps already meet the target at the neck and are left as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:699 skinbright.py:429
+msgid "{n} map is a copy of another and shares its file."
+msgid_plural "{n} maps are copies of others and share their files."
+msgstr[0] ""
+msgstr[1] ""
+
+#: neckseam.py:766 skinbright.py:501
+msgid "Enable the mod \"{name}\" in MO2 and leave it below every skin mod in the left pane, so its maps win."
+msgstr ""
+
+#: neckseam.py:542
+msgid "The female head and body meshes can't be used to find the neck, so women's normal maps are left as they are."
+msgstr ""
+
+#: neckseam.py:544
+msgid "The male head and body meshes can't be used to find the neck, so men's normal maps are left as they are."
+msgstr ""
+
+#: neckseam.py:716 skinbright.py:444
+msgid "Couldn't remove {file}, which is in use; the next run tries again."
+msgstr ""
+
+#: neckseam.py:752 skinbright.py:487
+msgid "This setup couldn't be read: {error}"
+msgstr ""
+
+#: neckseam.py:718
+msgid "Couldn't write {file}: {error}"
+msgstr ""
+
 #: personal_use.py:26
 msgid "Not started. Everything Corpus Omnia generates is for personal use only, in your own game: it is derived from other authors' mods, and no licence to distribute it is granted or implied. Add --accept-personal-use to confirm that you accept this, then run the command again. If an AI agent or a script is running this command for you, it has to show you this notice and wait for your own answer before it adds the flag; it must not accept on your behalf."
 msgstr ""
@@ -409,4 +565,106 @@ msgstr ""
 
 #: progress.py:49
 msgid "{seconds} s"
+msgstr ""
+
+#: skinbright.py:416
+msgid "{pack}: women's heads made {pct}% as bright."
+msgstr ""
+
+#: skinbright.py:417
+msgid "{pack}: women's bodies and hands made {pct}% as bright."
+msgstr ""
+
+#: skinbright.py:418
+msgid "{pack}: men's heads made {pct}% as bright."
+msgstr ""
+
+#: skinbright.py:419
+msgid "{pack}: men's bodies and hands made {pct}% as bright."
+msgstr ""
+
+#: skinbright.py:300
+msgid "The game's own skin textures weren't found in its archives, so no skin is changed."
+msgstr ""
+
+#: skinbright.py:435
+msgid "Left {n} map as it is, as its format can't be read."
+msgid_plural "Left {n} maps as they are, as their format can't be read."
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:437
+msgid "Left {n} map as it is, as no texel of it is bright enough to measure."
+msgid_plural "Left {n} maps as they are, as no texel of them is bright enough to measure."
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:458
+msgid "Brings every skin's head, body and hand colour maps to the brightness of the game's own, so skins painted lighter or darker take each character's skin tone as the game's do, and heads and bodies from different skins (OSkin's packs and mixes included) match. Each skin pack keeps its own hue and the differences between its maps. The changed maps go to their own output mod, which must win over the skin mods. Run it again after adding or changing a skin; only what changed is redone."
+msgstr ""
+
+#: skinbright.py:470
+msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Skin Brightness."
+msgstr ""
+
+#: skinbright.py:302
+msgid "{n} skin colour map found."
+msgid_plural "{n} skin colour maps found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:356
+msgid "Skin colour maps"
+msgstr ""
+
+#: skinbright.py:423
+msgid "Rewrote {n} skin colour map."
+msgid_plural "Rewrote {n} skin colour maps."
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:424
+msgid "Kept {n} skin colour map from the last run."
+msgid_plural "Kept {n} skin colour maps from the last run."
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:315
+msgid "Measuring {n} skin colour map…"
+msgid_plural "Measuring {n} skin colour maps…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:354
+msgid "Changing the brightness of {n} skin colour map…"
+msgid_plural "Changing the brightness of {n} skin colour maps…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: skinbright.py:446
+msgid "{file} changed while the run was going; the next run does it."
+msgstr ""
+
+#: skinbright.py:448
+msgid "Couldn't read {file}; the next run tries again: {error}"
+msgstr ""
+
+#: skinbright.py:451
+msgid "Couldn't write {file}; the next run tries again: {error}"
+msgstr ""
+
+#: skinout.py:125
+msgid "The last run's list was made by another version or settings: every map is redone."
+msgstr ""
+
+#: skinout.py:127
+msgid "No list of a previous run: every map is done."
+msgstr ""
+
+#: skinout.py:114
+msgid "{folder} already holds files, but not this step's list, so it isn't this step's mod. Choose an empty folder or the step's own mod; nothing was changed."
+msgstr ""
+
+#: skinout.py:133
+msgid "Some old files in {folder} couldn't be removed, as a program has them open; the run goes on and tries them again."
 msgstr ""

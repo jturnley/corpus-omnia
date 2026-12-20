@@ -58,6 +58,22 @@ def test_every_integrum_step_needs_the_flag_but_mods():
     assert not hasattr(corpus_integrum.parser().parse_args(["mods"]), "accept_personal_use")
 
 
+def test_neck_needs_the_flag():
+    with tempfile.TemporaryDirectory() as d:
+        rc, _, err = run(["neck", "--data", d])
+        assert rc == 1 and refused(err), (rc, err)
+        rc, _, err = run(["neck", "--data", d, personal_use.FLAG])     # past the check: no Skyrim.esm there
+        assert rc == 1 and not refused(err), (rc, err)
+
+
+def test_brightness_needs_the_flag():
+    with tempfile.TemporaryDirectory() as d:
+        rc, _, err = run(["brightness", "--data", d])
+        assert rc == 1 and refused(err), (rc, err)
+        rc, _, err = run(["brightness", "--data", d, personal_use.FLAG])
+        assert rc == 1 and not refused(err), (rc, err)
+
+
 def test_morphs_passes_the_flag_on():
     seen, real = [], corpus_renovatum.main
     corpus_renovatum.main = lambda argv: seen.append(argv)
