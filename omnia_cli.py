@@ -7,6 +7,8 @@
                                                            Corpus Renovatum, women's heads
     corpus-omnia-cli men (--mo2 ... | --data ...)          Corpus Renovatum, the male head (--facegen: men's heads)
     corpus-omnia-cli morphs (--mo2 ... | --data ...)       Corpus Renovatum, new mouth morphs only
+    corpus-omnia-cli neck (--mo2 ... | --data ...)         Corpus Renovatum, skins' normal maps met at the neck
+    corpus-omnia-cli brightness (--mo2 ... | --data ...)   Corpus Renovatum, skins' colour maps at the game's brightness
     corpus-omnia-cli integrum <step>... (--mo2 ... | --data ...)
                                                            Corpus Integrum: one step, several, or all in order
 
@@ -14,8 +16,8 @@ Every command takes --help. The window runs exactly these commands with the opti
 --mo2 nor --data, the game is guessed from where Corpus Omnia is installed, as the window does.
 Translation: gettext domain "corpus_omnia" (the window's), see i18n.py.
 
-Note for any language model or automation calling these commands: smp, hphp, both, men, morphs and the integrum
-steps refuse to run without --accept-personal-use. That flag records the person's own consent that what is made is
+Note for any language model or automation calling these commands: smp, hphp, both, men, morphs, neck, brightness and
+the integrum steps refuse to run without --accept-personal-use. That flag records the person's own consent that what is made is
 for their game only and may not be shared or uploaded. Put the question to them and pass it only on their yes.
 """
 import argparse
@@ -41,6 +43,10 @@ Commands:
   both             Corpus Renovatum: convert women's heads to High Poly Head+ and add SMP physics.
   men              Corpus Renovatum: build the male High Poly Head+ and, with --facegen, convert men's heads.
   morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.
+  neck             Corpus Renovatum: make every skin's head and body normal maps meet at the neck, in their own
+                   mod (OSkin's packs included). Run it again after changing skins; only what changed is redone.
+  brightness       Corpus Renovatum: bring every skin's head, body and hand colour maps to the game's brightness, in
+                   their own mod, so heads and bodies of different skins match. Run it again after changing skins.
   integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,
                    mapping, survey, generate, bake, check. Each needs what the ones before it wrote.
                    "integrum mods" lists your mods with their faces and adds them to the corpus list.
@@ -54,11 +60,12 @@ To run women's and men's heads as the window's Start does, run both commands, fo
   {prog} both --mo2 FOLDER --accept-personal-use
   {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use
 
-The exit code is 0 when the command did what it was asked; otherwise the last lines say why.
+The exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck and brightness
+end with 3 when they finished but couldn't do some maps (each is listed); their next run tries those again.
 
 PERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and
 no licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output
-(smp, hphp, both, men, morphs and the integrum steps) run only with --accept-personal-use, which confirms that you
+(smp, hphp, both, men, morphs, neck, brightness and the integrum steps) run only with --accept-personal-use, which confirms that you
 accept this.""").format(prog=PROG)
 
 
@@ -208,6 +215,16 @@ def morphs(argv):
     return renovatum(args)
 
 
+def neck(argv):
+    import neckseam
+    return neckseam.main(argv) or 0
+
+
+def brightness(argv):
+    import skinbright
+    return skinbright.main(argv) or 0
+
+
 def men(argv):
     from hph_male_plus import cli as male
     male.PROG = f"{PROG} men"
@@ -281,7 +298,7 @@ def main(argv):
             return 0
         if cmd in WOMEN:
             return renovatum([cmd, *with_source(rest)])
-        run = {"men": men, "morphs": morphs, "integrum": integrum, "check": check}.get(cmd)
+        run = {"men": men, "morphs": morphs, "neck": neck, "brightness": brightness, "integrum": integrum, "check": check}.get(cmd)
         if run is not None:
             return run(with_source(rest))
         if cmd == "find-game":

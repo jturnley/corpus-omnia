@@ -20,7 +20,7 @@ set COMMON=--noconfirm --onefile --workpath build --distpath dist --specpath bui
   --hidden-import json --hidden-import logging --hidden-import xml.etree.ElementTree --hidden-import hashlib ^
   --hidden-import struct --hidden-import math --hidden-import lz4.frame --hidden-import copy ^
   --hidden-import shutil --hidden-import subprocess --hidden-import tempfile --hidden-import sqlite3 ^
-  --hidden-import tomllib ^
+  --hidden-import tomllib --hidden-import neckseam --hidden-import skinbright --hidden-import skinout --hidden-import ddsblocks --hidden-import scipy.ndimage ^
   --exclude-module matplotlib --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module tkinter ^
   --exclude-module IPython
 %PY% -m PyInstaller %COMMON% --windowed --name "Corpus Omnia" ^
