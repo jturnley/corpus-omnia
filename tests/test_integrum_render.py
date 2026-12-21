@@ -16,8 +16,10 @@ def loop_rasterize(sx, sy, depth, shade, T, size):
     """The renderer as it was before 2026-12-12: one triangle at a time into a z-buffer."""
     zbuf = np.full((size, size), -np.inf)
     img = np.zeros((size, size))
-    facing = np.cross(np.c_[sx[T[:, 1]] - sx[T[:, 0]], sy[T[:, 1]] - sy[T[:, 0]]],
-                      np.c_[sx[T[:, 2]] - sx[T[:, 0]], sy[T[:, 2]] - sy[T[:, 0]]])
+    # the 2-D cross product written out: NumPy 2 no longer takes 2-D vectors in np.cross
+    ax, ay = sx[T[:, 1]] - sx[T[:, 0]], sy[T[:, 1]] - sy[T[:, 0]]
+    bx, by = sx[T[:, 2]] - sx[T[:, 0]], sy[T[:, 2]] - sy[T[:, 0]]
+    facing = ax * by - ay * bx
     for t, area in zip(T, facing):
         if abs(area) < 1e-9:
             continue
