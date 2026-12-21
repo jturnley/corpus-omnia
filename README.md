@@ -142,7 +142,8 @@ build_exe.bat
 
 The result is `dist\Corpus Omnia.exe` (the window), `dist\corpus-omnia-cli.exe` (the command line, without Qt) and the
 mod-manager zip `dist\Corpus Omnia <version>.zip` with both, the guides and the licences. PyNifly is bundled.
-`build_exe.bat --force` replaces a zip of the same version.
+`build_exe.bat --force` replaces a zip of the same version. It runs every test first and stops at the first one
+that fails, before building anything.
 
 ## Tests
 
