@@ -1,6 +1,8 @@
-numpy
-scipy
-lz4
-PySide6-Essentials
-trimesh          # Corpus Integrum
-pillow           # Corpus Integrum
+# Pinned to the versions bundled in the 2.0.1 release exe, so builds are repeatable.
+# Change a pin on purpose, run the tests, and rebuild.
+numpy==2.5.3
+scipy==1.18.1
+lz4==4.4.5
+PySide6-Essentials==6.12.1
+trimesh==5.0.0       # Corpus Integrum
+pillow==12.3.0       # Corpus Integrum

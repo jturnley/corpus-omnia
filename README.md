@@ -143,7 +143,7 @@ no console, so its output goes to `%TEMP%\corpus_omnia.log`.
 
 ```powershell
 python -m venv .buildvenv
-.buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller
+.buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller==6.22.3
 build_exe.bat
 ```
 
