@@ -7,9 +7,21 @@ rem distribute; agents and scripts must never add them to the zip or a release (
 rem Needs: python -m venv .buildvenv, then .buildvenv\Scripts\python -m pip install -r requirements.txt pyinstaller==6.22.3
 rem PyNifly (third_party\pynifly, GPLv3) is bundled as data and imported from the unpack folder at run time.
 rem Arguments are passed to package.py (--force replaces a zip of the same version).
+rem Every test runs first; the build stops at the first one that fails, so a release never ships failing tests.
 cd /d "%~dp0"
 set PY=python
 if exist "%~dp0.buildvenv\Scripts\python.exe" set PY="%~dp0.buildvenv\Scripts\python.exe"
+echo Running the tests...
+for %%T in (tests\test_*.py) do (
+  %PY% -I "%%T" >nul 2>"%TEMP%\corpus_omnia_test.err" || (
+    echo.
+    echo FAILED: %%T
+    type "%TEMP%\corpus_omnia_test.err"
+    echo Build stopped: fix the failing test first.
+    exit /b 1
+  )
+)
+echo All tests passed.
 set COMMON=--noconfirm --onefile --workpath build --distpath dist --specpath build ^
   --add-data "%~dp0third_party\pynifly;third_party\pynifly" --icon "%~dp0ui\assets\corpus_omnia.ico" ^
   --collect-submodules hph_male_plus --collect-submodules integrum ^
