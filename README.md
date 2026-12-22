@@ -111,6 +111,7 @@ its pages. Every command takes `--help`, and `corpus-omnia-cli --help` lists the
 | `neck` | Corpus Renovatum: makes every skin's head and body normal maps meet at the neck, in their own mod; run it again after changing skins | Output page, **Fix neck seams only** |
 | `brightness` | Corpus Renovatum: brings every skin's head, body and hand colour maps to the game's brightness, in their own mod; run it again after changing skins | Output page, **Match skin brightness only** |
 | `oldheads` | Corpus Renovatum: writes every FaceGen head still in Skyrim LE's format in SE's format, in its own mod; `--dry-run` lists them by mod; run it again after adding NPC mods | Output page, **Convert old-format heads only** |
+| `ube-presets` | Corpus Renovatum: converts every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mod; `--dry-run` counts them; run it again after adding presets | (command line only) |
 | `integrum <step>...` | Corpus Integrum: one step, several (`model mapping`), or `all`, run in order | Corpus Integrum's Steps page |
 | `integrum mods` | List your mods with their faces (`--search`), and add or remove them in the corpus list (`--add`, `--add-matching`, `--remove`; `--sex F` or `M` for one sex's faces only) | Corpus Integrum's Choose mods… |
 
@@ -131,6 +132,7 @@ corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2" --accept-personal-use           
 corpus-omnia-cli neck --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                         # after adding or changing a skin
 corpus-omnia-cli brightness --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                   # likewise
 corpus-omnia-cli oldheads --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                     # after adding NPC mods
+corpus-omnia-cli ube-presets --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                  # after adding BodySlide presets
 corpus-omnia-cli integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 --accept-personal-use   # Corpus Integrum, one step
 corpus-omnia-cli integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml --accept-personal-use # every step, in order
 corpus-omnia-cli both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data" --accept-personal-use
