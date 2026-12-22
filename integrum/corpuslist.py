@@ -103,7 +103,8 @@ def face_counts(renovatum_dir):
         try:
             with open(path, encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
-                    if row.get("status") == "ok" and row.get(col) == kind and row.get("source"):
+                    if row.get("status") == "ok" and row.get(col) == kind and row.get("source") \
+                            and row.get("target") != "UBE":         # UBE heads aren't HPH+ conversions
                         counts[row["source"]] = counts.get(row["source"], 0) + 1
         except (OSError, UnicodeDecodeError, csv.Error):
             continue

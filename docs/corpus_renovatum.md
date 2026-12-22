@@ -231,6 +231,7 @@ In `smp` and `both` modes, female NPCs on UBE 2.0's head (11,498 vertices; UBE f
 - [Predator]'s copy of the head must win over UBE 2.0's own (its lip bones are how the tool knows it). When it doesn't, or `UBE_Head_SMP.xml` is missing, the run says so and UBE heads are treated like COtR heads (see above).
 - UBE's head parts are flagged neither male nor female, so the NPC's own record decides: only women's UBE heads get these physics.
 - In `hphp` mode UBE heads are left alone, with that reason in the report.
+- **Experimental, command line only:** `--target ube` (with `hphp` or `both`) gives converted heads UBE's head instead of HPH+: the NPC's face fitted onto UBE's mesh as it is onto HPH+'s, UBE's UVs, skin textures and skinning, the neck edge left where UBE's body meets it, and UBE's mouth in place of the NPC's (UBE's Orc race uses the same human mouth, so tusks go). No head part files change. The NPCs aren't moved to UBE's races yet and their face tints aren't redrawn for UBE's UVs, so this output is for checking heads, not for playing. See [the UBE scope](corpus_renovatum_ube_scope.md).
 
 ## Lip physics
 

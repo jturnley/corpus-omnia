@@ -421,7 +421,7 @@ msgstr ""
 msgid "the COtR head lies too far from HPH+ to carry a face across"
 msgstr ""
 
-#: integrum/corpus.py:422 integrum/mapstep.py:287 integrum/survey.py:126 integrum/vanilla.py:151
+#: integrum/corpus.py:424 integrum/mapstep.py:287 integrum/survey.py:126 integrum/vanilla.py:151
 msgid "Reading NPC records from the plugins."
 msgstr ""
 
@@ -429,7 +429,7 @@ msgstr ""
 msgid "{file}: {mod} has sex = {value}; it must be \"F\" (women's faces only) or \"M\" (men's faces only), or left out for both."
 msgstr ""
 
-#: integrum/corpus.py:321
+#: integrum/corpus.py:323
 msgid "Reading heads"
 msgstr ""
 
@@ -441,23 +441,23 @@ msgstr ""
 msgid "{file}: min_group_size must be a whole number of {min} or more."
 msgstr ""
 
-#: integrum/corpus.py:301
+#: integrum/corpus.py:303
 msgid "{mod}: {n} head to read."
 msgid_plural "{mod}: {n} heads to read."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:430
+#: integrum/corpus.py:432
 msgid "The corpus hasn't changed since the last run, so its heads are taken from {folder} as they are."
 msgstr ""
 
-#: integrum/corpus.py:462
+#: integrum/corpus.py:464
 msgid "{group}: {n} head."
 msgid_plural "{group}: {n} heads."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpus.py:464 integrum/vanilla.py:211
+#: integrum/corpus.py:466 integrum/vanilla.py:211
 msgid "Skipped {n} head: {reason}."
 msgid_plural "Skipped {n} heads: {reason}."
 msgstr[0] ""
@@ -495,67 +495,67 @@ msgstr ""
 msgid "{path} couldn't be saved ({detail})."
 msgstr ""
 
-#: integrum/corpuslist.py:327
+#: integrum/corpuslist.py:328
 msgid "{mod} (not installed)"
 msgstr ""
 
-#: integrum/corpuslist.py:329
+#: integrum/corpuslist.py:330
 msgid "{mod} (disabled in this profile)"
 msgstr ""
 
-#: integrum/corpuslist.py:331
+#: integrum/corpuslist.py:332
 msgid "{mod} ({n} face)"
 msgid_plural "{mod} ({n} faces)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:391
+#: integrum/corpuslist.py:392
 msgid "Not in the corpus list, so not removed: {mods}"
 msgstr ""
 
-#: integrum/corpuslist.py:400
+#: integrum/corpuslist.py:401
 msgid "{path} already lists these mods, so it wasn't changed."
 msgstr ""
 
-#: integrum/corpuslist.py:407
+#: integrum/corpuslist.py:408
 msgid "{path} now lists {n} mod."
 msgid_plural "{path} now lists {n} mods."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:370
+#: integrum/corpuslist.py:371
 msgid "[F] marks a mod that gives only women's faces, [M] only men's."
 msgstr ""
 
-#: integrum/corpuslist.py:379
+#: integrum/corpuslist.py:380
 msgid "{mod} isn't one of your mods. Check its name with the mods command (it must match MO2's left pane or Vortex's staging folder)."
 msgstr ""
 
-#: integrum/corpuslist.py:368
+#: integrum/corpuslist.py:369
 msgid "{path} lists {n} mod, marked [x]."
 msgid_plural "{path} lists {n} mods, marked [x]."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:368
+#: integrum/corpuslist.py:369
 msgid "{n} mod shown."
 msgid_plural "{n} mods shown."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:404
+#: integrum/corpuslist.py:405
 msgid "{n} mod removed."
 msgid_plural "{n} mods removed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:405
+#: integrum/corpuslist.py:406
 msgid "Changed whose faces {n} mod gives."
 msgid_plural "Changed whose faces {n} mods give."
 msgstr[0] ""
 msgstr[1] ""
 
-#: integrum/corpuslist.py:403
+#: integrum/corpuslist.py:404
 msgid "{n} mod added."
 msgid_plural "{n} mods added."
 msgstr[0] ""
