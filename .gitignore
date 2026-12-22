@@ -15,3 +15,6 @@ hph_smp_report.csv
 work*/
 /corpus*.toml
 !/corpus_integrum.example.toml
+# High Poly Head+ and anything built from it (the "HPH+ Heads" download) aren't GPLv3: never commit them
+HPH+ Heads*
+*HPHP*.zip
