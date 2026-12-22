@@ -25,7 +25,7 @@ class _Stream:
 
 
 class Worker(QThread):
-    """jobs: [(kind, argv)] with kind "women", "men", "morphs", "neck" or "bright". Signals: log(text, is_error), job(index, kind),
+    """jobs: [(kind, argv)] with kind "women", "men", "morphs", "neck", "bright" or "old". Signals: log(text, is_error), job(index, kind),
     ended(index, kind, code, message), report(path)."""
     log = Signal(str, bool)
     job = Signal(int, str)
@@ -57,9 +57,9 @@ class Worker(QThread):
 
     def _one(self, kind, argv):
         errors = []
-        if kind in ("neck", "bright"):
+        if kind in ("neck", "bright", "old"):
             import importlib
-            step = importlib.import_module({"neck": "neckseam", "bright": "skinbright"}[kind])
+            step = importlib.import_module({"neck": "neckseam", "bright": "skinbright", "old": "oldheads"}[kind])
             try:
                 rc = step.main(argv)
             except SystemExit as e:

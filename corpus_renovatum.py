@@ -802,7 +802,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         if handed:
             print(tr("HP_Head.xml: {count} mouth bones are moved by DeepFit, not by physics ({bones}).").format(
                 count=len(handed), bones=", ".join(handed)))
-        say(write_merged_configs(g, out, dst, hair, action, results))
+        say(write_merged_configs(g, out, dst, hair, {k for k, v in action.items() if v in ("smp", "hphp+smp")},
+                                 results))
 
     # ---- report
     rows = []
@@ -885,13 +886,14 @@ def say_data_install(out, data):
 HAIR_DIR = os.path.join(os.path.dirname(heads.XML_REL), "Hair")   # merged configs: HP_Head.xml + a hair's own
 
 
-def merged_pointer(rel):
+def merged_pointer(rel, hair_dir=HAIR_DIR):
     """The SMP config pointer for a head whose hair has its own config `rel`: HP_Head.xml and that config in one
-    file. Named after the hair's file, with a hash of its path so two hairs with the same file name stay apart."""
+    file. Named after the hair's file, with a hash of its path so two hairs with the same file name stay apart.
+    `hair_dir`: the folder the merged files go in (the men's side has its own, next to its HP_Head_Male.xml)."""
     key = gamefiles.norm(rel)
     stem = os.path.splitext(os.path.basename(key))[0]
     tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
-    return os.path.join(HAIR_DIR, f"{stem} {tag}.xml")
+    return os.path.join(hair_dir, f"{stem} {tag}.xml")
 
 
 def hair_prefix(rel):
@@ -899,16 +901,17 @@ def hair_prefix(rel):
     return "Hair." + re.sub(r"[^A-Za-z0-9]+", ".", os.path.splitext(os.path.basename(merged_pointer(rel)))[0]) + "."
 
 
-def write_merged_configs(g, out, head_xml, hair, action, results):
-    """One merged config per hair config that a converted head points at (see merged_pointer). A config that can't
-    be written takes its heads out of the output, so no head points at a missing file. Returns notes to show."""
+def write_merged_configs(g, out, head_xml, hair, physics, results, hair_dir=HAIR_DIR):
+    """One merged config per hair config that a converted head with physics (a key in `physics`) points at (see
+    merged_pointer). A config that can't be written takes its heads out of the output, so no head points at a
+    missing file. Returns notes to show."""
     users = {}
     for k, rel in hair.items():
-        if action.get(k) in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok":
+        if k in physics and results.get(k, ("",))[0] == "ok":
             users.setdefault(rel, []).append(k)
     notes, made = [], 0
     for rel, keys in sorted(users.items()):
-        dst = out / merged_pointer(rel)
+        dst = out / merged_pointer(rel, hair_dir)
         dst.parent.mkdir(parents=True, exist_ok=True)
         try:
             smpxml.merge_hair(head_xml, _read_any(g, rel), dst, hair_prefix(rel), rel)

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QHBoxLayout, 
 import detect
 import corpus_renovatum as tool
 import neckseam
+import oldheads
 import skinbright
 import gamefiles
 import gamelocate
@@ -311,6 +312,22 @@ class Window(QMainWindow):
         r.addStretch(1)
         bright.lay.addLayout(r)
 
+        old = p.add(Card(tr("Old-format heads"), tr(
+            "Some NPC mods still ship FaceGen heads saved for Skyrim LE, which SE draws torn: the eyes break into "
+            "shards and one shows through the cheek. This writes each of them again in SE's format, with nothing else "
+            "changed, into their own mod next to the output mod; enable it below every NPC mod and above the output "
+            "mod, then run PGPatcher again. Run it again after adding NPC mods: only what changed is redone. A dry "
+            "run lists the heads by mod.")))
+        self.old = old.add(OptionRow(tr("Convert old-format heads after the heads"),
+                                     tr("Start also writes Skyrim LE FaceGen heads in SE's format.")))
+        self.old_where = old.add(label("", muted=True))
+        self.old_btn = QPushButton(tr("Convert old-format heads only"))
+        self.old_btn.clicked.connect(self.run_old)
+        r = QHBoxLayout()
+        r.addWidget(self.old_btn)
+        r.addStretch(1)
+        old.lay.addLayout(r)
+
         adv = p.add(Card(tr("Advanced")))
         self.exclude = PathField()
         self.exclude.layout().itemAt(1).widget().hide()          # a text box, no Browse button
@@ -432,6 +449,7 @@ class Window(QMainWindow):
         for row in (self.w_on, self.w_convert, self.w_smp, self.m_on, self.m_npcs):
             row.toggled.connect(lambda _: self.refresh_options())
         self.neck.toggled.connect(lambda _: self.update_summary())
+        self.old.toggled.connect(lambda _: self.update_summary())
         self.bright.toggled.connect(lambda _: self.update_summary())
         self.dry.toggled.connect(lambda _: self.update_summary())
         self.out_dir.changed.connect(lambda _: self.update_summary())
@@ -700,6 +718,8 @@ class Window(QMainWindow):
             jobs.append(("neck", self.neck_args()))
         if self.bright.isChecked() and not dry:
             jobs.append(("bright", self.bright_args()))
+        if self.old.isChecked():
+            jobs.append(("old", self.old_args()))
         return jobs
 
     def neck_out(self):
@@ -730,6 +750,24 @@ class Window(QMainWindow):
     def run_bright(self):
         self.start([("bright", self.bright_args())])
 
+    def old_out(self):
+        """The old-format heads' mod: next to the output mod."""
+        return str(Path(self.out_dir.text()).parent / oldheads.OUTPUT_NAME) if self.out_dir.text() else ""
+
+    def old_args(self):
+        a = [*self.source_args(), "--out", self.old_out(), "--workers", str(self.workers.value()),
+             personal_use.FLAG]
+        if self.pynifly.text():
+            a += ["--pynifly", self.pynifly.text()]
+        if self.full.isChecked():
+            a.append("--full")
+        if self.dry.isChecked():
+            a.append("--dry-run")
+        return a
+
+    def run_old(self):
+        self.start([("old", self.old_args())])
+
     def update_summary(self):
         if not hasattr(self, "summary"):
             return
@@ -758,11 +796,17 @@ class Window(QMainWindow):
             lines.append(tr("Skin brightness: left out of a dry run, as it can't be previewed."))
         elif self.bright.isChecked():
             lines.append(tr("Skin brightness: bring every skin's colour maps to the game's brightness."))
+        if self.old.isChecked() and self.dry.isChecked():
+            lines.append(tr("Old-format heads: list the Skyrim LE FaceGen heads by mod."))
+        elif self.old.isChecked():
+            lines.append(tr("Old-format heads: write Skyrim LE FaceGen heads in SE's format."))
         self.summary.setText("\n".join("•  " + l for l in lines) if lines else tr("Nothing is selected."))
         where = self.neck_out()
         self.neck_where.setText(tr("Mod folder: {folder}").format(folder=where) if where else "")
         where = self.bright_out()
         self.bright_where.setText(tr("Mod folder: {folder}").format(folder=where) if where else "")
+        where = self.old_out()
+        self.old_where.setText(tr("Mod folder: {folder}").format(folder=where) if where else "")
         try:
             self.jobs(False)
             why = ""
@@ -777,6 +821,7 @@ class Window(QMainWindow):
         self.neck_btn.setToolTip(tr("Untick Dry run first: the neck seams can't be previewed.")
                                  if self.dry.isChecked() else "")
         self.bright_btn.setEnabled(self.neck_btn.isEnabled())
+        self.old_btn.setEnabled(self.morphs_btn.isEnabled())
         self.bright_btn.setToolTip(tr("Untick Dry run first: the skin brightness can't be previewed.")
                                    if self.dry.isChecked() else "")
 
@@ -806,7 +851,9 @@ class Window(QMainWindow):
             QMessageBox.warning(self, APP, str(e))
             return
         kinds = {k for k, _ in jobs}
-        if kinds == {"neck"}:
+        if kinds == {"old"}:
+            self.ran_out = self.old_out()
+        elif kinds == {"neck"}:
             self.ran_out = self.neck_out()
         elif kinds == {"bright"}:
             self.ran_out = self.bright_out()
@@ -844,7 +891,8 @@ class Window(QMainWindow):
                                                                      "heads…"),
                 "morphs": tr("Updating morph extensions…"),
                 "neck": tr("Bringing the skins' normal maps to the neck…"),
-                "bright": tr("Bringing the skins' colour maps to the game's brightness…")}[kind]
+                "bright": tr("Bringing the skins' colour maps to the game's brightness…"),
+                "old": tr("Writing old-format heads in SE's format…")}[kind]
 
     def job_started(self, i, kind):
         n = len(self.ran_jobs)
@@ -887,14 +935,20 @@ class Window(QMainWindow):
             return
         self.stage.setText(tr("Finished."))
         notes = []
-        skins_only = bool(self.ran_jobs) and set(self.ran_jobs) <= {"neck", "bright"}
-        if skins_only:                          # the skin steps' own mods (they have no dry run)
+        old_note = tr("Enable the mod “{name}” in your mod manager, below every NPC mod and above the output mod, so "
+                      "its heads win; then run PGPatcher again.").format(name=oldheads.OUTPUT_NAME)
+        skins_only = bool(self.ran_jobs) and set(self.ran_jobs) <= {"neck", "bright", "old"}
+        if skins_only and dry:
+            notes.append(tr("This was a dry run, so nothing was written."))
+        elif skins_only:                          # the skin steps' own mods (they have no dry run)
             if "neck" in self.ran_jobs:
                 notes.append(tr("Enable the mod “{name}” in your mod manager, below every skin mod, so its normal "
                                 "maps win.").format(name=neckseam.OUTPUT_NAME))
             if "bright" in self.ran_jobs:
                 notes.append(tr("Enable the mod “{name}” in your mod manager, below every skin mod, so its colour "
                                 "maps win.").format(name=skinbright.OUTPUT_NAME))
+            if "old" in self.ran_jobs:
+                notes.append(old_note)
         elif dry:
             notes.append(tr("This was a dry run, so nothing was written."))
         elif "morphs" in self.ran_jobs:
@@ -914,6 +968,8 @@ class Window(QMainWindow):
             if "bright" in self.ran_jobs:
                 notes.append(tr("Enable the mod “{name}” too, below every skin mod, so its colour maps win.").format(
                     name=skinbright.OUTPUT_NAME))
+            if "old" in self.ran_jobs:
+                notes.append(old_note)
         self.result.title.setText(tr("Done"))
         self.result.text.setText("\n".join(notes))
         self.open_o.setVisible(True)
@@ -967,6 +1023,7 @@ class Window(QMainWindow):
         self.dry.setChecked(s.get("dry_run", False))
         self.neck.setChecked(s.get("neck", False))
         self.bright.setChecked(s.get("bright", False))
+        self.old.setChecked(s.get("old_heads", False))
         self.accept.setChecked(s.get("accept_personal_use") is True)    # only ever ticked by the user
         self.integ.restore(s.get("integrum", {}))
         self.tabs.setCurrentIndex(int(s.get("tab", TAB_OMNIA)) if str(s.get("tab", "")).isdigit() else TAB_OMNIA)
@@ -1004,7 +1061,7 @@ class Window(QMainWindow):
              "men_on": self.m_on.isChecked(), "m_npcs": self.m_npcs.isChecked(),
              "m_vanilla": self.m_vanilla.isChecked(), "m_smp": self.m_smp.isChecked(),
              "dry_run": self.dry.isChecked(), "accept_personal_use": self.accept.isChecked(),
-             "neck": self.neck.isChecked(), "bright": self.bright.isChecked(),
+             "neck": self.neck.isChecked(), "bright": self.bright.isChecked(), "old_heads": self.old.isChecked(),
              "integrum": self.integ.settings(),
              "tab": self.tabs.currentIndex()}
         try:

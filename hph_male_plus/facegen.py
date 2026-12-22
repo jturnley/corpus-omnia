@@ -3,8 +3,11 @@
 The same scheme Corpus Renovatum uses for female heads, reusing its modules read-only:
 
 1. Every FaceGen head NIF in the load order (loose and in plugin BSAs) whose head shape has exactly HPH male's layout
-   is a candidate. Children's heads, FaceGen files with no NPC record behind them, heads with other bones or an SMP
-   config are left alone (the tool's `child_heads` rules).
+   is a candidate. Children's heads, FaceGen files with no NPC record behind them and heads with other bones are left
+   alone (the tool's `child_heads` rules). A head whose hair has its own SMP config (Vanilla Hair Remake SMP's NPC
+   files) keeps it: without physics as it is, with physics merged with HP_Head_Male.xml into one file per hairstyle
+   (smpxml.merge_hair), as the women's side does. A head with any other SMP config, or one that can't be merged, is
+   left alone.
 2. A head's sculpt is its FaceGen vertices minus its head part's base mesh; it is carried onto the male HPH+ head
    through the male binding (fit.split_mouth_binding), the same way as the chargen morphs.
 3. A head part's model and TRIs are shared by every NPC (and the player) using it, so head parts that share files
@@ -50,6 +53,9 @@ SKIP_WOMAN_LAYOUT = "a woman's head on another head mesh"     # the women's side
 SKIP_GAP = "too far from its head mesh's base"
 KIND_HPH, KIND_VANILLA = "HPH male", "vanilla"
 KEPT = "unchanged since the last run, kept"     # the report's detail for a head reused by incremental.Reuse
+# Merged configs (HP_Head_Male.xml + a hair's own), apart from the women's (corpus_renovatum.HAIR_DIR): both sides
+# write into the same output mod, and each merges the hair with its own HP_Head.xml.
+HAIR_DIR = os.path.join(os.path.dirname(smp.MALE_XML_REL), "Hair")
 VANILLA_NIF_REL = r"meshes\actors\character\character assets\malehead.nif"
 CONFORM_TYPES = {"hair", "facialhair", "scar", "eyebrows"}     # head part types that sit on the skin
 
@@ -177,7 +183,8 @@ def _classify(item):
 
 
 def _process(task):
-    key, src, dst, base, use_smp, van, layout, textures = task
+    # smp_string: with physics, the merged config of a head whose hair has its own (see HAIR_DIR), else None
+    key, src, dst, base, use_smp, van, layout, textures, smp_string = task
     _, _, heads, _ = _tool()
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -188,20 +195,20 @@ def _process(task):
             if topo is None or topo.name != layout:
                 raise ValueError(f"head isn't on {layout}")
             topo = topo.fit.topology_for(head)
-            heads.add_smp(nif, head, topo)
+            heads.add_smp(nif, head, topo, smp_string=smp_string)
             heads.set_textures(nif, head, textures)
             nif.filepath = str(dst)
             nif.save()
-            probs = heads.verify(dst, topo, smp=True)
+            probs = heads.verify(dst, topo, smp=True, smp_string=smp_string)
             if probs:
                 raise ValueError("verify: " + "; ".join(probs))
             return key, "ok", ""
         if van:
             heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp, vfit=W["vfit"], rename=van["rename"],
-                                  conform=van["conform"], textures=textures)
+                                  conform=van["conform"], textures=textures, smp_string=smp_string)
         else:
-            heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp, textures=textures)
-        probs = heads.verify(dst, W["hp"].topology, smp=use_smp)
+            heads.convert_to_hphp(src, dst, W["hp"], base, smp=use_smp, textures=textures, smp_string=smp_string)
+        probs = heads.verify(dst, W["hp"].topology, smp=use_smp, smp_string=smp_string)
         if probs:
             raise ValueError("verify: " + "; ".join(probs))
         return key, "ok", ""
@@ -224,15 +231,68 @@ class Plan:
     base_note: dict = field(default_factory=dict)    # head part edid lower -> "model" / "stock HPH male"
     van: dict = field(default_factory=dict)          # vanilla FaceGen key -> its plan (see plan_vanilla)
     cotr: dict = field(default_factory=dict)         # FaceGen key on another head mesh -> layout name (physics only)
+    hair: dict = field(default_factory=dict)         # FaceGen key -> its hair's own SMP config, which it keeps
 
 
 def _skip(plan, k, code, detail=""):
     plan.action[k], plan.reason[k], plan.detail[k] = False, code, detail
 
 
-def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None):
+def _smp_blocks(plan, k, r, hair_check):
+    """Skip head `r` (key `k`) when its SMP config can't be kept, and say so. A single config that `hair_check(rel)`
+    accepts (it returns None, else why not) is its hair's, noted in plan.hair; without `hair_check`, any config
+    blocks."""
+    plan.hair.pop(k, None)
+    if not r["smp"]:
+        return False
+    if len(r["smp"]) > 1:
+        _skip(plan, k, SKIP_SMP, f"more than one: {', '.join(r['smp'][:2])}")
+        return True
+    why = hair_check(r["smp"][0]) if hair_check else r["smp"][0]
+    if why:
+        _skip(plan, k, SKIP_SMP, why)
+        return True
+    plan.hair[k] = r["smp"][0]
+    return False
+
+
+def _hair_checker(g, info, recs, head_xml=None):
+    """hair_check for plan_heads / plan_vanilla: whether a head can keep SMP config `rel` as its hair's. It can when
+    the config is in the load order, the merge can carry it over (smpxml.namespace_hair), it configures no head shape
+    (the head mesh changes under it), and with `head_xml` ([Predator]'s HP_Head.xml, so with physics) when it can
+    share one file with it (smpxml.check_hair). Returns None, or why not."""
+    _, _, _, hst = _tool()
+    import smpxml
+    head_names = {e.lower() for e, h in recs.items() if h.get("type") == "face"}
+    head_names |= {r["head"].lower() for r in info.values() if r.get("head")}
+    head_names.add(HPHP_MALE_PART["edid"].lower())
+    checked = {}
+
+    def check(rel):
+        if rel.lower() not in checked:
+            data = _read_any(g, rel)
+            try:
+                if data is None:
+                    raise ValueError(f"{rel} isn't in the load order")
+                if head_xml:
+                    shapes = smpxml.check_hair(head_xml, data, hst.hair_prefix(rel), rel)
+                else:
+                    shapes = smpxml.namespace_hair(data.decode("utf-8-sig"), hst.hair_prefix(rel), rel)[1]
+                clash = sorted({x.lower() for x in shapes} & head_names)
+                if clash:
+                    raise ValueError(f"it configures a head shape, {clash[0]}")
+                checked[rel.lower()] = None
+            except (ValueError, UnicodeDecodeError) as e:
+                checked[rel.lower()] = f"{rel} ({e})"
+        return checked[rel.lower()]
+    return check
+
+
+def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None, hair_check=None):
     """Decide what converts (see the module docstring). `hp_topology_matches(shape) -> None or reason`. `layouts`:
-    other head meshes whose male heads get physics on their own mesh ({name: {"female": {edid}, "male": {edid}}})."""
+    other head meshes whose male heads get physics on their own mesh ({name: {"female": {edid}, "male": {edid}}}).
+    `hair_check(rel) -> None or why not`: whether a head can keep its SMP config `rel` as its hair's (see
+    _smp_blocks); without it, a head with any SMP config is left alone."""
     _, headparts, heads, hst = _tool()
     layouts = layouts or {}
     plan = Plan(info)
@@ -249,17 +309,13 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None):
                 _skip(plan, k, SKIP_GAP, f"{r['kind']}: {r['gap']:.2f} units")
             elif r["odd_bones"]:
                 _skip(plan, k, SKIP_BONES, ", ".join(r["odd_bones"][:3]))
-            elif r["smp"]:
-                _skip(plan, k, SKIP_SMP, r["smp"][0])
-            else:
+            elif not _smp_blocks(plan, k, r, hair_check):
                 plan.action[k], plan.cotr[k] = True, r["kind"]
         elif r.get("kind") == KIND_VANILLA:
             _skip(plan, k, SKIP_VANILLA)             # plan_vanilla decides these
         elif r["odd_bones"]:
             _skip(plan, k, SKIP_BONES, ", ".join(r["odd_bones"][:3]))
-        elif r["smp"]:
-            _skip(plan, k, SKIP_SMP, r["smp"][0])
-        else:
+        elif not _smp_blocks(plan, k, r, hair_check):
             plan.action[k] = True
     kids, orphans = hst.child_heads(g, info, {k: v for k, v in plan.action.items() if v})
     for k, why in kids.items():
@@ -336,9 +392,10 @@ HPHP_MALE_PART = {"plugin": plugin.PLUGIN_NAME, "key": (plugin.PLUGIN_NAME.lower
                   "edid": plugin.HeadPart().editor_id}
 
 
-def plan_vanilla(g, plan, recs, vanilla_topology):
+def plan_vanilla(g, plan, recs, vanilla_topology, hair_check=None):
     """Vanilla male heads that can switch to the male HPH+ head part (through NPC override plugins): checks the head,
-    its head part and the NPC behind it. Passing heads get plan.action True and plan.van[key]; the rest a reason."""
+    its head part and the NPC behind it. Passing heads get plan.action True and plan.van[key]; the rest a reason.
+    `hair_check` as for plan_heads."""
     _, headparts, heads, hst = _tool()
     import npcs
     info = plan.info
@@ -348,9 +405,7 @@ def plan_vanilla(g, plan, recs, vanilla_topology):
         r = info[k]
         if r["odd_bones"]:
             _skip(plan, k, SKIP_BONES, ", ".join(r["odd_bones"][:3]))
-        elif r["smp"]:
-            _skip(plan, k, SKIP_SMP, r["smp"][0])
-        else:
+        elif not _smp_blocks(plan, k, r, hair_check):
             ok.append(k)
     kids, orphans = hst.child_heads(g, info, {k: True for k in ok})
     for k, why in kids.items():
@@ -694,10 +749,11 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                 progress(trn("Found {n} other head mesh with male head parts (such as COtR); those heads get physics "
                              "on their own mesh.", "Found {n} other head meshes with male head parts (such as COtR); "
                              "those heads get physics on their own mesh.", len(fitted)).format(n=len(fitted)))
+            hair_check = _hair_checker(g, info, recs, xml_src if use_smp else None)
             plan = plan_heads(g, info, recs, m_head, W["hp"].hph.matches,
-                              {n: v for n, v in layouts.items() if n in fitted})
+                              {n: v for n, v in layouts.items() if n in fitted}, hair_check)
             if vanilla:
-                plan_vanilla(g, plan, recs, W["vfit"].topology)
+                plan_vanilla(g, plan, recs, W["vfit"].topology, hair_check)
             # skin textures the heads name but nothing installs: take the NPC's own (skintex.py)
             import skintex
             fixes = skintex.plan({k: {int(s): t for s, t in (info[k].get("tex") or {}).items()}
@@ -712,13 +768,16 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                           None if k in plan.cotr else
                           plan.van[k]["base"] if k in plan.van else plan.base[info[k]["head"].lower()], use_smp,
                           {"rename": plan.van[k]["rename"], "conform": plan.van[k]["conform"]} if k in plan.van
-                          else None, plan.cotr.get(k), fixes[k]["textures"] or None if k in fixes else None)
+                          else None, plan.cotr.get(k), fixes[k]["textures"] or None if k in fixes else None,
+                          hst.merged_pointer(plan.hair[k], HAIR_DIR) if use_smp and k in plan.hair else None)
                          for k in pending]
                 # a head made from the same inputs last run is put back instead of being converted again
                 kept, tasks_run = [], []
                 for t in tasks:
                     k = t[0]
                     extra = (t[5], t[6]) if not t[7] else (t[5], t[6], sorted(t[7].items()))
+                    if t[8]:
+                        extra = (extra, t[8])
                     fps[k] = incremental.task_fingerprint(stamps[k], "convert", t[3], extra)
                     if reuse.take(k, fps[k]):
                         kept.append((k, "ok", KEPT))
@@ -756,6 +815,39 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
                         _skip(plan, k, SKIP_GROUP if status == "ok" else "error",
                               detail or "another head in its head part group failed")
                         plan.bad[plan.groups[info[k]["head"].lower()]] = "a head in the group failed to convert"
+        # Physics: HP_Head_Male.xml, and one merged config per hairstyle whose own config a converted head keeps.
+        # Written before the head parts switch, so a head whose merged config can't be written (and its group) is
+        # taken back first.
+        smp_info = {}
+        done = [k for k, v in plan.action.items() if v]
+        if use_smp and done:
+            names = sorted({HPHP_MALE_PART["edid"] if k in plan.van else info[k]["head"] for k in done})
+            deepfit = smp.deepfit_installed(g)
+            handed = []
+            if not dry_run:
+                male_xml, handed = smp.write_male_xml(xml_src, out, names, deepfit)
+                hair_done = {k: plan.hair[k] for k in done if k in plan.hair}
+                for note in hst.write_merged_configs(g, out, male_xml, hair_done, set(hair_done), results, HAIR_DIR):
+                    progress(note)
+                lost = {k for k in hair_done if results.get(k, ("",))[0] != "ok"}
+                for k in lost:
+                    _skip(plan, k, "error", results[k][1])
+                lost_groups = {plan.groups[info[k]["head"].lower()] for k in lost
+                               if k not in plan.van and k not in plan.cotr}
+                for k, v in list(plan.action.items()):             # as above: a failure takes its whole group back
+                    if v and k not in plan.van and k not in plan.cotr and plan.groups[info[k]["head"].lower()] \
+                            in lost_groups:
+                        (out / k).unlink(missing_ok=True)
+                        results.pop(k, None)
+                        _skip(plan, k, SKIP_GROUP, "another head in its head part group failed")
+                for gid in lost_groups:
+                    plan.bad[gid] = "a head in the group failed to convert"
+            smp_info = {"xml": smp.MALE_XML_REL, "deepfit": handed if deepfit else [], "shapes": len(names)}
+        elif done:
+            n = sum(1 for k in done if k in plan.hair)
+            if n:
+                progress(trn("{n} head keeps its hair's own SMP config.",
+                             "{n} heads keep their hair's own SMP config.", n).format(n=n))
         done = [k for k, v in plan.action.items() if v]
         for k in done:
             if k in fps and results.get(k, ("",))[0] == "ok" and (out / k).is_file():
@@ -778,14 +870,6 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
             for note in hp_info["notes"]:
                 progress(note)
         npc_plugins = write_npc_plugins(g_all, out, plan, van_done, dry_run) if van_done else []
-        smp_info = {}
-        if use_smp and done:
-            names = sorted({HPHP_MALE_PART["edid"] if k in plan.van else info[k]["head"] for k in done})
-            deepfit = smp.deepfit_installed(g)
-            handed = []
-            if not dry_run:
-                _, handed = smp.write_male_xml(xml_src, out, names, deepfit)
-            smp_info = {"xml": smp.MALE_XML_REL, "deepfit": handed if deepfit else [], "shapes": len(names)}
         rows = []
         for k in sorted(info):
             act = ("smp" if k in plan.cotr else "convert") if plan.action.get(k) else ""
