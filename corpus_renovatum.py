@@ -250,6 +250,28 @@ def prepare_out(out, dry_run):
                         .format(folder=out))
 
 
+UBE_STAMP = "Target: UBE\n"          # in the stamp of a UBE run's output (check_target)
+
+
+def check_target(out, target):
+    """Refuse to write UBE heads over Corpus Renovatum's output, or the other way round: both are the women's side, so
+    each would remove the other's files as its own last run's."""
+    stamp = out / STAMP
+    if out.name.lower() == outdir.UBE_HEADS_NAME.lower():
+        there = "ube"
+    elif out.name.lower() in {n.lower() for n in (OUTPUT_MOD, *outdir.LEGACY_NAMES)}:
+        there = "hphp"
+    elif stamp.is_file():
+        there = "ube" if UBE_STAMP.strip() in stamp.read_text(encoding="utf-8", errors="replace") else "hphp"
+    else:
+        return
+    if there != target:
+        raise ToolError((tr("{folder} is for Corpus Renovatum's heads, so UBE heads can't go there: they would "
+                            "replace them. Choose another folder.") if target == "ube" else
+                         tr("{folder} is for Corpus Translatum's UBE heads, so Corpus Renovatum's can't go there: "
+                            "they would replace them. Choose another folder.")).format(folder=out))
+
+
 PREDATOR = ("[Predator] High Poly Head SMP - Lips and Throat",
             "https://www.loverslab.com/files/file/37160-high-poly-head-smp-lips-and-throat/")
 HPHP = ("High Poly Head+", "https://www.nexusmods.com/skyrimspecialedition/mods/165964")
@@ -423,10 +445,37 @@ def main(argv=None, target="hphp", out_name=OUTPUT_MOD, prog=None):
         print(tr("Warning: {mod} isn't active. High Poly Head+'s expression morphs are built for it (and for "
                  "Expressive Facial Animation); get it from {url}").format(mod=EFM[0], url=EFM[1]))
     print(progress.plugins_line(len(g.plugins)))
+    # ---- everything the run needs, checked before last run's output is taken out
+    ube, why = ube_reference(g) if a.mode != "hphp" else (None, None)
+    if why:
+        print(why)
+    dest_ube = None
+    if a.target == "ube":
+        if a.mode == "smp":
+            raise ToolError(tr("UBE heads are converted heads, so they need the hphp or both mode."))
+        for rel in (heads.UBE_REF_REL, heads.UBE_MOUTH_REL):
+            if not g.find(rel):
+                raise MissingRequirement(tr("UBE heads need UBE 2.0, but {path} wasn't found in your load order.")
+                                         .format(path=rel))
+        if a.mode == "both" and not ube:
+            raise MissingRequirement(tr("UBE heads with physics need [Predator]'s files for UBE's head ({path} "
+                                        "with its lip bones, and {config}).").format(path=heads.UBE_REF_REL,
+                                                                                    config=heads.UBE_XML_REL))
+        dest_ube = (g.find(heads.UBE_REF_REL), g.find(heads.UBE_MOUTH_REL))
+        print(tr("Experimental: converted heads get UBE 2.0's head instead of High Poly Head+, their NPCs move to "
+                 "UBE's races, and their face tints are redrawn for UBE's layout. Not yet checked in game."))
+    vanilla_raw = _read_any(g, heads.VANILLA_NIF_REL) if a.vanilla else None
+    if a.vanilla and vanilla_raw is None:
+        raise ToolError(tr("--vanilla needs the game's female head mesh, but {path} wasn't found in the game's "
+                           "archives.").format(path=heads.VANILLA_NIF_REL))
+    check_target(out, a.target)
     if not a.dry_run and not a.full:
         prepare_out(out, True)              # refuse a folder that isn't ours before moving anything in it
         incremental.hold(out, "women")
     before = prepare_out(out, a.dry_run)
+    if a.target == "ube" and not a.dry_run:
+        with open(out / STAMP, "a", encoding="utf-8") as f:
+            f.write(UBE_STAMP)
 
     # ---- gather FaceGen heads (loose files win over archives)
     loose = {k: v for k, v in g.walk(FACEGEOM).items() if k.endswith(".nif")}
@@ -448,33 +497,10 @@ def main(argv=None, target="hphp", out_name=OUTPUT_MOD, prog=None):
     print(progress.found_line(len(loose) + len(archived)))
     vanilla_nif = None
     if a.vanilla:
-        raw = _read_any(g, heads.VANILLA_NIF_REL)
-        if raw is None:
-            raise ToolError(tr("--vanilla needs the game's female head mesh, but {path} wasn't found in the game's "
-                               "archives.").format(path=heads.VANILLA_NIF_REL))
         vanilla_nif = stage / "vanilla" / "femalehead.nif"
         vanilla_nif.parent.mkdir(parents=True)
-        vanilla_nif.write_bytes(raw)
+        vanilla_nif.write_bytes(vanilla_raw)
 
-    ube, why = ube_reference(g) if a.mode != "hphp" else (None, None)
-    if why:
-        print(why)
-    dest_ube = None
-    if a.target == "ube":
-        if a.mode == "smp":
-            raise ToolError(tr("UBE heads are converted heads, so they need the hphp or both mode."))
-        for rel in (heads.UBE_REF_REL, heads.UBE_MOUTH_REL):
-            if not g.find(rel):
-                raise MissingRequirement(tr("UBE heads need UBE 2.0, but {path} wasn't found in your load order.")
-                                         .format(path=rel))
-        if a.mode == "both" and not ube:
-            raise MissingRequirement(tr("UBE heads with physics need [Predator]'s files for UBE's head ({path} "
-                                        "with its lip bones, and {config}).").format(path=heads.UBE_REF_REL,
-                                                                                    config=heads.UBE_XML_REL))
-        dest_ube = (g.find(heads.UBE_REF_REL), g.find(heads.UBE_MOUTH_REL))
-        print(tr("Experimental: converted heads get UBE 2.0's head instead of High Poly Head+, and their NPCs move to "
-                 "UBE's races. Their face tints aren't redrawn for UBE's UVs yet, so makeup and war paint sit wrong: "
-                 "this output is for checking, not for playing."))
     ube_verts = (len(heads.pynifly.NifFile(str(ube[0])).shapes[0].verts),) if ube else ()
     cotr = {} if a.no_cotr or a.mode == "hphp" else find_cotr_layouts(g, stage, predator, hphp_nif,
                                                                       known_extra=ube_verts)
@@ -756,6 +782,11 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             else:
                 action[k] = "smp"
 
+        def keeps_smp(r):
+            """Whether converting HPH head `r` gives it physics: in both mode, or when it has HP_Head SMP already. A
+            head going to UBE's drops that (it's for HPH's head) unless physics was asked for."""
+            return a.mode == "both" or (not to_ube and our_xml.lower() in (s.lower() for s in r["smp"]))
+
         unsexed = set()     # heads on a layout whose face head part has no sex flag: their NPC must be a woman
         for k, r in info.items():
             if "error" in r:
@@ -771,6 +802,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                 else:
                     smp_action(k, r)    # [Predator]'s UBE weights on its own mesh; never converted to HPH+
                     unsexed.add(k)      # UBE's head parts have no sex flag
+            elif to_ube and (r["kind"] in cotr or r["kind"] == "HPH+"):
+                action[k], reason[k] = None, f"{r['kind']} head: not converted to UBE's head"
             elif r["kind"] in cotr:
                 L = cotr[r["kind"]]
                 if r["head"].lower() in L["male"] or r["head"].lower() not in L["female"] | L.get("either", set()):
@@ -791,12 +824,11 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                 smp_action(k, r)
             elif r["kind"] == "HPH+":
                 action[k], reason[k] = None, "already HPH+"
-            elif smp_ok(k, r, a.mode == "both" or our_xml.lower() in (s.lower() for s in r["smp"])):
+            elif smp_ok(k, r, keeps_smp(r)):
                 # Custom bones or another physics setup don't survive the rebuild; the head
                 # stays HPH, and any head part it shares stays HPH too (see plan_head_parts).
-                action[k], reason[k] = None, smp_ok(k, r, a.mode == "both" or
-                                                    our_xml.lower() in (s.lower() for s in r["smp"]))
-            elif a.mode == "both" or our_xml.lower() in (s.lower() for s in r["smp"]):
+                action[k], reason[k] = None, smp_ok(k, r, keeps_smp(r))
+            elif keeps_smp(r):
                 # hphp keeps HP_Head SMP on heads that already have it, rather than dropping it; without
                 # [Predator]'s head (xml_src None) there are no SMP weights to keep, so the head stays as it is.
                 if xml_src is None:
@@ -873,6 +905,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                 extra = (t[5], t[6]) if t[6] else t[5]
                 if t[7]:
                     extra = (extra, sorted(t[7].items()))
+                if t[8]:
+                    extra = (extra, ("mouths", sorted(t[8])))
                 fps[k] = incremental.task_fingerprint(stamps.get(k), t[1], t[4], extra)
                 if reuse and k in stamps and reuse.take(k, fps[k]):
                     kept.append((k, "ok", KEPT))
@@ -932,6 +966,10 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     if to_ube:
         done = [k for k in ube_npcs if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
         say(ubenpcs.write(g, out, ube_npcs, done, results, a.dry_run))
+        from translatum import ubetints
+        if done and not a.dry_run:
+            print(tr("Redrawing the converted NPCs' face tints for UBE's layout…"))
+        say(ubetints.write(g, out, done, ubetints.Layout.of(W["dest"], W["hph"]), results, a.dry_run, a.workers))
     elif van:
         done = [k for k in van if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
         say(write_npc_plugins(g, out, van, done, results, a.dry_run))
@@ -1077,7 +1115,8 @@ def write_merged_configs(g, out, head_xml, hair, physics, results, hair_dir=HAIR
             smpxml.merge_hair(head_xml, _read_any(g, rel), dst, hair_prefix(rel), rel)
             made += 1
             for k in keys:
-                results[k] = ("ok", f"physics merged with its hair's SMP config {rel}")
+                note = f"physics merged with its hair's SMP config {rel}"
+                results[k] = ("ok", "; ".join(x for x in (results[k][1], note) if x))
         except (OSError, ValueError, TypeError, UnicodeDecodeError) as e:
             for k in keys:
                 (out / k).unlink(missing_ok=True)
@@ -1110,10 +1149,14 @@ def summary_lines(rows, dry_run):
         add(n, trn("{n} head would be changed. This was a dry run, so nothing was written.",
                    "{n} heads would be changed. This was a dry run, so nothing was written.", n))
     else:
+        ube = any(r.get("target") == "UBE" for r in rows)
         n = c[("hphp+smp", "ok")]
-        add(n, trn("{n} head was converted to HPH+ with physics.", "{n} heads were converted to HPH+ with physics.", n))
+        add(n, trn("{n} head was converted to UBE's head with physics.",
+                   "{n} heads were converted to UBE's head with physics.", n) if ube else
+            trn("{n} head was converted to HPH+ with physics.", "{n} heads were converted to HPH+ with physics.", n))
         n = c[("hphp", "ok")]
-        add(n, trn("{n} head was converted to HPH+.", "{n} heads were converted to HPH+.", n))
+        add(n, trn("{n} head was converted to UBE's head.", "{n} heads were converted to UBE's head.", n) if ube else
+            trn("{n} head was converted to HPH+.", "{n} heads were converted to HPH+.", n))
         n = c[("smp", "ok")]
         add(n, trn("{n} head got physics on its own mesh.", "{n} heads got physics on their own mesh.", n))
         n = sum(k for (act, st), k in c.items() if act and st == "error")

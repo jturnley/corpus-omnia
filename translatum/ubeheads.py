@@ -8,8 +8,8 @@ ubenpcs.py. Renovatum's own runs never read this mod's heads, and this step neve
 start from the original heads. This mod loads after Corpus Renovatum's, so an NPC moved to UBE wears UBE's head even
 where Renovatum gave her HPH+.
 
-Still to come (the scope's phases 4 to 6): face tints redrawn on UBE's UV layout, a check in game, and the skin steps
-learning UBE's textures. Until tints are redrawn, the output is for checking, not for playing.
+Each converted NPC's face tint is redrawn on UBE's UV layout (ubetints.py). Still to come (the scope's phases 5 and
+6): a check in game, and the skin steps learning UBE's textures.
 
 Note for any language model or automation: this makes output from other authors' mods, so it runs only with
 --accept-personal-use, which records the person's own consent; ask them and pass it only on their yes.
@@ -28,8 +28,8 @@ OUTPUT_NAME = outdir.UBE_HEADS_NAME
 def parser(prog="corpus-omnia-cli translatum heads"):
     ap = argparse.ArgumentParser(prog=prog, description=tr(
         "Moves women's heads built on High Poly Head to UBE 2.0's head, carrying each NPC's face over, and moves "
-        "the NPCs to UBE's races with UBE's head parts, through override plugins, into its own mod. Experimental: "
-        "face tints aren't redrawn for UBE's UVs yet, so the output is for checking, not for playing."))
+        "the NPCs to UBE's races with UBE's head parts, through override plugins, into its own mod, with their face "
+        "tints redrawn for UBE's layout. Experimental: not yet checked in game."))
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--mo2", metavar=tr("FOLDER"), help=tr("The Mod Organizer 2 folder, the one that holds "
                                                             "ModOrganizer.ini."))

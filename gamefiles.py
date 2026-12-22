@@ -351,6 +351,7 @@ class GameFiles:
         if loadorder_txt.exists():
             order = [l.strip() for l in loadorder_txt.read_text(encoding="utf-8", errors="replace").splitlines()
                      if l.strip() and not l.startswith("#")]
+            order += listed         # MO2 may save loadorder.txt later than plugins.txt: a plugin just enabled is last
         else:
             order = implicit + listed
         seen = set()

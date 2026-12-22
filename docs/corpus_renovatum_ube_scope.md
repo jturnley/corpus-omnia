@@ -130,8 +130,18 @@ destination (Renovatum's `main(target="ube")`, no longer a Renovatum option) int
    the UBE race's. A head whose NPC can't move (no UBE twin race, not female, template looks, no record) isn't
    converted. Checked offline on the test load order (Aela: AI Overhaul.esp's record onto `00UBE_NordRace`); not
    yet in game.
-4. **Tints.** Redraw on UBE's UV layout, built on Integrum's tint code.
-5. **In-game check** with DevBench on a few NPCs: neck seam, eyes, expressions, physics, armour.
+4. **Tints. Built 2026-12-21** (`translatum/ubetints.py`). Measured first: the game's head and HPH share one tint
+   layout (median 0.0009 of the UV square apart where their surfaces meet), so one map serves HPH and vanilla NPCs.
+   UBE's layout is its own, and about 260 of its triangles cross a seam of HPH's, so the map is made pixel by pixel,
+   not per triangle: each pixel of UBE's layout is a point on UBE's surface (rasterized with Integrum's
+   `render.rasterize`), the nearest point on HPH's surface gives its UV in the old layout, and the NPC's tint is
+   sampled there. Pixels outside UBE's islands take the nearest island pixel, so mips don't bleed. The map is made
+   once per size (about 2 s at 512); each tint is then a lookup and a DXT1 encode, about 0.3 s. Written over the
+   NPC's tint path in the UBE heads' mod, from the winning copy (Integrum's when enabled). Checked offline on 40
+   NPCs (makeup, tattoos, war paint, handprints land on UBE's face); not yet in game.
+5. **In-game check** with DevBench on a few NPCs: neck seam, eyes, expressions, physics, armour. Also lashes: every
+   UBE race but the vampires has 00UBE_HumanFemaleLashes as a default part, which converted heads don't contain; check
+   that this doesn't darken the face, or bake UBE's lashes in as the mouth is.
 6. **Skin steps.** The Neck seams and Skin brightness steps learn UBE's head and body textures.
 
 ## Decisions to make before building

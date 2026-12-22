@@ -8,7 +8,7 @@ msgid "Convert every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mo
 msgstr ""
 
 #: corpus_translatum.py:23
-msgid "Move women's heads on High Poly Head (and, with --vanilla, the game's own) to UBE 2.0's head, and their NPCs to UBE's races, in its own mod. Experimental: face tints aren't redrawn for UBE yet."
+msgid "Move women's heads on High Poly Head (and, with --vanilla, the game's own) to UBE 2.0's head, and their NPCs to UBE's races, with their face tints redrawn for UBE, in its own mod. Experimental: not yet checked in game."
 msgstr ""
 
 #: corpus_translatum.py:26
@@ -214,7 +214,7 @@ msgid "OBody's file {file} couldn't be read, so its rules aren't carried over: {
 msgstr ""
 
 #: translatum/ubeheads.py:29
-msgid "Moves women's heads built on High Poly Head to UBE 2.0's head, carrying each NPC's face over, and moves the NPCs to UBE's races with UBE's head parts, through override plugins, into its own mod. Experimental: face tints aren't redrawn for UBE's UVs yet, so the output is for checking, not for playing."
+msgid "Moves women's heads built on High Poly Head to UBE 2.0's head, carrying each NPC's face over, and moves the NPCs to UBE's races with UBE's head parts, through override plugins, into its own mod, with their face tints redrawn for UBE's layout. Experimental: not yet checked in game."
 msgstr ""
 
 #: translatum/ubeheads.py:42
@@ -261,24 +261,58 @@ msgstr ""
 msgid "ERROR: {message}"
 msgstr ""
 
-#: translatum/ubenpcs.py:146
+#: translatum/ubenpcs.py:162
 msgid "{n} NPC would move to UBE's race, with UBE's head parts, through override plugins."
 msgid_plural "{n} NPCs would move to UBE's races, with UBE's head parts, through override plugins."
 msgstr[0] ""
 msgstr[1] ""
 
-#: translatum/ubenpcs.py:149
+#: translatum/ubenpcs.py:165
 msgid "{n} NPC moves to UBE's race, with UBE's head parts, through override plugins."
 msgid_plural "{n} NPCs move to UBE's races, with UBE's head parts, through override plugins."
 msgstr[0] ""
 msgstr[1] ""
 
-#: translatum/ubenpcs.py:152
+#: translatum/ubenpcs.py:174
 msgid "By race: {races}."
 msgstr ""
 
-#: translatum/ubenpcs.py:153
+#: translatum/ubenpcs.py:175
 msgid "{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin, Corpus Renovatum's included."
 msgid_plural "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other plugin, Corpus Renovatum's included."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubenpcs.py:168
+msgid "Warning: {n} NPC's head and winning record come from different mods, so her face may be dark in game, as it may be already without UBE. Let one mod win both, then run this again; the report names her."
+msgid_plural "Warning: {n} NPCs' heads and winning records come from different mods, so their faces may be dark in game, as they may be already without UBE. Let one mod win both, then run this again; the report names them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubetints.py:163
+msgid "Face tints come from the highest-priority copy in your load order, so keep this mod below the mods that give these NPCs their tints (Corpus Integrum's included)."
+msgstr ""
+
+#: translatum/ubetints.py:132
+msgid "{n} face tint would be redrawn for UBE's layout."
+msgid_plural "{n} face tints would be redrawn for UBE's layout."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubetints.py:153
+msgid "{n} face tint was redrawn for UBE's layout."
+msgid_plural "{n} face tints were redrawn for UBE's layout."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubetints.py:160
+msgid "{n} converted NPC has no face tint in the load order to redraw."
+msgid_plural "{n} converted NPCs have no face tint in the load order to redraw."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubetints.py:156
+msgid "{n} face tint couldn't be read, so that NPC keeps its old one (the report says why)."
+msgid_plural "{n} face tints couldn't be read, so those NPCs keep their old ones (the report says why)."
 msgstr[0] ""
 msgstr[1] ""

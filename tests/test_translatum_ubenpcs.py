@@ -30,6 +30,8 @@ RECS = {
     "00ube_femalemouth": {"key": (UBE.lower(), 0x19426), "type": "misc", "plugin": UBE,
                           "model": r"!UBE\Mouth\MouthHumanF_tangent.nif"},
 }
+for _edid, _r in RECS.items():
+    _r["edid"] = _edid
 
 
 def sub(t, data):
@@ -98,7 +100,7 @@ def test_heads_whose_npc_cant_move_are_not_converted():
             if key in women:
                 out[key] = winner(body)
         return out
-    npcs.load_races, npcs.load_winners = (lambda plugins: RACES), winners
+    npcs.load_races, npcs.load_winners = (lambda plugins, defaults=None: RACES), winners
     try:
         keys = [rf"meshes\actors\character\facegendata\facegeom\skyrim.esm\{n:08x}.nif" for n in (0xA1, 0xA2, 0xA3)]
         action, reason = {k: "hphp" for k in keys}, {}
@@ -133,6 +135,49 @@ def test_the_heads_step_runs_renovatum_with_ube_as_the_destination():
         raise AssertionError("--target was accepted")
     except SystemExit:
         pass
+
+
+def test_parts_the_old_race_supplied_are_listed_outright():
+    """A record without eyes takes its race's; UBE's race has others, so the head's own go into the override."""
+    import corpus_renovatum as reno
+    blue, hair = RECS["femaleeyeshumanblue"], RECS["hairfemalenord01"]
+    body = npc_body().replace(sub(b"PNAM", fid(0x1002)), b"").replace(sub(b"PNAM", fid(0x1003)), b"")
+    key = r"meshes\actors\character\facegendata\facegeom\skyrim.esm\000000a1.nif"
+
+    def races(plugins, defaults=None):
+        defaults[NORD] = [blue["key"], hair["key"], RECS["femaleheadnord"]["key"]]
+        return RACES
+    saved = npcs.load_races, npcs.load_winners
+    npcs.load_races, npcs.load_winners = races, lambda plugins, wanted: {w: winner(body) for w in wanted}
+    try:
+        info = {key: {"shapes": ["FemaleHeadNord", "FemaleEyesHumanBlue"]}}         # the hair isn't in the head
+        plans = ubenpcs.plan(type("G", (), {"plugins": []})(), info, {key: "hphp"}, {}, [key], RECS,
+                             reno._facegen_npc)
+        assert plans[key]["inherited"] == [blue] and plans[key]["lacking"] == []
+        masters = [SKYRIM, "Mod.esp"]
+        parts = [struct.unpack("<I", v)[0] for t, v in _subrecords(ubenpcs.override(plans[key], masters))
+                 if t == b"PNAM"]
+        assert parts == [0x020144EA, 0x02019426, 0x00001002], [hex(x) for x in parts]
+        # a record listing hair the head doesn't have: they come from different mods
+        body = npc_body()
+        plans = ubenpcs.plan(type("G", (), {"plugins": []})(), info, {key: "hphp"}, {}, [key], RECS,
+                             reno._facegen_npc)
+        assert plans[key]["lacking"] == ["hairfemalenord01"] and plans[key]["inherited"] == []
+    finally:
+        npcs.load_races, npcs.load_winners = saved
+
+
+def test_race_defaults_are_the_womens():
+    race = b"".join([sub(b"EDID", b"NordRace\0"), sub(b"MNAM", b""), sub(b"HEAD", fid(0x1)), sub(b"FNAM", b""),
+                     sub(b"HEAD", fid(0x1002)), sub(b"HEAD", fid(0x01000005))])
+    assert npcs._female_defaults(race, [SKYRIM, "Mod.esp"]) == [("skyrim.esm", 0x1002), ("mod.esp", 5)]
+
+
+def test_an_index_past_the_masters_means_the_plugin_itself():
+    body = npc_body().replace(sub(b"PNAM", fid(0x1002)), sub(b"PNAM", fid(0x09000004)))
+    assert ("mod.esp", 4) in npcs.decode(winner(body))[1]["head_parts"]
+    out = npcs.rewrite(body, winner(body), lambda key: False, [])
+    assert 0x01000004 in [struct.unpack("<I", v)[0] for t, v in _subrecords(out) if t == b"PNAM"]
 
 
 if __name__ == "__main__":          # runnable without pytest

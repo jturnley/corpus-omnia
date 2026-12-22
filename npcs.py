@@ -127,14 +127,12 @@ def decode(w):
             info["traits_flag"] = bool(tf & USE_TRAITS)
         elif t == b"RNAM" and len(v) == 4:
             fid = struct.unpack("<I", v)[0]
-            idx = fid >> 24
-            info["race"] = ((names[idx] if idx < len(names) else "?").lower(), fid & 0xFFFFFF)
+            info["race"] = (names[min(fid >> 24, len(names) - 1)].lower(), fid & 0xFFFFFF)
         elif t == b"TPLT":
             info["template"] = True
         elif t == b"PNAM" and len(v) == 4:
             fid = struct.unpack("<I", v)[0]
-            idx = fid >> 24
-            owner = names[idx] if idx < len(names) else "?"
+            owner = names[min(fid >> 24, len(names) - 1)]       # past the masters: the plugin itself
             info["head_parts"].append((owner.lower(), fid & 0xFFFFFF))
     info["traits"] = info.get("traits_flag", False) and info.get("template", False)
     return body, info
@@ -163,9 +161,21 @@ def _iter_raw(body):
         pos += 6 + size
 
 
-def load_races(plugins):
+def _female_defaults(body, names):
+    """The head parts a RACE record gives women who list none of that type: [(defining plugin lower, object id)]."""
+    sex, out = None, []
+    for t, v in _subrecords(body):
+        if t in (b"MNAM", b"FNAM") and not v:       # empty: which sex the data after it is for
+            sex = t
+        elif t == b"HEAD" and sex == b"FNAM" and len(v) == 4:
+            fid = struct.unpack("<I", v)[0]
+            out.append((names[min(fid >> 24, len(names) - 1)].lower(), fid & 0xFFFFFF))
+    return out
+
+
+def load_races(plugins, defaults=None):
     """{(defining plugin lower, object id): (editor id, defining plugin's name)} of every race, as the winning
-    records name them."""
+    records name them. `defaults`, a dict, gets each race's default female head parts (_female_defaults)."""
     out = {}
     for name, path in plugins:
         masters, recs = _npc_records(path, b"RACE")
@@ -178,6 +188,8 @@ def load_races(plugins):
             key = (owner.lower(), fid & 0xFFFFFF)
             if edid or key not in out:
                 out[key] = (edid or (out.get(key) or ("", ""))[0], owner)
+            if defaults is not None:
+                defaults[key] = _female_defaults(body, masters + [name])
     return out
 
 
@@ -203,14 +215,15 @@ def rewrite(body, w, drop_part, new_parts, race=None, drop=()):
             continue
         if typ == b"PNAM" and len(raw) == 10:
             fid = struct.unpack_from("<I", raw, 6)[0]
-            idx = fid >> 24
-            owner = names[idx] if idx < len(names) else "?"
-            if drop_part((owner.lower(), fid & 0xFFFFFF)):
+            # An index past the masters means the plugin itself, whatever its number; the output has more masters,
+            # so the part gets that plugin's own index there.
+            idx = min(fid >> 24, len(names) - 1)
+            if drop_part((names[idx].lower(), fid & 0xFFFFFF)):
                 continue
             if not placed:
                 out.append(new)
                 placed = True
-            out.append(raw)
+            out.append(raw[:6] + struct.pack("<I", (idx << 24) | (fid & 0xFFFFFF)))
             continue
         if not placed and typ in _AFTER_PNAM:
             out.append(new)

@@ -11,10 +11,12 @@ Each override copies the NPC's winning record and changes only:
 - its head parts (PNAM): every face head part and every mouth (a misc head part whose model is a mouth) is replaced
   by UBE's 00UBE_FemaleHead and 00UBE_FemaleMouth. Eyes, brows, lashes, hair and scars stay the NPC's own, as the
   FaceGen head keeps them;
+- a part the record leaves to its race (no eyes listed, so the race's default eyes) is listed outright when the
+  FaceGen head has it: UBE's races have other defaults, or none, and the head would no longer match its record;
 - its skin (WNAM) is taken out, so the NPC wears its UBE race's skin: a skin armor made for vanilla races has no body
   for UBE's, and the NPC would have none.
 Name, tint layers, skin tone, height and weight stay as they are. The FaceGen head carries the baked tint, which
-phase 4 redraws on UBE's UV layout.
+ubetints.py redraws on UBE's UV layout.
 
 As with Corpus Renovatum's vanilla heads (npcs.py), there is one ESL-flagged plugin per plugin that owns a winning
 record, named PLUGIN_PREFIX + that plugin, with that plugin's masters in the same order so every copied FormID keeps its
@@ -33,6 +35,7 @@ from translatum.i18n import tr, trn
 
 PLUGIN_PREFIX = "UBE NPCs - "
 RACE_PREFIX = "00ube_"            # UBE's race for a vanilla race: its editor ID with this in front
+KEPT_TYPES = {"eyes", "eyebrows", "hair", "facialhair", "scar"}      # head parts that stay the NPC's own
 DROP = {b"WNAM"}                  # the NPC's own skin: UBE's races dress the NPC in UBE's
 
 
@@ -76,7 +79,8 @@ def plan(g, info, action, reason, keys, recs, facegen_npc):
             wanted[npc] = k
     if not wanted:
         return {}
-    races = npcs.load_races(g.plugins)
+    defaults = {}
+    races = npcs.load_races(g.plugins, defaults)
     twins = ube_races(races)
     winners = npcs.load_winners(g.plugins, set(wanted))
     plans = {}
@@ -95,8 +99,16 @@ def plan(g, info, action, reason, keys, recs, facegen_npc):
             skip(k, why)
             continue
         twin = twins[race]
+        shapes = {s.lower() for s in info.get(k, {}).get("shapes", ())}
+        own = [by_key[p] for p in d["head_parts"] if p in by_key]
+        listed = {r["type"] for r in own}
+        inherited = [by_key[p] for p in defaults.get(race, ()) if p in by_key and by_key[p]["type"] in KEPT_TYPES
+                     and by_key[p]["type"] not in listed and by_key[p]["edid"].lower() in shapes]
+        # parts the record lists but the head lacks: the head and the record come from different mods
+        lacking = sorted(r["edid"] for r in own if r["type"] in KEPT_TYPES and r["model"]
+                         and r["edid"].lower() not in shapes) if shapes else []
         plans[k] = {"winner": w, "body": body, "race": (twin, races[twin][1]), "race_name": races[twin][0],
-                    "face": face, "mouth": mouth,
+                    "face": face, "mouth": mouth, "inherited": inherited, "lacking": lacking,
                     "drop": lambda key: (by_key.get(key) or {}).get("type") == "face" or is_mouth(by_key.get(key))}
     return plans
 
@@ -113,7 +125,7 @@ def override(p, masters):
         return (low.index(key[0]) << 24) | key[1]
 
     race = ref(*p["race"])
-    parts = [ref(p["face"]["key"], p["face"]["plugin"]), ref(p["mouth"]["key"], p["mouth"]["plugin"])]
+    parts = [ref(r["key"], r["plugin"]) for r in (p["face"], p["mouth"], *p.get("inherited", ()))]
     return npcs.rewrite(p["body"], p["winner"], p["drop"], parts, race=race, drop=DROP)
 
 
@@ -141,15 +153,25 @@ def write(g, out, plans, done, results, dry_run):
             npcs.write_plugin(out / name, masters, recs, author="Corpus Translatum",
                               strings=npcs.strings_for(g, w0, [b for _, b in recs]))
             for k in keys:
-                results[k] = ("ok", f"race {plans[k]['race_name']} and UBE's head parts set by {name}")
+                note = f"race {plans[k]['race_name']} and UBE's head parts set by {name}"
+                if plans[k].get("lacking"):
+                    note += (f"; the head and the NPC's record ({plugin}) come from different mods: the record lists "
+                             f"{', '.join(plans[k]['lacking'])}, which the head doesn't have")
+                results[k] = ("ok", note)
     total = sum(len(v) for v in by_plugin.values())
     line = (trn("{n} NPC would move to UBE's race, with UBE's head parts, through override plugins.",
                 "{n} NPCs would move to UBE's races, with UBE's head parts, through override plugins.", total)
             if dry_run else
             trn("{n} NPC moves to UBE's race, with UBE's head parts, through override plugins.",
                 "{n} NPCs move to UBE's races, with UBE's head parts, through override plugins.", total))
+    odd = sum(bool(plans[k].get("lacking")) for v in by_plugin.values() for k in v)
+    odd = [trn("Warning: {n} NPC's head and winning record come from different mods, so her face may be dark in game, "
+               "as it may be already without UBE. Let one mod win both, then run this again; the report names her.",
+               "Warning: {n} NPCs' heads and winning records come from different mods, so their faces may be dark in "
+               "game, as they may be already without UBE. Let one mod win both, then run this again; the report "
+               "names them.", odd).format(n=odd)] if odd else []
     return [line.format(n=total),
-            tr("By race: {races}.").format(races=", ".join(f"{r} {n}" for r, n in sorted(races.items()))),
+            tr("By race: {races}.").format(races=", ".join(f"{r} {n}" for r, n in sorted(races.items()))), *odd,
             trn("{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin, Corpus "
                 "Renovatum's included.",
                 "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other plugin, "

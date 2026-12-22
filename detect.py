@@ -49,7 +49,8 @@ def detect(mo2=None, profile=None, data=None):
     r = Found()
     try:
         src = {"mo2": mo2, "profile": profile or None} if mo2 else {"data": data}
-        g = gamefiles.GameFiles(**src, exclude_mods=[tool.OUTPUT_MOD, *outdir.LEGACY_NAMES])
+        g = gamefiles.GameFiles(**src, exclude_mods=[tool.OUTPUT_MOD, outdir.UBE_HEADS_NAME,
+                                                       *outdir.LEGACY_NAMES])
     except Exception as e:                      # an unreadable folder or profile: shown, not fatal
         r.error = f"{type(e).__name__}: {e}"
         return r
@@ -75,7 +76,7 @@ def detect(mo2=None, profile=None, data=None):
         wanted, _ = tool.deepfit_wanted(g, "auto")
         r.deepfit = "all" if wanted else "men"
     try:
-        tool.check_clean(g)
+        tool.check_clean(g, others=[outdir.UBE_HEADS_NAME])     # Renovatum doesn't read those: they may stay on
     except tool.GeneratedOutputEnabled as e:
         r.blocked = str(e)
     return r
