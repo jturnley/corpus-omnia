@@ -6,7 +6,7 @@ head and looks like it belongs to the same game. It is one app with three tabs:
 | Tab | What it does | Output mod | Guide |
 |---|---|---|---|
 | **Corpus Omnia** | The overview, with links to the guides, and **Settings**: your game (Mod Organizer 2, Vortex or no mod manager), what's installed, PyNifly and how many worker processes to use. Both tools use these settings. | | this page |
-| **Corpus Renovatum - NPC Remaster Tool** | Converts NPC heads built on High Poly Head to High Poly Head+, carrying each NPC's sculpt over, and adds [Predator]'s HP_Head SMP physics. Builds a male High Poly Head+ on your PC and converts men's heads and the game's own heads to it. Can also make every skin's head and body normal maps meet at the neck, and bring every skin's colour maps to the game's brightness, OSkin's packs included. Formerly the **HPH SMP Head Tool**. | `Corpus Renovatum Output`, `Corpus Renovatum Neck Seams`, `Corpus Renovatum Skin Brightness` | [docs/corpus_renovatum.md](docs/corpus_renovatum.md) |
+| **Corpus Renovatum - NPC Remaster Tool** | Converts NPC heads built on High Poly Head to High Poly Head+, carrying each NPC's sculpt over, and adds [Predator]'s HP_Head SMP physics. Builds a male High Poly Head+ on your PC and converts men's heads and the game's own heads to it. Can also make every skin's head and body normal maps meet at the neck, bring every skin's colour maps to the game's brightness, OSkin's packs included, and write FaceGen heads still in Skyrim LE's format, which SE draws torn, in SE's format. Formerly the **HPH SMP Head Tool**. | `Corpus Renovatum Output`, `Corpus Renovatum Neck Seams`, `Corpus Renovatum Skin Brightness`, `Corpus Renovatum Old Heads` | [docs/corpus_renovatum.md](docs/corpus_renovatum.md) |
 | **Corpus Integrum - NPC Style Unifier** | Gives NPCs that no face mod covers a realistic High Poly Head face that is still recognisably them, learned from the face mods you trust, so modded and vanilla NPCs share one style. Formerly **Face Synth**. | `Corpus Integrum Output` | [docs/corpus_integrum.md](docs/corpus_integrum.md) |
 
 Both tools read everything through your load order and never change an existing file: each writes its own new mod.
@@ -110,6 +110,7 @@ its pages. Every command takes `--help`, and `corpus-omnia-cli --help` lists the
 | `morphs` | Corpus Renovatum: adds mouth morphs (DeepFit, PPA) installed since the last run, without rebuilding the heads | Women's heads page, **Update morph extensions only** |
 | `neck` | Corpus Renovatum: makes every skin's head and body normal maps meet at the neck, in their own mod; run it again after changing skins | Output page, **Fix neck seams only** |
 | `brightness` | Corpus Renovatum: brings every skin's head, body and hand colour maps to the game's brightness, in their own mod; run it again after changing skins | Output page, **Match skin brightness only** |
+| `oldheads` | Corpus Renovatum: writes every FaceGen head still in Skyrim LE's format in SE's format, in its own mod; `--dry-run` lists them by mod; run it again after adding NPC mods | Output page, **Convert old-format heads only** |
 | `integrum <step>...` | Corpus Integrum: one step, several (`model mapping`), or `all`, run in order | Corpus Integrum's Steps page |
 | `integrum mods` | List your mods with their faces (`--search`), and add or remove them in the corpus list (`--add`, `--add-matching`, `--remove`; `--sex F` or `M` for one sex's faces only) | Corpus Integrum's Choose mods… |
 
@@ -129,6 +130,7 @@ corpus-omnia-cli men --mo2 "D:\SkyrimSE-MO2" --facegen --smp --accept-personal-u
 corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                       # after installing DeepFit or PPA
 corpus-omnia-cli neck --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                         # after adding or changing a skin
 corpus-omnia-cli brightness --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                   # likewise
+corpus-omnia-cli oldheads --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                     # after adding NPC mods
 corpus-omnia-cli integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 --accept-personal-use   # Corpus Integrum, one step
 corpus-omnia-cli integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml --accept-personal-use # every step, in order
 corpus-omnia-cli both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data" --accept-personal-use

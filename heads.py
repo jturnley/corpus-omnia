@@ -477,7 +477,8 @@ def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=Non
     """Recreate shape `src` in `dst`, optionally with new geometry and skinning. Keeps block
     type, flags, shader, textures, alpha, skin instance type and partitions. `frame`, a
     shape whose transform and global-to-skin to use instead of src's. `textures`, {slot: path},
-    replaces those texture slots."""
+    replaces those texture slots. A shape from a Skyrim LE file (NiTriShape) becomes the BSDynamicTriShape SE FaceGen
+    heads use when `dst` is an SE file: SE misreads the old shape's skinning, which tears the head apart in game."""
     fr = frame or src
     none = pynifly.NODEID_NONE
     bare = src.properties.shaderPropertyID == none
@@ -490,6 +491,9 @@ def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=Non
         setattr(props, f, none)
     props.extraDataCount = 0
     props.propertyCount = 0
+    if props.bufType == pynifly.PynBufferTypes.NiTriShapeBufType and dst.game == "SKYRIMSE" \
+            and src.file.game != "SKYRIMSE":
+        props.bufType = pynifly.PynBufferTypes.BSDynamicTriShapeBufType
     new = dst.createShapeFromData(
         src.name,
         verts if verts is not None else src.verts,
@@ -591,8 +595,6 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
         raise ValueError(f"already has another SMP config: {others[0]}")
     if smp and smp_string:
         root_extra = [(n, v) for n, v in root_extra if n != SMP_NAME] + [(SMP_NAME, smp_string)]
-    if head.blockname == "NiTriShape":
-        raise ValueError("head is an old-format NiTriShape, which can't be rebuilt")
     dst = pynifly.NifFile()
     dst.initialize("SKYRIMSE", str(dst_path), root_type=type(src.rootNode).__name__, root_name=src.rootNode.name)
     dst.rootNode.flags = src.rootNode.flags
@@ -644,6 +646,74 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
         pynifly.NiStringExtraData.New(dst, name=SMP_NAME, string_value=hp.hph.smp_string, parent=dst.rootNode)
     dst.save()
     return rename or head.name
+
+
+LE_STREAM, SE_STREAM = 83, 100          # the Bethesda stream versions of Skyrim LE's and SE's NIF files
+
+
+def nif_stream(head):
+    """The Bethesda stream version of a NIF file from its first bytes (128 are enough), or None when the header isn't
+    a Skyrim-era Gamebryo one."""
+    import struct
+    if not head.startswith(b"Gamebryo File Format"):
+        return None
+    i = head.find(b"\n")
+    if i < 0 or len(head) < i + 18:
+        return None
+    version, _endian, user, _blocks = struct.unpack_from("<IBII", head, i + 1)
+    if version != 0x14020007 or user < 10:
+        return None
+    return struct.unpack_from("<I", head, i + 14)[0]
+
+
+def rewrite_se(src_path, dst_path):
+    """Write a FaceGen NIF made for Skyrim LE as a Skyrim SE file, with the same nodes, shapes, vertices, triangles,
+    UVs, skinning, partitions, shaders, textures, alpha and root strings: only the file format and the shapes' block
+    type (BSDynamicTriShape, as SE's own FaceGen heads have) change. Returns the shapes' names. Raises ValueError for
+    what can't be carried over as it is."""
+    src = pynifly.NifFile(str(src_path))
+    if not src.shapes:
+        raise ValueError("no shapes")
+    for s in src.shapes:
+        if s.blockname != "NiTriShape":
+            raise ValueError(f"{s.name} is a {s.blockname}, not a NiTriShape")
+    root_extra = []
+    for ed in src.rootNode.extra_data():
+        if type(ed) is not pynifly.NiStringExtraData:
+            raise ValueError(f"root has {type(ed).__name__} extra data; not rebuilt")
+        root_extra.append((ed.name, ed.string_data))
+    dst = pynifly.NifFile()
+    dst.initialize("SKYRIMSE", str(dst_path), root_type=type(src.rootNode).__name__, root_name=src.rootNode.name)
+    dst.rootNode.flags = src.rootNode.flags
+    made = {src.rootNode.name: dst.rootNode}
+    for nid, n in sorted(src.node_ids.items()):
+        if nid and type(n) is pynifly.NiNode:
+            made[n.name] = dst.add_node(n.name, n.transform, made[n.parent.name])
+    for s in src.shapes:
+        copy_shape(dst, s, made[s.parent.name])
+    for name, value in root_extra:
+        pynifly.NiStringExtraData.New(dst, name=name, string_value=value, parent=dst.rootNode)
+    dst.save()
+    return [s.name for s in src.shapes]
+
+
+def same_shapes(a_path, b_path):
+    """Problems found comparing two FaceGen NIFs' shapes: names, vertices, triangles (in any order), bones and
+    texture slots. An empty list when they agree."""
+    a, b = pynifly.NifFile(str(a_path)), pynifly.NifFile(str(b_path))
+    probs = []
+    if [s.name for s in a.shapes] != [s.name for s in b.shapes]:
+        return ["shapes differ"]
+    for x, y in zip(a.shapes, b.shapes):
+        if len(x.verts) != len(y.verts) or np.abs(np.asarray(x.verts) - np.asarray(y.verts)).max(initial=0) > 1e-4:
+            probs.append(f"{x.name}: vertices moved")
+        if _canon_tris(x.tris) != _canon_tris(y.tris):
+            probs.append(f"{x.name}: triangles differ")
+        if x.bone_names != y.bone_names:
+            probs.append(f"{x.name}: bones differ")
+        if any(_read_slot(a, x, i) != _read_slot(b, y, i) for i in range(9)):
+            probs.append(f"{x.name}: textures differ")
+    return probs
 
 
 def write_hphp_head(hp: HPHPlus, dst_path):

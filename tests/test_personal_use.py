@@ -74,6 +74,14 @@ def test_brightness_needs_the_flag():
         assert rc == 1 and not refused(err), (rc, err)
 
 
+def test_oldheads_needs_the_flag():
+    with tempfile.TemporaryDirectory() as d:
+        rc, _, err = run(["oldheads", "--data", d])
+        assert rc == 1 and refused(err), (rc, err)
+        rc, _, err = run(["oldheads", "--data", d, personal_use.FLAG])
+        assert rc == 1 and not refused(err), (rc, err)
+
+
 def test_morphs_passes_the_flag_on():
     seen, real = [], corpus_renovatum.main
     corpus_renovatum.main = lambda argv: seen.append(argv)
