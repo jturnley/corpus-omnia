@@ -20,6 +20,9 @@ PROG = "corpus_translatum"  # the name in usage lines; Corpus Omnia's command li
 STEPS = {
     "presets": ("presets", tr("Convert every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mod, with your "
                               "OBody rules carried over. Run it again after adding presets.")),
+    "heads": ("ubeheads", tr("Move women's heads on High Poly Head (and, with --vanilla, the game's own) to UBE "
+                             "2.0's head, and their NPCs to UBE's races, in its own mod. Experimental: face tints "
+                             "aren't redrawn for UBE yet.")),
     "choose": ("presetlist", tr("List your 3BA presets, or choose in a preset list which ones the presets step "
                                 "converts (presets --list). Makes nothing else.")),
 }

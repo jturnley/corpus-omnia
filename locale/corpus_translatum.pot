@@ -8,26 +8,30 @@ msgid "Convert every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mo
 msgstr ""
 
 #: corpus_translatum.py:23
+msgid "Move women's heads on High Poly Head (and, with --vanilla, the game's own) to UBE 2.0's head, and their NPCs to UBE's races, in its own mod. Experimental: face tints aren't redrawn for UBE yet."
+msgstr ""
+
+#: corpus_translatum.py:26
 msgid "List your 3BA presets, or choose in a preset list which ones the presets step converts (presets --list). Makes nothing else."
 msgstr ""
 
-#: corpus_translatum.py:29
+#: corpus_translatum.py:32
 msgid "Steps:"
 msgstr ""
 
-#: corpus_translatum.py:32
+#: corpus_translatum.py:35
 msgid "PERSONAL USE ONLY: what Corpus Translatum makes is derived from other authors' mods and is for your own game. No licence to distribute it is granted or implied. Every step that makes output runs only with --accept-personal-use, which confirms that you accept this."
 msgstr ""
 
-#: corpus_translatum.py:29
+#: corpus_translatum.py:32
 msgid "Usage: {prog} <step> [options]"
 msgstr ""
 
-#: corpus_translatum.py:31
+#: corpus_translatum.py:34
 msgid "\"{prog} <step> --help\" lists a step's options."
 msgstr ""
 
-#: corpus_translatum.py:48
+#: corpus_translatum.py:51
 msgid "{step} isn't a step of Corpus Translatum."
 msgstr ""
 
@@ -35,23 +39,23 @@ msgstr ""
 msgid "Lists the CBBE 3BA BodySlide presets in your load order, ticked when the preset list names them, or adds and removes them in the list. \"translatum presets --list\" then converts only those. Makes nothing else, so it needs no --accept-personal-use."
 msgstr ""
 
-#: translatum/presetlist.py:204 translatum/presetlist.py:206 translatum/presets.py:456 translatum/presets.py:458 translatum/presets.py:461
+#: translatum/presetlist.py:204 translatum/presetlist.py:206 translatum/presets.py:456 translatum/presets.py:458 translatum/presets.py:461 translatum/ubeheads.py:34 translatum/ubeheads.py:36 translatum/ubeheads.py:39 translatum/ubeheads.py:53
 msgid "FOLDER"
 msgstr ""
 
-#: translatum/presetlist.py:204 translatum/presets.py:456
+#: translatum/presetlist.py:204 translatum/presets.py:456 translatum/ubeheads.py:34
 msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
 msgstr ""
 
-#: translatum/presetlist.py:206 translatum/presets.py:458
+#: translatum/presetlist.py:206 translatum/presets.py:458 translatum/ubeheads.py:36
 msgid "The game's Data folder, for Vortex or no mod manager."
 msgstr ""
 
-#: translatum/presetlist.py:208 translatum/presets.py:460
+#: translatum/presetlist.py:208 translatum/presets.py:460 translatum/ubeheads.py:38
 msgid "NAME"
 msgstr ""
 
-#: translatum/presetlist.py:208 translatum/presets.py:460
+#: translatum/presetlist.py:208 translatum/presets.py:460 translatum/ubeheads.py:38
 msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
@@ -59,7 +63,7 @@ msgstr ""
 msgid "FILE"
 msgstr ""
 
-#: translatum/presetlist.py:212 translatum/presetlist.py:216
+#: translatum/presetlist.py:212 translatum/presetlist.py:216 translatum/ubeheads.py:46 translatum/ubeheads.py:48
 msgid "TEXT"
 msgstr ""
 
@@ -115,7 +119,7 @@ msgstr ""
 msgid "{file}: every [[preset]] needs a name."
 msgstr ""
 
-#: translatum/presetlist.py:152 translatum/presets.py:489
+#: translatum/presetlist.py:152 translatum/presets.py:489 translatum/ubeheads.py:89
 msgid "This setup couldn't be read: {error}"
 msgstr ""
 
@@ -208,3 +212,73 @@ msgstr ""
 #: translatum/presets.py:325
 msgid "OBody's file {file} couldn't be read, so its rules aren't carried over: {error}"
 msgstr ""
+
+#: translatum/ubeheads.py:29
+msgid "Moves women's heads built on High Poly Head to UBE 2.0's head, carrying each NPC's face over, and moves the NPCs to UBE's races with UBE's head parts, through override plugins, into its own mod. Experimental: face tints aren't redrawn for UBE's UVs yet, so the output is for checking, not for playing."
+msgstr ""
+
+#: translatum/ubeheads.py:42
+msgid "Give the UBE heads [Predator]'s SMP physics for UBE's head (needs [Predator]'s UBE files)."
+msgstr ""
+
+#: translatum/ubeheads.py:44
+msgid "Also move NPCs on the game's own female head (human, elf and orc races) to UBE."
+msgstr ""
+
+#: translatum/ubeheads.py:46
+msgid "Only FaceGen files whose path contains this text (for testing)."
+msgstr ""
+
+#: translatum/ubeheads.py:49
+msgid "Ignore MO2 mods whose names start with this text."
+msgstr ""
+
+#: translatum/ubeheads.py:50
+msgid "With --physics: let DeepFit move the lips, throat and cheeks itself. auto: when DeepFit fits women's mouths too."
+msgstr ""
+
+#: translatum/ubeheads.py:53
+msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with Corpus Omnia."
+msgstr ""
+
+#: translatum/ubeheads.py:55
+msgid "Sort the heads and write the report only."
+msgstr ""
+
+#: translatum/ubeheads.py:56
+msgid "Rebuild every head, not only those whose files changed since the last run."
+msgstr ""
+
+#: translatum/ubeheads.py:59
+msgid "How many heads to work on at once."
+msgstr ""
+
+#: translatum/ubeheads.py:39
+msgid "The output mod folder. Default: <MO2>\\mods\\{name} with --mo2, Documents\\Corpus Omnia\\{name} with --data."
+msgstr ""
+
+#: translatum/ubeheads.py:86
+msgid "ERROR: {message}"
+msgstr ""
+
+#: translatum/ubenpcs.py:146
+msgid "{n} NPC would move to UBE's race, with UBE's head parts, through override plugins."
+msgid_plural "{n} NPCs would move to UBE's races, with UBE's head parts, through override plugins."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubenpcs.py:149
+msgid "{n} NPC moves to UBE's race, with UBE's head parts, through override plugins."
+msgid_plural "{n} NPCs move to UBE's races, with UBE's head parts, through override plugins."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/ubenpcs.py:152
+msgid "By race: {races}."
+msgstr ""
+
+#: translatum/ubenpcs.py:153
+msgid "{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin, Corpus Renovatum's included."
+msgid_plural "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other plugin, Corpus Renovatum's included."
+msgstr[0] ""
+msgstr[1] ""

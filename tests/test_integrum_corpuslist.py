@@ -132,7 +132,7 @@ def test_face_counts_from_the_reports():
 
 
 def test_face_counts_leave_out_heads_converted_to_ube():
-    # Corpus Renovatum's --target ube gives HPH heads UBE's head: those aren't HPH+ heads to learn from
+    # Corpus Translatum's heads step gives HPH heads UBE's head: those aren't HPH+ heads to learn from
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "corpus_renovatum_report.csv").write_text(
             "file,source,kind,status,target\na,NITHI,HPH,ok,HPH+\nb,NITHI,HPH,ok,UBE\n", encoding="utf-8")

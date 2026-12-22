@@ -3,199 +3,199 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: omnia_cli.py:113 ui/window.py:514
+#: omnia_cli.py:115 ui/window.py:514
 msgid "Steam"
 msgstr ""
 
-#: omnia_cli.py:113 ui/window.py:514
+#: omnia_cli.py:115 ui/window.py:514
 msgid "GOG"
 msgstr ""
 
-#: omnia_cli.py:113 ui/window.py:514
+#: omnia_cli.py:115 ui/window.py:514
 msgid "Epic Games"
 msgstr ""
 
-#: omnia_cli.py:131
+#: omnia_cli.py:133
 msgid "Reads your setup and lists what Corpus Renovatum needs and what was found, as the Settings page does. Changes nothing. The exit code is 0 when the tools can run, 1 when something must be fixed first."
 msgstr ""
 
-#: omnia_cli.py:135
+#: omnia_cli.py:137
 msgid "Reading the load order…"
 msgstr ""
 
-#: omnia_cli.py:211
+#: omnia_cli.py:213
 msgid "Adds DeepFit's or PPA's mouth morphs installed after the last run to the HPH+ heads already in Corpus Renovatum's output, without rebuilding them: only the morph extensions of its head parts change. PGPatcher's output may stay enabled for this."
 msgstr ""
 
 #: omnia_cli.py:39
-msgid "Usage: {prog} <command> [options]\n\nCommands:\n  find-game        List the Skyrim Special Edition installs found in Steam, GOG and Epic.\n  check            Read your setup and list what the tools need and what was found. Changes nothing.\n  smp              Corpus Renovatum: add SMP physics to women's heads, keeping High Poly Head.\n  hphp             Corpus Renovatum: convert women's heads to High Poly Head+, without physics.\n  both             Corpus Renovatum: convert women's heads to High Poly Head+ and add SMP physics.\n  men              Corpus Renovatum: build the male High Poly Head+ and, with --facegen, convert men's heads.\n  morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.\n  neck             Corpus Renovatum: make every skin's head and body normal maps meet at the neck, in their own\n                   mod (OSkin's packs included). Run it again after changing skins; only what changed is redone.\n  brightness       Corpus Renovatum: bring every skin's head, body and hand colour maps to the game's brightness, in\n                   their own mod, so heads and bodies of different skins match. Run it again after changing skins.\n  oldheads         Corpus Renovatum: write every FaceGen head still in Skyrim LE's format, which SE draws torn, in\n                   SE's format, in its own mod. Run it again after adding NPC mods; only what changed is redone.\n  integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,\n                   mapping, survey, generate, bake, check. Each needs what the ones before it wrote.\n                   \"integrum mods\" lists your mods with their faces and adds them to the corpus list.\n  translatum <step>\n                   Corpus Translatum: carry NPCs and bodies across to UBE 2.0. Its steps:\n                   presets: convert CBBE 3BA BodySlide presets for UBE's body, in their own mod, with your OBody\n                   rules: every one, or with --list those your preset list names. Run it again after adding\n                   presets. (\"ube-presets\" still runs it too.)\n                   choose: list your 3BA presets and choose them in the preset list (--add, --remove).\n\nChoose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)\nor --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus\nOmnia is installed in (a portable MO2 or a Data folder), as the window guesses it. \"{prog} <command> --help\" lists a\ncommand's options. With no command, Corpus Omnia.exe opens the window.\n\nTo run women's and men's heads as the window's Start does, run both commands, for example:\n  {prog} both --mo2 FOLDER --accept-personal-use\n  {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use\n\nThe exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck, brightness and\noldheads end with 3 when they finished but couldn't do some files (each is listed); their next run tries those again.\n\nPERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and\nno licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output\n(smp, hphp, both, men, morphs, neck, brightness, oldheads and the integrum and translatum steps) run only with --accept-personal-use, which confirms that you\naccept this."
+msgid "Usage: {prog} <command> [options]\n\nCommands:\n  find-game        List the Skyrim Special Edition installs found in Steam, GOG and Epic.\n  check            Read your setup and list what the tools need and what was found. Changes nothing.\n  smp              Corpus Renovatum: add SMP physics to women's heads, keeping High Poly Head.\n  hphp             Corpus Renovatum: convert women's heads to High Poly Head+, without physics.\n  both             Corpus Renovatum: convert women's heads to High Poly Head+ and add SMP physics.\n  men              Corpus Renovatum: build the male High Poly Head+ and, with --facegen, convert men's heads.\n  morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.\n  neck             Corpus Renovatum: make every skin's head and body normal maps meet at the neck, in their own\n                   mod (OSkin's packs included). Run it again after changing skins; only what changed is redone.\n  brightness       Corpus Renovatum: bring every skin's head, body and hand colour maps to the game's brightness, in\n                   their own mod, so heads and bodies of different skins match. Run it again after changing skins.\n  oldheads         Corpus Renovatum: write every FaceGen head still in Skyrim LE's format, which SE draws torn, in\n                   SE's format, in its own mod. Run it again after adding NPC mods; only what changed is redone.\n  integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,\n                   mapping, survey, generate, bake, check. Each needs what the ones before it wrote.\n                   \"integrum mods\" lists your mods with their faces and adds them to the corpus list.\n  translatum <step>\n                   Corpus Translatum: carry NPCs and bodies across to UBE 2.0. Its steps:\n                   presets: convert CBBE 3BA BodySlide presets for UBE's body, in their own mod, with your OBody\n                   rules: every one, or with --list those your preset list names. Run it again after adding\n                   presets. (\"ube-presets\" still runs it too.)\n                   choose: list your 3BA presets and choose them in the preset list (--add, --remove).\n                   heads: move women's heads on High Poly Head to UBE 2.0's head and their NPCs to UBE's races, in\n                   their own mod (experimental: face tints aren't redrawn for UBE yet).\n\nChoose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)\nor --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus\nOmnia is installed in (a portable MO2 or a Data folder), as the window guesses it. \"{prog} <command> --help\" lists a\ncommand's options. With no command, Corpus Omnia.exe opens the window.\n\nTo run women's and men's heads as the window's Start does, run both commands, for example:\n  {prog} both --mo2 FOLDER --accept-personal-use\n  {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use\n\nThe exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck, brightness and\noldheads end with 3 when they finished but couldn't do some files (each is listed); their next run tries those again.\n\nPERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and\nno licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output\n(smp, hphp, both, men, morphs, neck, brightness, oldheads and the integrum and translatum steps) run only with --accept-personal-use, which confirms that you\naccept this."
 msgstr ""
 
-#: omnia_cli.py:87
+#: omnia_cli.py:89
 msgid "Corpus Omnia {version} (Corpus Renovatum {version}, Corpus Integrum {integrum}, Corpus Translatum {translatum})"
 msgstr ""
 
-#: omnia_cli.py:94 omnia_cli.py:96 omnia_cli.py:215 omnia_cli.py:217
+#: omnia_cli.py:96 omnia_cli.py:98 omnia_cli.py:217 omnia_cli.py:219
 msgid "FOLDER"
 msgstr ""
 
-#: omnia_cli.py:94
+#: omnia_cli.py:96
 msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
 msgstr ""
 
-#: omnia_cli.py:96
+#: omnia_cli.py:98
 msgid "The game's Data folder, for Vortex or no mod manager."
 msgstr ""
 
-#: omnia_cli.py:98
+#: omnia_cli.py:100
 msgid "NAME"
 msgstr ""
 
-#: omnia_cli.py:98
+#: omnia_cli.py:100
 msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
-#: omnia_cli.py:111
+#: omnia_cli.py:113
 msgid "Skyrim Special Edition wasn't found in Steam, GOG or Epic. Give its Data folder with --data."
 msgstr ""
 
-#: omnia_cli.py:188
+#: omnia_cli.py:190
 msgid "With no mod manager, Corpus Integrum's survey step needs Corpus Renovatum's output folder (--renovatum), and its corpus list names each face mod as a folder."
 msgstr ""
 
-#: omnia_cli.py:193
+#: omnia_cli.py:195
 msgid "Ready: the tools can run on this setup."
 msgstr ""
 
-#: omnia_cli.py:194
+#: omnia_cli.py:196
 msgid "Not ready: fix what is listed above, then check again."
 msgstr ""
 
-#: omnia_cli.py:215
+#: omnia_cli.py:217
 msgid "Corpus Renovatum's output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Output."
 msgstr ""
 
-#: omnia_cli.py:217
+#: omnia_cli.py:219
 msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with Corpus Omnia."
 msgstr ""
 
-#: omnia_cli.py:114
+#: omnia_cli.py:116
 msgid "Found {n} copy of the game:"
 msgid_plural "Found {n} copies of the game:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: omnia_cli.py:153 ui/window.py:537
+#: omnia_cli.py:155 ui/window.py:537
 msgid "The Data folder is read as it is, as one folder."
 msgstr ""
 
-#: omnia_cli.py:165 omnia_cli.py:168 omnia_cli.py:171 omnia_cli.py:178
+#: omnia_cli.py:167 omnia_cli.py:170 omnia_cli.py:173 omnia_cli.py:180
 msgid "{mod}: installed."
 msgstr ""
 
-#: omnia_cli.py:166
+#: omnia_cli.py:168
 msgid "{mod}: required, and not found. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:294
+#: omnia_cli.py:296
 msgid "No --mo2 or --data given: using {folder}, where Corpus Omnia is installed."
 msgstr ""
 
-#: omnia_cli.py:350
+#: omnia_cli.py:352
 msgid "Stopped."
 msgstr ""
 
-#: omnia_cli.py:105
+#: omnia_cli.py:107
 msgid "Lists the Skyrim Special Edition installs found in Steam, GOG and Epic, the first one being the one the window's Find the game button picks. Give its Data folder to the other commands with --data."
 msgstr ""
 
-#: omnia_cli.py:116
+#: omnia_cli.py:118
 msgid "  {store}: {folder}"
 msgstr ""
 
-#: omnia_cli.py:145
+#: omnia_cli.py:147
 msgid "Mod Organizer 2: mods are read from {folder}."
 msgstr ""
 
-#: omnia_cli.py:146
+#: omnia_cli.py:148
 msgid "Profile: {profile} (--profile chooses another)."
 msgstr ""
 
-#: omnia_cli.py:169
+#: omnia_cli.py:171
 msgid "{mod}: not found. RaceMenu is needed to choose the male head. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:277
+#: omnia_cli.py:279
 msgid "Step {step} of {count}: {name}"
 msgstr ""
 
-#: omnia_cli.py:339
+#: omnia_cli.py:341
 msgid "{command} isn't a command of Corpus Omnia."
 msgstr ""
 
-#: omnia_cli.py:140
+#: omnia_cli.py:142
 msgid "{folder} has no Skyrim.esm. Give the game's Data folder."
 msgstr ""
 
-#: omnia_cli.py:142 ui/window.py:597
+#: omnia_cli.py:144 ui/window.py:597
 msgid "This setup couldn't be read: {error}"
 msgstr ""
 
-#: omnia_cli.py:148
+#: omnia_cli.py:150
 msgid "Profiles: {names}"
 msgstr ""
 
-#: omnia_cli.py:150 ui/window.py:531
+#: omnia_cli.py:152 ui/window.py:531
 msgid "Vortex's deployment was found. Mods are read from its staging folder, {folder}, as Vortex last deployed them, so deploy in Vortex before running."
 msgstr ""
 
-#: omnia_cli.py:157
+#: omnia_cli.py:159
 msgid "Load order: {file}"
 msgstr ""
 
-#: omnia_cli.py:159 omnia_cli.py:123 ui/window.py:539
+#: omnia_cli.py:161 omnia_cli.py:125 ui/window.py:539
 msgid "The game's plugin list, {file}, wasn't found: start the game's launcher once so it writes one."
 msgstr ""
 
-#: omnia_cli.py:172
+#: omnia_cli.py:174
 msgid "{mod}: not active. High Poly Head+'s expressions are made for it. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:206
+#: omnia_cli.py:208
 msgid "ERROR: {message}"
 msgstr ""
 
-#: omnia_cli.py:119
+#: omnia_cli.py:121
 msgid "Vortex deployed {n} mod into it; its staging folder is {folder}."
 msgid_plural "Vortex deployed {n} mods into it; its staging folder is {folder}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: omnia_cli.py:174
+#: omnia_cli.py:176
 msgid "{mod}: installed, so physics can be added."
 msgstr ""
 
-#: omnia_cli.py:175
+#: omnia_cli.py:177
 msgid "{mod}: not installed, so the physics options (smp, both, men --smp) are off. It's on LoversLab, an adult site: {url}"
 msgstr ""
 
-#: omnia_cli.py:182
+#: omnia_cli.py:184
 msgid "{mod}: installed. It moves women's and men's mouths."
 msgstr ""
 
-#: omnia_cli.py:179
+#: omnia_cli.py:181
 msgid "{mod}: not found. SMP physics needs it in the game. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:180
+#: omnia_cli.py:182
 msgid "{mod}: not installed. Only needed for physics."
 msgstr ""
 
-#: omnia_cli.py:183
+#: omnia_cli.py:185
 msgid "{mod}: installed. It moves men's mouths only (MalesOnly = 1)."
 msgstr ""
 
-#: omnia_cli.py:184
+#: omnia_cli.py:186
 msgid "{mod}: not installed."
 msgstr ""
 
@@ -311,7 +311,7 @@ msgstr ""
 msgid "A corpus mod's name"
 msgstr ""
 
-#: ui/integrum_tab.py:218 ui/integrum_tab.py:102 ui/translatum_tab.py:73 ui/translatum_tab.py:40 ui/window.py:417 ui/window.py:114
+#: ui/integrum_tab.py:218 ui/integrum_tab.py:102 ui/translatum_tab.py:95 ui/translatum_tab.py:62 ui/window.py:417 ui/window.py:114
 msgid "Run"
 msgstr ""
 
@@ -319,11 +319,11 @@ msgstr ""
 msgid "The first full run takes a long time: hours on a large corpus. Later runs of single steps are quicker."
 msgstr ""
 
-#: ui/integrum_tab.py:223 ui/translatum_tab.py:77 ui/window.py:426
+#: ui/integrum_tab.py:223 ui/translatum_tab.py:99 ui/window.py:426
 msgid "Start"
 msgstr ""
 
-#: ui/integrum_tab.py:245 ui/translatum_tab.py:99 ui/window.py:450
+#: ui/integrum_tab.py:245 ui/translatum_tab.py:121 ui/window.py:450
 msgid "Open output"
 msgstr ""
 
@@ -359,7 +359,7 @@ msgstr ""
 msgid "The folder Corpus Renovatum wrote its heads into, filled in from its Output page. Choose another folder only if its heads are somewhere else."
 msgstr ""
 
-#: ui/integrum_tab.py:146 ui/translatum_tab.py:66 ui/window.py:290
+#: ui/integrum_tab.py:146 ui/translatum_tab.py:88 ui/window.py:290
 msgid "Output mod"
 msgstr ""
 
@@ -459,15 +459,15 @@ msgstr ""
 msgid "Normally the corpus and every new head are kept when nothing they are made from has changed since the last run."
 msgstr ""
 
-#: ui/integrum_tab.py:220 ui/translatum_tab.py:74 ui/window.py:418
+#: ui/integrum_tab.py:220 ui/translatum_tab.py:96 ui/window.py:418
 msgid "This run"
 msgstr ""
 
-#: ui/integrum_tab.py:231 ui/translatum_tab.py:85 ui/window.py:435
+#: ui/integrum_tab.py:231 ui/translatum_tab.py:107 ui/window.py:435
 msgid "Progress"
 msgstr ""
 
-#: ui/integrum_tab.py:232 ui/translatum_tab.py:86 ui/window.py:436
+#: ui/integrum_tab.py:232 ui/translatum_tab.py:108 ui/window.py:436
 msgid "Not started."
 msgstr ""
 
@@ -479,7 +479,7 @@ msgstr ""
 msgid "Nothing is selected."
 msgstr ""
 
-#: ui/integrum_tab.py:330 ui/translatum_tab.py:188
+#: ui/integrum_tab.py:330 ui/translatum_tab.py:218
 msgid "Choose your game in Corpus Omnia's Settings."
 msgstr ""
 
@@ -487,11 +487,11 @@ msgstr ""
 msgid "Tick “I accept” under Personal use only on Corpus Omnia's Settings page first: everything Corpus Integrum generates is for your personal use only."
 msgstr ""
 
-#: ui/integrum_tab.py:336 ui/translatum_tab.py:194 ui/window.py:694
+#: ui/integrum_tab.py:336 ui/translatum_tab.py:224 ui/window.py:694
 msgid "Still checking your setup."
 msgstr ""
 
-#: ui/integrum_tab.py:338 ui/translatum_tab.py:196 ui/window.py:696
+#: ui/integrum_tab.py:338 ui/translatum_tab.py:226 ui/window.py:696
 msgid "This setup couldn't be read. Check the folder in Corpus Omnia's Settings."
 msgstr ""
 
@@ -519,15 +519,15 @@ msgstr ""
 msgid "Corpus Translatum is running. Start Corpus Integrum when it has finished."
 msgstr ""
 
-#: ui/integrum_tab.py:439 ui/translatum_tab.py:252 ui/window.py:951
+#: ui/integrum_tab.py:439 ui/translatum_tab.py:282 ui/window.py:951
 msgid "Stopped with an error."
 msgstr ""
 
-#: ui/integrum_tab.py:441 ui/translatum_tab.py:252 ui/window.py:954
+#: ui/integrum_tab.py:441 ui/translatum_tab.py:282 ui/window.py:954
 msgid "Finished."
 msgstr ""
 
-#: ui/integrum_tab.py:449 ui/translatum_tab.py:254 ui/window.py:991
+#: ui/integrum_tab.py:449 ui/translatum_tab.py:284 ui/window.py:991
 msgid "Done"
 msgstr ""
 
@@ -697,119 +697,123 @@ msgstr ""
 msgid "Version {version}"
 msgstr ""
 
-#: ui/translatum_tab.py:36 ui/window.py:181
+#: ui/translatum_tab.py:57 ui/window.py:181
 msgid "UBE Conversion Tool"
 msgstr ""
 
-#: ui/translatum_tab.py:48 ui/translatum_tab.py:40
+#: ui/translatum_tab.py:70 ui/translatum_tab.py:62
 msgid "Presets"
 msgstr ""
 
-#: ui/translatum_tab.py:48
+#: ui/translatum_tab.py:70
 msgid "Converts your CBBE 3BA BodySlide presets for UBE 2.0's body, into their own mod, so BodySlide lists them and OBody NG gives UBE NPCs the same bodies. It uses the game and profile from Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/translatum_tab.py:55
+#: ui/translatum_tab.py:77
 msgid "Preset lists (*.toml)"
 msgstr ""
 
-#: ui/translatum_tab.py:56
+#: ui/translatum_tab.py:78 ui/translatum_tab.py:190
 msgid "Choose presets…"
 msgstr ""
 
-#: ui/translatum_tab.py:73
+#: ui/translatum_tab.py:95
 msgid "Reading the two bodies' sliders takes a minute; converting the presets is quick."
 msgstr ""
 
-#: ui/translatum_tab.py:228
+#: ui/translatum_tab.py:177
+msgid "Reading your presets…"
+msgstr ""
+
+#: ui/translatum_tab.py:258
 msgid "Converting the presets…"
 msgstr ""
 
-#: ui/translatum_tab.py:51
+#: ui/translatum_tab.py:73
 msgid "Which presets"
 msgstr ""
 
-#: ui/translatum_tab.py:52
+#: ui/translatum_tab.py:74
 msgid "Only the presets I choose"
 msgstr ""
 
-#: ui/translatum_tab.py:53
+#: ui/translatum_tab.py:75
 msgid "Turned off, every 3BA preset in your load order is converted. Turned on, only those ticked in Choose presets…, each with its -Refit presets."
 msgstr ""
 
-#: ui/translatum_tab.py:59
+#: ui/translatum_tab.py:81
 msgid "Preset list"
 msgstr ""
 
-#: ui/translatum_tab.py:60
+#: ui/translatum_tab.py:82
 msgid "A text file (.toml) naming the presets to convert. Choose presets… lists every 3BA preset in your load order with a search box: tick the ones you want and save, and it writes the list for you."
 msgstr ""
 
-#: ui/translatum_tab.py:64 ui/window.py:282 ui/window.py:113
+#: ui/translatum_tab.py:86 ui/window.py:282 ui/window.py:113
 msgid "Output"
 msgstr ""
 
-#: ui/translatum_tab.py:67
+#: ui/translatum_tab.py:89
 msgid "The converted presets, the OBody include file and the report go here. Every run rewrites them. Enable the mod in your mod manager, then build UBE's body in BodySlide."
 msgstr ""
 
-#: ui/translatum_tab.py:123
+#: ui/translatum_tab.py:145
 msgid "Choosing presets needs your setup read in Corpus Omnia's Settings."
 msgstr ""
 
-#: ui/translatum_tab.py:134
+#: ui/translatum_tab.py:156
 msgid "Every CBBE 3BA preset in your load order, converted for UBE."
 msgstr ""
 
-#: ui/translatum_tab.py:190
+#: ui/translatum_tab.py:220
 msgid "Tick “I accept” under Personal use only on Corpus Omnia's Settings page first: everything Corpus Translatum generates is for your personal use only."
 msgstr ""
 
-#: ui/translatum_tab.py:198
+#: ui/translatum_tab.py:228
 msgid "Choose a folder for the output mod on the Presets page."
 msgstr ""
 
-#: ui/translatum_tab.py:219
+#: ui/translatum_tab.py:249
 msgid "Another tool is running. Start Corpus Translatum when it has finished."
 msgstr ""
 
-#: ui/translatum_tab.py:247
+#: ui/translatum_tab.py:277
 msgid "Converting the presets stopped with an error; the log has the details."
 msgstr ""
 
-#: ui/translatum_tab.py:255
+#: ui/translatum_tab.py:285
 msgid "Enable the output mod in your mod manager, then build UBE's body in BodySlide (with zeroed sliders and morphs for OBody)."
 msgstr ""
 
-#: ui/translatum_tab.py:132
+#: ui/translatum_tab.py:154
 msgid "No list yet: Choose presets… makes one."
 msgstr ""
 
-#: ui/translatum_tab.py:205
+#: ui/translatum_tab.py:235
 msgid "No preset is chosen: use Choose presets… on the Presets page, or turn off Only the presets I choose."
 msgstr ""
 
-#: ui/translatum_tab.py:135
+#: ui/translatum_tab.py:157
 msgid "The {n} preset your list names, with its -Refit presets."
 msgid_plural "The {n} presets your list names, with their -Refit presets."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/translatum_tab.py:155
+#: ui/translatum_tab.py:174
 msgid "Fix it, or choose another preset list."
 msgstr ""
 
-#: ui/translatum_tab.py:131
+#: ui/translatum_tab.py:48
+msgid "Your presets couldn't be listed ({error}). Check the game in Corpus Omnia's Settings."
+msgstr ""
+
+#: ui/translatum_tab.py:153
 msgid "The list names {n} preset."
 msgid_plural "The list names {n} presets."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/translatum_tab.py:166
-msgid "Your presets couldn't be listed ({error}). Check the game in Corpus Omnia's Settings."
-msgstr ""
-
-#: ui/translatum_tab.py:177
+#: ui/translatum_tab.py:207
 msgid "{file} couldn't be written: {error}"
 msgstr ""
 

@@ -156,8 +156,8 @@ KEPT = "unchanged since the last run, kept"     # the report's detail for a head
 PROG = None    # the command name in usage lines; Corpus Omnia's command line sets "corpus-omnia-cli"
 
 
-def parse_args(argv=None):
-    ap = argparse.ArgumentParser(prog=PROG, description=tr("Upgrades women's NPC FaceGen heads built on High Poly Head. It reads "
+def parse_args(argv=None, prog=None):
+    ap = argparse.ArgumentParser(prog=prog or PROG, description=tr("Upgrades women's NPC FaceGen heads built on High Poly Head. It reads "
                                                 "your load order, never changes an existing file, and writes an "
                                                 "output mod and a report."),
                                  epilog=tr("PERSONAL USE ONLY: the output mod is for your own game. It is derived from "
@@ -177,10 +177,6 @@ def parse_args(argv=None):
     ap.add_argument("--exclude", action="append", default=[],
                     help=tr("Ignore MO2 mods whose names start with this text."))
     ap.add_argument("--only", help=tr("Only process FaceGen files whose path contains this text (for testing)."))
-    ap.add_argument("--target", choices=["hphp", "ube"], default="hphp",
-                    help=tr("hphp and both: the head converted heads get. hphp: High Poly Head+. ube: UBE 2.0's "
-                            "head (experimental: the NPCs aren't moved to UBE's races yet, so don't play with this "
-                            "output)."))
     ap.add_argument("--pynifly", help=tr("PyNifly's io_scene_nifly folder. Default: the copy that comes with the "
                                          "tool."))
     ap.add_argument("--deepfit", choices=["auto", "on", "off"], default="auto",
@@ -288,12 +284,15 @@ def own_outputs(g, names=()):
     return found
 
 
-def check_clean(g, out_names=()):
+def check_clean(g, out_names=(), others=()):
     """Like PGPatcher refusing to run with DynDOLOD/TexGen output enabled: heads must be generated from the
     original meshes, with PGPatcher run afterwards over the result. This tool's own earlier output must be
-    disabled too, so nothing is built on what it generated last time."""
+    disabled too, so nothing is built on what it generated last time. `others`: the names of the other women's
+    output (Corpus Renovatum's for a UBE run, Corpus Translatum's UBE heads otherwise), which this run leaves out of
+    what it reads, so it may stay enabled."""
     pg = g.generated_outputs(PGPATCHER_MARKERS)
-    own = own_outputs(g, out_names)
+    skip = {n.lower() for n in others}
+    own = [n for n in own_outputs(g, out_names) if n.lower() not in skip]
     if not pg and not own:
         return
     if g.manager == "data" or gamefiles.GAME_DATA in pg + own:     # output copied into the Data folder by hand
@@ -379,21 +378,28 @@ def require(g, rel, mod):
     return p
 
 
-def main(argv=None):
-    a = parse_args(argv)
+def main(argv=None, target="hphp", out_name=OUTPUT_MOD, prog=None):
+    """Runs the women's side. `target`: the head converted heads get, "hphp" (High Poly Head+), or "ube" (UBE 2.0's
+    head, with each NPC moved to UBE's race), which only Corpus Translatum's heads step asks for, writing into its
+    own mod (`out_name`). Raises ToolError with the reason when it can't run."""
+    a = parse_args(argv, prog)
+    a.target = target
     personal_use.require(a)
     t0 = time.time()
     if not a.out and not a.mo2:             # as the window does: Documents\Corpus Omnia, to install from there
-        a.out = str(outdir.default_output(None, OUTPUT_MOD))
+        a.out = str(outdir.default_output(None, out_name))
         print(tr("The output mod goes to {folder} (--out chooses another folder).").format(folder=a.out))
-    excl = [OUTPUT_MOD, *outdir.LEGACY_NAMES] + ([Path(a.out).name] if a.out else []) + a.exclude
+    # neither tool's women's heads are read back as sources: Renovatum's own and Translatum's UBE heads
+    excl = ([OUTPUT_MOD, outdir.UBE_HEADS_NAME, out_name, *outdir.LEGACY_NAMES] + ([Path(a.out).name] if a.out else [])
+            + a.exclude)
     a.vanilla = a.vanilla and a.mode != "smp"
     print(tr("Reading the load order…"))
     g = gamefiles.GameFiles(mo2=a.mo2, profile=a.profile, data=a.data, exclude_mods=excl, base_archives=a.vanilla)
-    out = Path(a.out).resolve() if a.out else g.mods_dir / OUTPUT_MOD
+    out = Path(a.out).resolve() if a.out else g.mods_dir / out_name
     if a.morphs_only:
         return morphs_only(a, g, out)
-    check_clean(g, [out.name])
+    check_clean(g, [out.name],
+                [OUTPUT_MOD, *outdir.LEGACY_NAMES] if a.target == "ube" else [outdir.UBE_HEADS_NAME])
     try:
         pyn_dir = heads.load_pynifly(a.pynifly)
     except FileNotFoundError as e:
@@ -456,19 +462,19 @@ def main(argv=None):
     dest_ube = None
     if a.target == "ube":
         if a.mode == "smp":
-            raise ToolError(tr("--target ube converts heads, so it needs the hphp or both mode."))
+            raise ToolError(tr("UBE heads are converted heads, so they need the hphp or both mode."))
         for rel in (heads.UBE_REF_REL, heads.UBE_MOUTH_REL):
             if not g.find(rel):
-                raise MissingRequirement(tr("--target ube needs UBE 2.0, but {path} wasn't found in your load order.")
+                raise MissingRequirement(tr("UBE heads need UBE 2.0, but {path} wasn't found in your load order.")
                                          .format(path=rel))
         if a.mode == "both" and not ube:
-            raise MissingRequirement(tr("--target ube with physics needs [Predator]'s files for UBE's head ({path} "
+            raise MissingRequirement(tr("UBE heads with physics need [Predator]'s files for UBE's head ({path} "
                                         "with its lip bones, and {config}).").format(path=heads.UBE_REF_REL,
                                                                                     config=heads.UBE_XML_REL))
         dest_ube = (g.find(heads.UBE_REF_REL), g.find(heads.UBE_MOUTH_REL))
-        print(tr("Experimental: converted heads get UBE 2.0's head instead of High Poly Head+. Their NPCs aren't "
-                 "moved to UBE's races yet and their face tints aren't redrawn for UBE's UVs, so this output is for "
-                 "checking the heads, not for playing."))
+        print(tr("Experimental: converted heads get UBE 2.0's head instead of High Poly Head+, and their NPCs move to "
+                 "UBE's races. Their face tints aren't redrawn for UBE's UVs yet, so makeup and war paint sit wrong: "
+                 "this output is for checking, not for playing."))
     ube_verts = (len(heads.pynifly.NifFile(str(ube[0])).shapes[0].verts),) if ube else ()
     cotr = {} if a.no_cotr or a.mode == "hphp" else find_cotr_layouts(g, stage, predator, hphp_nif,
                                                                       known_extra=ube_verts)
@@ -825,6 +831,13 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         if vanilla:
             van = plan_vanilla(g, info, action, reason, vanilla, hp_recs, to_ube=to_ube)
             vanilla &= set(van)
+        ube_npcs = {}
+        if to_ube:              # each converted head's NPC moves to UBE's race: no race, no UBE head
+            from translatum import ubenpcs
+            ube_npcs = ubenpcs.plan(g, info, action, reason,
+                                    [k for k, v in action.items() if v and v.startswith("hphp")], hp_recs,
+                                    _facegen_npc)
+            vanilla &= {k for k, v in action.items() if v}
 
         # ---- skin textures the heads name but nothing installs: take the NPC's own (skintex.py)
         fixes = skintex.plan({k: {int(s): t for s, t in (info[k].get("tex") or {}).items()}
@@ -916,9 +929,9 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     ube_keys = {k for k in physics if on_ube(k)}
     smp_names = sorted({van[k]["rename"] if k in van else info[k]["head"] for k in physics - ube_keys})
     ube_names = sorted({info[k]["head"] if info[k].get("kind") == UBE_KIND else heads.UBE_SHAPE for k in ube_keys})
-    if van and to_ube:
-        print(tr("The NPCs on the game's own head that got UBE's head get no override plugins yet (UBE's races and "
-                 "head parts come in a later version)."))
+    if to_ube:
+        done = [k for k in ube_npcs if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
+        say(ubenpcs.write(g, out, ube_npcs, done, results, a.dry_run))
     elif van:
         done = [k for k in van if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
         say(write_npc_plugins(g, out, van, done, results, a.dry_run))

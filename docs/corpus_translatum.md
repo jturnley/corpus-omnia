@@ -8,8 +8,9 @@ Part of **[Corpus Omnia - Universal NPC Overhaul Tool](../README.md)**, beside *
 |---|---|---|
 | `presets` | Converts CBBE 3BA BodySlide presets for UBE 2.0's body, with your OBody rules: every one, or those you choose | `Corpus Translatum UBE Presets` |
 | `choose` | Lists your 3BA presets and chooses them in the preset list; makes nothing else | (the preset list) |
+| `heads` | Experimental, command line only: moves women's heads on High Poly Head to UBE 2.0's head, and their NPCs to UBE's races | `Corpus Translatum UBE Heads` |
 
-Moving NPCs' heads to UBE is the next part (the plan is in [corpus_renovatum_ube_scope.md](corpus_renovatum_ube_scope.md)). Until its race, head part and tint steps are built here, Corpus Renovatum's experimental `--target ube` converts the heads.
+The plan for the heads is in [corpus_renovatum_ube_scope.md](corpus_renovatum_ube_scope.md).
 
 ## Presets
 
@@ -46,6 +47,22 @@ corpus-omnia-cli translatum presets --mo2 "D:\SkyrimSE-MO2" --accept-personal-us
 - **Not carried.** OBody's nipple and genital randomizing (CBBE only in OBody) and its built-in ORefit values (made for CBBE and UNP) don't apply to UBE bodies, converted presets or not.
 
 `corpus-omnia-cli ube-presets` is another name for this step.
+
+## Heads (experimental)
+
+`corpus-omnia-cli translatum heads` moves women's heads built on High Poly Head to **UBE 2.0's head**, and their NPCs to **UBE's races**, into its own mod, *Corpus Translatum UBE Heads*. It isn't in the window yet, and **its output is for checking, not for playing**: the NPCs' face tints (makeup, brows, war paint) aren't redrawn for UBE's UV layout yet, so they sit in the wrong places.
+
+```powershell
+corpus-omnia-cli translatum heads --mo2 "D:\SkyrimSE-MO2" --only "AI Overhaul" --dry-run --accept-personal-use   # what would move
+corpus-omnia-cli translatum heads --mo2 "D:\SkyrimSE-MO2" --physics --vanilla --accept-personal-use
+```
+
+- **Needs** UBE 2.0 (`UBE_AllRace.esp` and its head and mouth meshes) and UBE's body built in BodySlide; with `--physics`, [Predator]'s UBE files.
+- **The heads** are converted by Corpus Renovatum's code, as it converts to HPH+: each NPC's face is carried onto UBE's head, which keeps UBE's UVs, skin textures, skinning and neck edge, and UBE's mouth replaces the NPC's. `--vanilla` takes NPCs on the game's own female head too; `--physics` gives every UBE head [Predator]'s UBE physics. `--only`, `--dry-run`, `--full`, `--deepfit`, `--exclude` and `--workers` work as in Corpus Renovatum.
+- **The NPCs** move to UBE's race for theirs: NordRace to 00UBE_NordRace, NordRaceVampire to 00UBE_NordRaceVampire, and so on for Bretons, Imperials, Redguards, the three elves and Orcs. An override plugin per plugin that owns their records, "UBE NPCs - <plugin>.esp", sets the race, replaces the face and mouth head parts with UBE's, and takes out the NPC's own skin, so she wears her UBE race's skin and body. Eyes, brows, lashes, hair, scars, name, skin tone, height and weight stay hers.
+- **Who moves:** every adult woman on an HPH (or, with `--vanilla`, vanilla) head whose race has a UBE twin. Khajiit, Argonians, elders, custom races, children, NPCs whose looks come from a template and NPCs already on UBE stay as they are; the report gives each one's reason.
+- **Clothes** then come from the UBE variants of your armour mods; an armour without one is drawn as the game decides. Race Compatibility SKSE keeps race-checked dialogue and quests working for UBE's races; a mod that checks for one race form directly may treat these NPCs differently.
+- **Load order.** Enable the mod below Corpus Renovatum's output, and its "UBE NPCs - …" plugins after every other plugin, Corpus Renovatum's "HPHP Female Heads - …" included. Corpus Renovatum never reads this mod's heads, and this step never reads Renovatum's: both start from the original heads, so either can run with the other's output enabled. PGPatcher's output must be off while it runs, as for Corpus Renovatum.
 
 ## Personal use only: don't redistribute the output
 
