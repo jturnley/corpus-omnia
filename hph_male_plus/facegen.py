@@ -296,6 +296,7 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None, hair_ch
     _, headparts, heads, hst = _tool()
     layouts = layouts or {}
     plan = Plan(info)
+    unsexed = set()     # heads on a layout whose face head part has no sex flag (UBE's): their NPC must be a man
     for k, r in info.items():
         if "error" in r:
             _skip(plan, k, "error", r["error"])
@@ -303,7 +304,7 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None, hair_ch
             _skip(plan, k, SKIP_NOT_HPH)
         elif r.get("kind") in layouts:
             L = layouts[r["kind"]]
-            if r["head"].lower() in L["female"] or r["head"].lower() not in L["male"]:
+            if r["head"].lower() in L["female"] or r["head"].lower() not in L["male"] | L.get("either", set()):
                 _skip(plan, k, SKIP_WOMAN_LAYOUT, r["kind"])
             elif r.get("gap", 0) > heads.CotrFit.MAX_HEAD_GAP:
                 _skip(plan, k, SKIP_GAP, f"{r['kind']}: {r['gap']:.2f} units")
@@ -311,12 +312,17 @@ def plan_heads(g, info, recs, m_head, hp_topology_matches, layouts=None, hair_ch
                 _skip(plan, k, SKIP_BONES, ", ".join(r["odd_bones"][:3]))
             elif not _smp_blocks(plan, k, r, hair_check):
                 plan.action[k], plan.cotr[k] = True, r["kind"]
+                if r["head"].lower() in L.get("either", ()):
+                    unsexed.add(k)
         elif r.get("kind") == KIND_VANILLA:
             _skip(plan, k, SKIP_VANILLA)             # plan_vanilla decides these
         elif r["odd_bones"]:
             _skip(plan, k, SKIP_BONES, ", ".join(r["odd_bones"][:3]))
         elif not _smp_blocks(plan, k, r, hair_check):
             plan.action[k] = True
+    for k in hst.wrong_sex_heads(g, [k for k in unsexed if plan.action.get(k)], False):
+        _skip(plan, k, SKIP_WOMAN_LAYOUT, info[k]["kind"])
+        plan.hair.pop(k, None)
     kids, orphans = hst.child_heads(g, info, {k: v for k, v in plan.action.items() if v})
     for k, why in kids.items():
         _skip(plan, k, SKIP_CHILD, why)
@@ -721,7 +727,8 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
         settings = incremental.digest(
             incremental.code_fingerprint(), use_smp, incremental.npz_digest(npz), incremental.file_digest(head_nif),
             incremental.npz_digest(smp_npz), incremental.file_digest(vanilla_nif),
-            sorted((n, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"]))
+            sorted((n, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"]),
+                    sorted(v.get("either", ())))
                    for n, v in layouts.items()))
         reuse = incremental.Reuse(out, "men", settings, enabled=not full, write=not dry_run)
         init = (pyn_dir, str(npz), str(head_nif), str(smp_npz) if smp_npz else None,

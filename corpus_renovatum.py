@@ -60,14 +60,18 @@ NPC_PLUGIN_PREFIX = "HPHP Female Heads - "
 W = {}
 
 
-def _init(pynifly_dir, predator, hphp_nif, vanilla_nif=None, cotr=()):
+def _init(pynifly_dir, predator, hphp_nif, vanilla_nif=None, cotr=(), ube=None):
     heads.load_pynifly(pynifly_dir)
     W["hph"] = heads.load_predator(predator)
+    # UBE's head with [Predator]'s own physics for it (ube_reference): such heads get those weights vertex for vertex
+    W["ube"] = heads.load_predator(ube, heads.UBE_XML_REL, name=UBE_KIND) if ube else None
     W["hp"] = heads.HPHPlus(hphp_nif, W["hph"]) if hphp_nif else None
     W["topos"] = [W["hph"]] + ([W["hp"].topology] if W["hp"] else [])
     W["vfit"] = heads.VanillaFit(vanilla_nif, W["hp"]) if vanilla_nif and W["hp"] else None
     if W["vfit"]:
         W["topos"].append(W["vfit"].topology)
+    if W["ube"]:
+        W["topos"].append(W["ube"])
     # other head layouts (COtR and the like) that take SMP weights on their own mesh
     W["cotr"] = []
     for name, base in cotr:
@@ -93,10 +97,14 @@ def _classify(item):
              "smp": heads.smp_strings(nif), "uv": "", "odd_bones": [], "tex": {}}
         if head is not None:
             r.update(head=head.name, kind=topo.name, uv=f"{topo.uv_diff(head):.4f}",
-                     odd_bones=sorted(set(head.bone_names) - set(W["hph"].bones)),
+                     odd_bones=sorted(set(head.bone_names) - set((topo if topo is W["ube"] else W["hph"]).bones)),
                      tex=head_textures(nif, head))
             if getattr(topo, "fit", None):
                 r["gap"] = topo.fit.head_gap(head)
+        else:   # on a layout too unlike HPH for [Predator]'s weights (an anime head such as Erin's)?
+            _, far = heads.find_head(nif, [f.topology for f in W["cotr"] if not f.ok])
+            if far is not None:
+                r["unfit"] = far.name
         return r
     except Exception as e:
         return {"key": key, "error": f"{type(e).__name__}: {e}", "shapes": []}
@@ -312,6 +320,27 @@ def check_clean(g, out_names=()):
     raise GeneratedOutputEnabled("\n\n".join(lines))
 
 
+UBE_KIND = "UBE"            # the report's kind for heads on UBE 2.0's head, given [Predator]'s physics for UBE
+UBE_HAIR_DIR = os.path.join(os.path.dirname(heads.UBE_XML_REL), "Hair")   # merged configs: UBE_Head_SMP.xml + a hair's
+UBE_BONES = {"Upper Lip Center", "Bottom Lip Center", "Throat Center 1"}  # some of [Predator]'s, to know its copy by
+
+
+def ube_reference(g):
+    """(UBE's head with [Predator]'s physics, UBE_Head_SMP.xml) when both are in the load order, else (None, why not,
+    or None when UBE isn't installed at all). [Predator] ships its own copy of UBE's head mesh, with the lip, cheek,
+    nose and throat bones it simulates; UBE 2.0's own copy has none, so the one that wins decides."""
+    nif = g.find(heads.UBE_REF_REL)
+    if nif is None:
+        return None, None
+    xml = g.find(heads.UBE_XML_REL)
+    s = heads.pynifly.NifFile(str(nif)).shapes[0]
+    if xml is None or not UBE_BONES <= set(s.bone_names):
+        return None, tr("UBE's head has no physics of [Predator]'s in your load order ({path} or {config} is "
+                        "missing, or another mod's copy of the head wins over [Predator]'s), so UBE heads get "
+                        "physics fitted from HPH's instead.").format(path=heads.UBE_REF_REL, config=heads.UBE_XML_REL)
+    return (nif, xml), None
+
+
 HPH = ("High Poly Head SE 1.4", "https://drive.google.com/drive/folders/1V_jcYzwTiKnSv8Dbv-7Z0hh9SWbkn6Bi")
 HPH_FEMALE_REL = r"meshes\KL\High Poly Head\FemaleHead.nif"
 HPH_FEMALE_VERTS = 3832
@@ -412,17 +441,23 @@ def main(argv=None):
         vanilla_nif.parent.mkdir(parents=True)
         vanilla_nif.write_bytes(raw)
 
-    cotr = {} if a.no_cotr or a.mode == "hphp" else find_cotr_layouts(g, stage, predator, hphp_nif)
+    ube, why = ube_reference(g) if a.mode != "hphp" else (None, None)
+    if why:
+        print(why)
+    ube_verts = (len(heads.pynifly.NifFile(str(ube[0])).shapes[0].verts),) if ube else ()
+    cotr = {} if a.no_cotr or a.mode == "hphp" else find_cotr_layouts(g, stage, predator, hphp_nif,
+                                                                      known_extra=ube_verts)
 
     # What every head is built with; when any of it changes, every head is redone.
     settings = incremental.digest(
         incremental.code_fingerprint(), a.mode, incremental.file_digest(predator), incremental.file_digest(hphp_nif),
-        incremental.file_digest(vanilla_nif),
-        sorted((k, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"])) for k, v in cotr.items()))
+        incremental.file_digest(vanilla_nif), [incremental.file_digest(p) for p in ube or ()],
+        sorted((k, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"]),
+                sorted(v.get("either", ()))) for k, v in cotr.items()))
     reuse = incremental.Reuse(out, "women", settings, enabled=not a.full, write=not a.dry_run)
     try:
         run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif, cotr,
-            stamps=stamps, reuse=reuse)
+            stamps=stamps, reuse=reuse, ube=ube)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
         if before is not None:
@@ -504,12 +539,36 @@ def child_heads(g, info, action):
     return kids, orphans
 
 
+def part_sex_of(rec):
+    """"female", "male" or "either" for a head part record (headparts): which sex its flags give it. One flagged
+    neither (or both) can be on anyone's head."""
+    if rec["female"] != rec.get("male", not rec["female"]):
+        return "female" if rec["female"] else "male"
+    return "either"
+
+
+def wrong_sex_heads(g, keys, female):
+    """{FaceGen key: reason} for the heads among `keys` whose NPC's winning record isn't a woman (`female` True)
+    or a man (False). For heads whose face head part has no sex flag, the NPC is what says whose head it is. A
+    head with no NPC record behind it is left to child_heads, which takes those back as orphans."""
+    want = {k: _facegen_npc(k) for k in keys}
+    win = npcs.load_winners(g.plugins, {n for n in want.values() if n})
+    out = {}
+    for k, npc in want.items():
+        if npc in win and npcs.decode(win[npc])[1]["female"] != female:
+            out[k] = "the NPC isn't female" if female else "the NPC isn't male"
+    return out
+
+
 def find_cotr_layouts(g, stage, predator, hphp_nif, sex="female", known_extra=(), announce=True):
     """Head layouts other than HPH, HPH+ and vanilla that `sex`'s face head parts use (COtR,
     COtR HQ and the like), read from each head part's expression TRI. Returns
-    {layout name: {"base": .npz path, "female": {edid}, "male": {edid}}}; the base is the
-    first `sex` head part's TRI of that layout. `known_extra`: more vertex counts that aren't
-    other layouts (HPH male's, for the men's side). `sex` is an English key."""
+    {layout name: {"base": .npz path, "female": {edid}, "male": {edid}, "either": {edid}}}; the
+    base is the first `sex` head part's TRI of that layout. A head part flagged neither male
+    nor female (UBE's head) goes in "either": its NPC's own sex says whose head it is (see
+    wrong_sex_heads), and it can give a layout its base for either side. `known_extra`: more
+    vertex counts that aren't other layouts (HPH male's, for the men's side). `sex` is an
+    English key."""
     recs = headparts.load_head_parts(g.plugins)
     known = set(known_extra)
     for rel in (heads.PREDATOR_REF_REL, heads.HPHP_NIF_REL):
@@ -542,9 +601,11 @@ def find_cotr_layouts(g, stage, predator, hphp_nif, sex="female", known_extra=()
             continue
         n, h, t = sig
         name = f"layout {n}"
-        L = layouts.setdefault((n, h), {"name": name, "female": set(), "male": set(), "base": None})
-        L["female" if r["female"] else "male"].add(edid)
-        if r["female"] == (sex == "female") and L["base"] is None:
+        L = layouts.setdefault((n, h), {"name": name, "female": set(), "male": set(), "either": set(),
+                                        "base": None})
+        part_sex = part_sex_of(r)
+        L[part_sex].add(edid)
+        if part_sex in (sex, "either") and L["base"] is None:
             L["base"] = stage / "cotr" / f"{name.replace(' ', '_')}_{len(layouts)}.npz"
             np.savez(L["base"], verts=t.verts, faces=t.faces)
     out = {}
@@ -552,7 +613,7 @@ def find_cotr_layouts(g, stage, predator, hphp_nif, sex="female", known_extra=()
         if L["base"] is None:          # none of `sex`'s head parts use it: no base to fit from
             continue
         nm = L["name"] if L["name"] not in out else f"{L['name']}b"
-        out[nm] = {"base": str(L["base"]), "female": L["female"], "male": L["male"]}
+        out[nm] = {"base": str(L["base"]), "female": L["female"], "male": L["male"], "either": L["either"]}
     if out and announce:
         print(trn("Found {n} other head mesh with female head parts (such as COtR); those heads get physics on their "
                   "own mesh.", "Found {n} other head meshes with female head parts (such as COtR); those heads get "
@@ -561,14 +622,15 @@ def find_cotr_layouts(g, stage, predator, hphp_nif, sex="female", known_extra=()
 
 
 def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif=None, cotr=None,
-        stamps=None, reuse=None):
+        stamps=None, reuse=None, ube=None):
     """`reuse` (incremental.Reuse) keeps last run's classification and heads where their inputs are unchanged;
-    `stamps` are the FaceGen files' incremental stamps."""
+    `stamps` are the FaceGen files' incremental stamps. `ube`: (UBE's head with [Predator]'s physics, its config),
+    from ube_reference."""
     heads_mode = a.mode != "smp"
     cotr = cotr or {}
     stamps = stamps or {}
     init = (pyn_dir, str(predator), str(hphp_nif) if hphp_nif else None, str(vanilla_nif) if vanilla_nif else None,
-            tuple((k, v["base"]) for k, v in cotr.items()))
+            tuple((k, v["base"]) for k, v in cotr.items()), str(ube[0]) if ube else None)
     with ProcessPoolExecutor(a.workers, initializer=_init, initargs=init) as ex:
         tick = progress.Ticker(len(source), progress.checked_line)
         info, todo = {}, []
@@ -588,16 +650,23 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
 
         _init(*init)   # for the main process
         our_xml = W["hph"].smp_string
+        ube_xml_src = ube[1] if ube else None
+
+        def head_xml(r):
+            """(the SMP config pointer head `r` gets, the config's source file): UBE_Head_SMP.xml for a head on UBE's
+            head, HP_Head.xml for the rest."""
+            return (heads.UBE_XML_REL, ube_xml_src) if r.get("kind") == UBE_KIND else (our_xml, xml_src)
         action, reason = {}, {}
         vanilla = set()         # FaceGen keys converted from the vanilla head
 
         hair, hair_checked = {}, {}     # FaceGen key -> its hair's own SMP config; (config, smp) -> (problem, shapes)
         head_names = set()              # every name a head shape can have here: HP_Head.xml lists them as shapes
 
-        def check_hair(rel, smp):
+        def check_hair(rel, smp, src):
             """(None, the shapes it configures) when a hair's SMP config can be kept: on its own (`smp` False), or in
-            one file with HP_Head.xml. Else (why not, ())."""
-            if (rel.lower(), smp) not in hair_checked:
+            one file with the head's config `src` (HP_Head.xml or UBE_Head_SMP.xml). Else (why not, ())."""
+            key = (rel.lower(), smp, str(src) if smp else None)
+            if key not in hair_checked:
                 data = _read_any(g, rel)
                 if not head_names:
                     head_names.update(e.lower() for e, h in headparts.load_head_parts(g.plugins).items()
@@ -608,18 +677,18 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                         raise ValueError(f"{rel} isn't in the load order")
                     if not smp:
                         shapes = smpxml.namespace_hair(data.decode("utf-8-sig"), hair_prefix(rel), rel)[1]
-                    elif xml_src is None:
+                    elif src is None:
                         raise ValueError("[Predator] isn't installed to merge it with")
                     else:
-                        shapes = smpxml.check_hair(xml_src, data, hair_prefix(rel), rel)
+                        shapes = smpxml.check_hair(src, data, hair_prefix(rel), rel)
                     clash = sorted({x.lower() for x in shapes} & head_names)
                     if clash:
                         raise ValueError(f"it configures a head shape, {clash[0]}")
                     got = (None, shapes)
                 except (ValueError, UnicodeDecodeError) as e:
                     got = (f"already has another SMP config: {rel} ({e})", ())
-                hair_checked[rel.lower(), smp] = got
-            return hair_checked[rel.lower(), smp]
+                hair_checked[key] = got
+            return hair_checked[key]
 
         def smp_ok(k, r, smp=True):
             """Why head `r` can't get HP_Head SMP (`smp`) or be converted without it, or None. A head whose hair has
@@ -627,12 +696,13 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             head, so with `smp` it gets one file with both (see smpxml.merge_hair), noted in `hair`."""
             if r["odd_bones"]:
                 return f"head skinned to other bones: {r['odd_bones'][:3]}"
-            other = [x for x in r["smp"] if x.lower() != our_xml.lower()]
+            mine, src = head_xml(r)
+            other = [x for x in r["smp"] if x.lower() != mine.lower()]
             if len(other) > 1:
                 return f"already has more than one other SMP config: {other[0]}"
             hair.pop(k, None)
             if other:
-                why, _ = check_hair(other[0], smp)
+                why, _ = check_hair(other[0], smp, src)
                 if why:
                     return why
                 if smp:
@@ -643,25 +713,38 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             why = smp_ok(k, r, True)
             if why:
                 action[k], reason[k] = None, why
-            elif our_xml.lower() in (s.lower() for s in r["smp"]) and k not in hair:
-                action[k], reason[k] = None, "already has HP_Head SMP"
+            elif head_xml(r)[0].lower() in (s.lower() for s in r["smp"]) and k not in hair:
+                action[k], reason[k] = None, ("already has UBE_Head SMP" if r.get("kind") == UBE_KIND
+                                              else "already has HP_Head SMP")
             else:
                 action[k] = "smp"
 
+        unsexed = set()     # heads on a layout whose face head part has no sex flag: their NPC must be a woman
         for k, r in info.items():
             if "error" in r:
                 action[k], reason[k] = None, r["error"]
+            elif not r["head"] and r.get("unfit"):
+                action[k], reason[k] = None, (f"{r['unfit']} head: its shape is too unlike HPH's for "
+                                              f"[Predator]'s physics")
             elif not r["head"]:
                 action[k], reason[k] = None, "no HPH/HPH+ head"
+            elif r["kind"] == UBE_KIND:
+                if a.mode == "hphp":
+                    action[k], reason[k] = None, "UBE head: it gets physics on its own mesh (smp and both modes)"
+                else:
+                    smp_action(k, r)    # [Predator]'s UBE weights on its own mesh; never converted to HPH+
+                    unsexed.add(k)      # UBE's head parts have no sex flag
             elif r["kind"] in cotr:
                 L = cotr[r["kind"]]
-                if r["head"].lower() in L["male"] or r["head"].lower() not in L["female"]:
+                if r["head"].lower() in L["male"] or r["head"].lower() not in L["female"] | L.get("either", set()):
                     action[k], reason[k] = None, f"{r['kind']} head: a man's head (the men's side gives it physics)"
                 elif r.get("gap", 0) > heads.CotrFit.MAX_HEAD_GAP:
                     action[k], reason[k] = None, (f"{r['kind']} head: {r['gap']:.2f} units from the base it was "
                                                   f"fitted on (a child head, or another frame)")
                 else:
                     smp_action(k, r)    # SMP on its own mesh; never converted to HPH+
+                    if r["head"].lower() in L.get("either", ()):
+                        unsexed.add(k)
             elif r["kind"] == "vanilla":
                 action[k], reason[k] = None, smp_ok(k, r, a.mode == "both")
                 if not action[k] and not reason[k]:
@@ -685,6 +768,9 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                     action[k] = "hphp+smp"
             else:
                 action[k] = "hphp"
+
+        for k, why in wrong_sex_heads(g, [k for k in unsexed if action.get(k)], True).items():
+            action[k], reason[k] = None, f"{info[k]['kind']} head: {why} (the men's side gives it physics)"
 
         # ---- never touch a child's head, in any mode or layout
         kids, orphans = child_heads(g, info, action)
@@ -722,7 +808,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             tasks = [(k, action[k], str(source[k]), str(out / k),
                       van[k]["base"] if k in van else base.get(info[k]["head"].lower()),
                       {"rename": van[k]["rename"], "conform": van[k]["conform"]} if k in van else None,
-                      merged_pointer(hair[k]) if k in hair else None,
+                      merged_pointer(hair[k], UBE_HAIR_DIR if info[k].get("kind") == UBE_KIND else HAIR_DIR)
+                      if k in hair else None,
                       fixes[k]["textures"] or None if k in fixes else None)
                      for k in pending]
             # a head made from the same inputs last run is put back instead of being converted again
@@ -783,15 +870,17 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     if heads_mode and not a.dry_run and converted:
         print(tr("Switching the converted heads' head parts to HPH+…"))
         say(write_head_parts(g, out, converted, groups, hp_recs, W["hp"]))
-    smp_names = sorted({van[k]["rename"] if k in van else info[k]["head"] for k, v in action.items()
-                        if v in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok"})
+    physics = {k for k, v in action.items() if v in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok"}
+    ube_keys = {k for k in physics if info[k].get("kind") == UBE_KIND}
+    smp_names = sorted({van[k]["rename"] if k in van else info[k]["head"] for k in physics - ube_keys})
+    ube_names = sorted({info[k]["head"] for k in ube_keys})
     if van:
         done = [k for k in van if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
         say(write_npc_plugins(g, out, van, done, results, a.dry_run))
+    deepfit, why = deepfit_wanted(g, a.deepfit) if (smp_names or ube_names) and not a.dry_run else (False, None)
     if smp_names and not a.dry_run:
         dst = out / heads.XML_REL
         dst.parent.mkdir(parents=True, exist_ok=True)
-        deepfit, why = deepfit_wanted(g, a.deepfit)
         added, handed, guarded = smpxml.patch(xml_src, dst, smp_names, deepfit=deepfit)
         print(trn("HP_Head.xml: {n} head shape name was added for physics.",
                   "HP_Head.xml: {n} head shape names were added for physics.", len(added)).format(n=len(added)))
@@ -802,8 +891,19 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         if handed:
             print(tr("HP_Head.xml: {count} mouth bones are moved by DeepFit, not by physics ({bones}).").format(
                 count=len(handed), bones=", ".join(handed)))
-        say(write_merged_configs(g, out, dst, hair, {k for k, v in action.items() if v in ("smp", "hphp+smp")},
-                                 results))
+        say(write_merged_configs(g, out, dst, {k: v for k, v in hair.items() if k not in ube_keys},
+                                 physics - ube_keys, results))
+    if ube_names and not a.dry_run:
+        dst = out / heads.UBE_XML_REL
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        added, handed, _ = smpxml.patch(ube[1], dst, ube_names, deepfit=deepfit, template=heads.UBE_SHAPE)
+        print(trn("UBE_Head_SMP.xml: {n} UBE head gets [Predator]'s physics for UBE; {added} head shape name was "
+                  "added.", "UBE_Head_SMP.xml: {n} UBE heads get [Predator]'s physics for UBE; {added} head shape "
+                  "names were added.", len(ube_keys)).format(n=len(ube_keys), added=len(added)))
+        if why and not smp_names:
+            print(why)
+        say(write_merged_configs(g, out, dst, {k: v for k, v in hair.items() if k in ube_keys}, ube_keys, results,
+                                 UBE_HAIR_DIR))
 
     # ---- report
     rows = []

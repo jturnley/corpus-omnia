@@ -38,11 +38,13 @@ class _G:
         return raw.decode("utf-8") if raw is not None else ""
 
 
-def _fake_tool(kids=(), orphans=()):
+def _fake_tool(kids=(), orphans=(), women=()):
     headparts = types.SimpleNamespace(mesh_path=_mesh_path)
+    heads = types.SimpleNamespace(CotrFit=types.SimpleNamespace(MAX_HEAD_GAP=3.0))
     hst = types.SimpleNamespace(child_heads=lambda g, info, action: (
-        {k: "child" for k in kids if k in action}, {k: "orphan" for k in orphans if k in action}))
-    return lambda: (None, headparts, None, hst)
+        {k: "child" for k in kids if k in action}, {k: "orphan" for k in orphans if k in action}),
+        wrong_sex_heads=lambda g, keys, female: {k: "not male" for k in keys if (k in women) != female})
+    return lambda: (None, headparts, heads, hst)
 
 
 def _rec(model, tri, chargen, plugin="High Poly Head.esm"):
@@ -95,6 +97,53 @@ def test_orphans_dont_block_but_children_do():
     assert plan.action["a.nif"] is True and plan.reason["o.nif"] == facegen.SKIP_ORPHAN
     plan = _plan(info, kids=["o.nif"])
     assert plan.reason["o.nif"] == facegen.SKIP_CHILD and plan.reason["a.nif"] == facegen.SKIP_GROUP
+
+
+def _layout_plan(info, layouts, **fake):
+    old = facegen._tool
+    facegen._tool = _fake_tool(**fake)
+    try:
+        return facegen.plan_heads(_G(), info, RECS, M_HEAD, lambda s: None, layouts=layouts)
+    finally:
+        facegen._tool = old
+
+
+def test_a_head_part_with_no_sex_flag_goes_by_its_npc():
+    # UBE's head part is flagged neither male nor female: the NPC says whose head it is
+    layouts = {"layout 11498": {"female": set(), "male": set(), "either": {"00ube_femalehead"}}}
+    info = {"m.nif": _info("00UBE_FemaleHead", kind="layout 11498"),
+            "w.nif": _info("00UBE_FemaleHead", kind="layout 11498")}
+    plan = _layout_plan(info, layouts, women=["w.nif"])
+    assert plan.action["m.nif"] is True and plan.cotr == {"m.nif": "layout 11498"}
+    assert plan.reason["w.nif"] == facegen.SKIP_WOMAN_LAYOUT
+    # a layout without the "either" set (an older caller) still leaves a part it doesn't know alone
+    plan = _layout_plan(info, {"layout 11498": {"female": set(), "male": set()}})
+    assert plan.reason["m.nif"] == facegen.SKIP_WOMAN_LAYOUT
+
+
+def test_head_part_sex_from_its_flags():
+    import corpus_renovatum as cr
+    assert cr.part_sex_of({"female": True, "male": False}) == "female"
+    assert cr.part_sex_of({"female": False, "male": True}) == "male"
+    assert cr.part_sex_of({"female": False, "male": False}) == "either"
+    assert cr.part_sex_of({"female": True, "male": True}) == "either"
+    assert cr.part_sex_of({"female": False}) == "male"         # a record read before "male" was kept
+
+
+def test_wrong_sex_heads_reads_the_npcs_winning_record():
+    import corpus_renovatum as cr
+    old = cr.npcs.load_winners, cr.npcs.decode
+    rec = {("psyna.esp", 0x806): "w", ("ube.esp", 0x900): "m"}
+    cr.npcs.load_winners = lambda plugins, wanted: {n: rec[n] for n in wanted if n in rec}
+    cr.npcs.decode = lambda w: (b"", {"female": w == "w"})
+    try:
+        keys = [r"meshes\actors\character\facegendata\facegeom\Psyna.esp\00000806.nif",
+                r"meshes\actors\character\facegendata\facegeom\UBE.esp\00000900.nif",
+                r"meshes\actors\character\facegendata\facegeom\Gone.esp\00000800.nif"]
+        assert cr.wrong_sex_heads(_G(), keys, True) == {keys[1]: "the NPC isn't female"}
+        assert cr.wrong_sex_heads(_G(), keys, False) == {keys[0]: "the NPC isn't male"}
+    finally:
+        cr.npcs.load_winners, cr.npcs.decode = old
 
 
 def test_a_head_using_another_shape_name_blocks():
