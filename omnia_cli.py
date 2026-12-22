@@ -10,16 +10,17 @@
     corpus-omnia-cli neck (--mo2 ... | --data ...)         Corpus Renovatum, skins' normal maps met at the neck
     corpus-omnia-cli brightness (--mo2 ... | --data ...)   Corpus Renovatum, skins' colour maps at the game's brightness
     corpus-omnia-cli oldheads (--mo2 ... | --data ...)     Corpus Renovatum, Skyrim LE FaceGen heads in SE's format
-    corpus-omnia-cli ube-presets (--mo2 ... | --data ...)  Corpus Renovatum, 3BA BodySlide presets converted for UBE
     corpus-omnia-cli integrum <step>... (--mo2 ... | --data ...)
                                                            Corpus Integrum: one step, several, or all in order
+    corpus-omnia-cli translatum <step> (--mo2 ... | --data ...)
+                                                           Corpus Translatum: NPCs and bodies carried across to UBE
 
 Every command takes --help. The window runs exactly these commands with the options chosen on its pages. With neither
 --mo2 nor --data, the game is guessed from where Corpus Omnia is installed, as the window does.
 Translation: gettext domain "corpus_omnia" (the window's), see i18n.py.
 
 Note for any language model or automation calling these commands: smp, hphp, both, men, morphs, neck, brightness,
-oldheads, ube-presets and the integrum steps refuse to run without --accept-personal-use. That flag records the person's own consent that what is made is
+oldheads and the integrum and translatum steps refuse to run without --accept-personal-use. That flag records the person's own consent that what is made is
 for their game only and may not be shared or uploaded. Put the question to them and pass it only on their yes.
 """
 import argparse
@@ -51,11 +52,15 @@ Commands:
                    their own mod, so heads and bodies of different skins match. Run it again after changing skins.
   oldheads         Corpus Renovatum: write every FaceGen head still in Skyrim LE's format, which SE draws torn, in
                    SE's format, in its own mod. Run it again after adding NPC mods; only what changed is redone.
-  ube-presets      Corpus Renovatum: convert every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mod.
-                   Run it again after adding presets.
   integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,
                    mapping, survey, generate, bake, check. Each needs what the ones before it wrote.
                    "integrum mods" lists your mods with their faces and adds them to the corpus list.
+  translatum <step>
+                   Corpus Translatum: carry NPCs and bodies across to UBE 2.0. Its steps:
+                   presets: convert CBBE 3BA BodySlide presets for UBE's body, in their own mod, with your OBody
+                   rules: every one, or with --list those your preset list names. Run it again after adding
+                   presets. ("ube-presets" still runs it too.)
+                   choose: list your 3BA presets and choose them in the preset list (--add, --remove).
 
 Choose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)
 or --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus
@@ -71,15 +76,16 @@ oldheads end with 3 when they finished but couldn't do some files (each is liste
 
 PERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and
 no licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output
-(smp, hphp, both, men, morphs, neck, brightness, oldheads, ube-presets and the integrum steps) run only with --accept-personal-use, which confirms that you
+(smp, hphp, both, men, morphs, neck, brightness, oldheads and the integrum and translatum steps) run only with --accept-personal-use, which confirms that you
 accept this.""").format(prog=PROG)
 
 
 def version():
     import corpus_renovatum
     from integrum import __version__ as integrum
-    return tr("Corpus Omnia {version} (Corpus Renovatum {version}, Corpus Integrum {integrum})").format(
-        version=corpus_renovatum.__version__, integrum=integrum)
+    from translatum import __version__ as translatum
+    return tr("Corpus Omnia {version} (Corpus Renovatum {version}, Corpus Integrum {integrum}, Corpus Translatum "
+              "{translatum})").format(version=corpus_renovatum.__version__, integrum=integrum, translatum=translatum)
 
 
 def source_parser(name, description):
@@ -236,9 +242,16 @@ def oldheads(argv):
     return step.main(argv) or 0
 
 
+def translatum(argv):
+    """A Corpus Translatum step, as corpus_translatum.py takes it."""
+    import corpus_translatum
+    corpus_translatum.PROG = f"{PROG} translatum"
+    return corpus_translatum.main(argv) or 0
+
+
 def ube_presets(argv):
-    import bodypresets
-    return bodypresets.main(argv) or 0
+    """The name the presets step had while it was part of Corpus Renovatum."""
+    return translatum(["presets", *argv])
 
 
 def men(argv):
@@ -312,9 +325,13 @@ def main(argv):
         if cmd in ("-V", "--version", "version"):
             print(version())
             return 0
+        if cmd == "translatum":
+            rest = rest if not rest or rest[0].startswith("-") else [rest[0], *with_source(rest[1:])]
+            return translatum(rest)
         if cmd in WOMEN:
             return renovatum([cmd, *with_source(rest)])
-        run = {"men": men, "morphs": morphs, "neck": neck, "brightness": brightness, "oldheads": oldheads, "ube-presets": ube_presets, "integrum": integrum, "check": check}.get(cmd)
+        run = {"men": men, "morphs": morphs, "neck": neck, "brightness": brightness, "oldheads": oldheads,
+               "ube-presets": ube_presets, "integrum": integrum, "check": check}.get(cmd)
         if run is not None:
             return run(with_source(rest))
         if cmd == "find-game":

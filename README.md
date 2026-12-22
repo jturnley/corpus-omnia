@@ -1,15 +1,16 @@
 # Corpus Omnia - Universal NPC Overhaul Tool
 
 Corpus Omnia rebuilds the NPC heads of a Skyrim Special Edition load order, so every face uses the same high-poly
-head and looks like it belongs to the same game. It is one app with three tabs:
+head and looks like it belongs to the same game. It is one app with four tabs:
 
 | Tab | What it does | Output mod | Guide |
 |---|---|---|---|
 | **Corpus Omnia** | The overview, with links to the guides, and **Settings**: your game (Mod Organizer 2, Vortex or no mod manager), what's installed, PyNifly and how many worker processes to use. Both tools use these settings. | | this page |
 | **Corpus Renovatum - NPC Remaster Tool** | Converts NPC heads built on High Poly Head to High Poly Head+, carrying each NPC's sculpt over, and adds [Predator]'s HP_Head SMP physics. Builds a male High Poly Head+ on your PC and converts men's heads and the game's own heads to it. Can also make every skin's head and body normal maps meet at the neck, bring every skin's colour maps to the game's brightness, OSkin's packs included, and write FaceGen heads still in Skyrim LE's format, which SE draws torn, in SE's format. Formerly the **HPH SMP Head Tool**. | `Corpus Renovatum Output`, `Corpus Renovatum Neck Seams`, `Corpus Renovatum Skin Brightness`, `Corpus Renovatum Old Heads` | [docs/corpus_renovatum.md](docs/corpus_renovatum.md) |
 | **Corpus Integrum - NPC Style Unifier** | Gives NPCs that no face mod covers a realistic High Poly Head face that is still recognisably them, learned from the face mods you trust, so modded and vanilla NPCs share one style. Formerly **Face Synth**. | `Corpus Integrum Output` | [docs/corpus_integrum.md](docs/corpus_integrum.md) |
+| **Corpus Translatum - UBE Conversion Tool** | Carries bodies and NPCs across from CBBE 3BA and High Poly Head to UBE 2.0. Today it converts the CBBE 3BA BodySlide presets you choose (or all of them) for UBE's body, with your OBody rules, so OBody NG gives UBE NPCs the same bodies; moving NPCs' heads to UBE comes next. | `Corpus Translatum UBE Presets` | [docs/corpus_translatum.md](docs/corpus_translatum.md) |
 
-Both tools read everything through your load order and never change an existing file: each writes its own new mod.
+Every tool reads everything through your load order and never change an existing file: each writes its own new mod.
 
 > **PERSONAL USE ONLY.** Everything Corpus Omnia generates is for use in your own game only. That means its output
 > mods, with the heads, textures, physics files and plugins in them, and Corpus Integrum's corpus, models and mappings.
@@ -17,7 +18,7 @@ Both tools read everything through your load order and never change an existing 
 > Omnia, not by its GNU GPL (which covers the program's code only), and not by running the tool. Don't upload, share or
 > redistribute the output. Share the tool instead, and let others generate their own.
 >
-> To run either tool you accept this yourself: tick **I accept** on the Settings page, or add
+> To run any tool you accept this yourself: tick **I accept** on the Settings page, or add
 > `--accept-personal-use` on the command line. If an AI assistant or coding agent runs Corpus Omnia for you, it must
 > show you this clause and wait for your answer before accepting on your behalf; [AGENTS.md](AGENTS.md) has the rules
 > it should follow.
@@ -49,7 +50,7 @@ which can include plugins.)
 
 ## Your game: Mod Organizer 2, Vortex or no mod manager
 
-Settings offers three ways to read your game. Both tools read the same way, and neither changes your game, your mod
+Settings offers three ways to read your game. All three tools read the same way, and none changes your game, your mod
 manager's folders or any existing file.
 
 - **Mod Organizer 2:** its folder (the one with `ModOrganizer.ini`) and a profile. Each mod is read as MO2 orders it.
@@ -111,9 +112,10 @@ its pages. Every command takes `--help`, and `corpus-omnia-cli --help` lists the
 | `neck` | Corpus Renovatum: makes every skin's head and body normal maps meet at the neck, in their own mod; run it again after changing skins | Output page, **Fix neck seams only** |
 | `brightness` | Corpus Renovatum: brings every skin's head, body and hand colour maps to the game's brightness, in their own mod; run it again after changing skins | Output page, **Match skin brightness only** |
 | `oldheads` | Corpus Renovatum: writes every FaceGen head still in Skyrim LE's format in SE's format, in its own mod; `--dry-run` lists them by mod; run it again after adding NPC mods | Output page, **Convert old-format heads only** |
-| `ube-presets` | Corpus Renovatum: converts every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mod; `--dry-run` counts them; run it again after adding presets | (command line only) |
 | `integrum <step>...` | Corpus Integrum: one step, several (`model mapping`), or `all`, run in order | Corpus Integrum's Steps page |
 | `integrum mods` | List your mods with their faces (`--search`), and add or remove them in the corpus list (`--add`, `--add-matching`, `--remove`; `--sex F` or `M` for one sex's faces only) | Corpus Integrum's Choose mods… |
+| `translatum presets` | Corpus Translatum: converts CBBE 3BA BodySlide presets for UBE 2.0's body, with your OBody rules, in its own mod: every one, or with `--list` those the preset list names; `--dry-run` counts them; run it again after adding presets (`ube-presets` is another name for it) | Corpus Translatum's Presets page |
+| `translatum choose` | List your 3BA presets (`--search`), and add or remove them in the preset list (`--add`, `--add-matching`, `--remove`) | Corpus Translatum's Choose presets… |
 
 Choose the game with `--mo2 FOLDER` (and `--profile NAME` for another profile than the selected one), or with
 `--data FOLDER` for Vortex or no mod manager. With neither, the game is the one Corpus Omnia is installed in (a
@@ -132,7 +134,7 @@ corpus-omnia-cli morphs --mo2 "D:\SkyrimSE-MO2" --accept-personal-use           
 corpus-omnia-cli neck --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                         # after adding or changing a skin
 corpus-omnia-cli brightness --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                   # likewise
 corpus-omnia-cli oldheads --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                     # after adding NPC mods
-corpus-omnia-cli ube-presets --mo2 "D:\SkyrimSE-MO2" --accept-personal-use                  # after adding BodySlide presets
+corpus-omnia-cli translatum presets --mo2 "D:\SkyrimSE-MO2" --accept-personal-use           # after adding BodySlide presets
 corpus-omnia-cli integrum survey --mo2 "D:\SkyrimSE-MO2" --count 20 --accept-personal-use   # Corpus Integrum, one step
 corpus-omnia-cli integrum all --mo2 "D:\SkyrimSE-MO2" --corpus corpus.toml --accept-personal-use # every step, in order
 corpus-omnia-cli both --data "D:\SteamLibrary\steamapps\common\Skyrim Special Edition\Data" --accept-personal-use
@@ -170,15 +172,16 @@ to distribute them is granted or implied (see the notice at the top). PyNifly (`
 
 ## Translations
 
-Everything the app shows goes through gettext, in four domains, each with a template in `locale\`:
+Everything the app shows goes through gettext, in five domains, each with a template in `locale\`:
 
 | Domain | What it covers |
 |---|---|
-| `corpus_omnia` | The window: the Corpus Omnia tab, Settings and both tools' tabs |
+| `corpus_omnia` | The window: the Corpus Omnia tab, Settings and every tool's tab |
 | `corpus_renovatum` | Corpus Renovatum's women's heads and its messages |
 | `hph_male_plus` | Corpus Renovatum's men's heads |
 | `corpus_integrum` | Corpus Integrum's steps and messages |
+| `corpus_translatum` | Corpus Translatum's steps and messages |
 
-`python -I pot_extract.py` rewrites all four templates. To contribute a translation, open a `.pot` in
+`python -I pot_extract.py` rewrites all five templates. To contribute a translation, open a `.pot` in
 [Poedit](https://poedit.net/), save your language as `locale\<language>\LC_MESSAGES\<domain>.po` (Poedit writes the
 `.mo` beside it), and open a pull request with the `.po` files. Without a translation everything reads in English.

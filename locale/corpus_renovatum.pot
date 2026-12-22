@@ -3,94 +3,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: bodypresets.py:384
-msgid "Reading 3BA's and UBE's body sliders…"
-msgstr ""
-
-#: bodypresets.py:440
-msgid "Converts every CBBE 3BA BodySlide preset in the load order for UBE 2.0's body, into its own output mod: each preset \"<name> (UBE)\" for UBE's body slider set. The body's shape carries over; 3BA's posture sliders (hip tilt, knee height) and genital sliders don't. Run it again after adding presets."
-msgstr ""
-
-#: bodypresets.py:445 bodypresets.py:447 bodypresets.py:450 neckseam.py:730 neckseam.py:732 neckseam.py:735 oldheads.py:263 oldheads.py:265 oldheads.py:268 skinbright.py:471 skinbright.py:473 skinbright.py:476
-msgid "FOLDER"
-msgstr ""
-
-#: bodypresets.py:445 corpus_renovatum.py:170 neckseam.py:730 oldheads.py:263 skinbright.py:471
-msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
-msgstr ""
-
-#: bodypresets.py:447 neckseam.py:732 oldheads.py:265 skinbright.py:473
-msgid "The game's Data folder, for Vortex or no mod manager."
-msgstr ""
-
-#: bodypresets.py:449 neckseam.py:734 oldheads.py:267 skinbright.py:475
-msgid "NAME"
-msgstr ""
-
-#: bodypresets.py:449 corpus_renovatum.py:173 neckseam.py:734 oldheads.py:267 skinbright.py:475
-msgid "The MO2 profile. Default: the one selected in MO2."
-msgstr ""
-
-#: bodypresets.py:450
-msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum UBE Presets."
-msgstr ""
-
-#: bodypresets.py:452 oldheads.py:270
-msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with the tool, else Blender's add-on."
-msgstr ""
-
-#: bodypresets.py:454
-msgid "Count the presets that would be converted; nothing is written."
-msgstr ""
-
-#: bodypresets.py:434
-msgid "Converted {n} preset for UBE, in {files} file."
-msgid_plural "Converted {n} presets for UBE, in {files} files."
-msgstr[0] ""
-msgstr[1] ""
-
-#: bodypresets.py:163
-msgid "BodySlide's slider set {file} isn't installed."
-msgstr ""
-
-#: bodypresets.py:177 bodypresets.py:170
-msgid "BodySlide's shape data {file} isn't installed."
-msgstr ""
-
-#: bodypresets.py:181
-msgid "{file} has no shape {shape}."
-msgstr ""
-
-#: bodypresets.py:382
-msgid "{folder} already holds files, but not this step's table, so it isn't this step's mod. Choose an empty folder or the step's own mod; nothing was changed."
-msgstr ""
-
-#: bodypresets.py:408
-msgid "{n} preset would be converted, from {files} file."
-msgid_plural "{n} presets would be converted, from {files} files."
-msgstr[0] ""
-msgstr[1] ""
-
-#: bodypresets.py:429
-msgid "Your OBody rules that name converted presets now name their UBE versions too: {file}"
-msgstr ""
-
-#: bodypresets.py:482 neckseam.py:759 oldheads.py:309 skinbright.py:500
-msgid "Output: {folder}"
-msgstr ""
-
-#: bodypresets.py:490
-msgid "Enable the mod \"{name}\" in MO2 so BodySlide lists its presets."
-msgstr ""
-
-#: bodypresets.py:474 neckseam.py:752 oldheads.py:296 skinbright.py:493
-msgid "This setup couldn't be read: {error}"
-msgstr ""
-
-#: bodypresets.py:322
-msgid "OBody's file {file} couldn't be read, so its rules aren't carried over: {error}"
-msgstr ""
-
 #: corpus_renovatum.py:240
 msgid "DeepFit is installed and fits women's mouths too, so it moves their lips, throat and cheeks."
 msgstr ""
@@ -129,8 +41,16 @@ msgstr ""
 msgid "smp: add [Predator]'s HP_Head SMP physics. hphp: convert the heads to High Poly Head+. both: convert them and add physics."
 msgstr ""
 
+#: corpus_renovatum.py:170 neckseam.py:730 oldheads.py:263 skinbright.py:471
+msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
+msgstr ""
+
 #: corpus_renovatum.py:171
 msgid "The Skyrim Data folder, for Vortex or a game with no mod manager. With Vortex, deploy your mods first: what Vortex has deployed is what is read."
+msgstr ""
+
+#: corpus_renovatum.py:173 neckseam.py:734 oldheads.py:267 skinbright.py:475
+msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
 #: corpus_renovatum.py:178
@@ -513,6 +433,18 @@ msgstr[1] ""
 msgid "Makes every skin's head and body normal maps meet at the neck, so no seam shows there whichever head skin and body skin an NPC wears (OSkin's packs and mixes included). The changed maps go to their own output mod, which must win over the skin mods. Run it again after adding or changing a skin; only what changed is redone."
 msgstr ""
 
+#: neckseam.py:730 neckseam.py:732 neckseam.py:735 oldheads.py:263 oldheads.py:265 oldheads.py:268 skinbright.py:471 skinbright.py:473 skinbright.py:476
+msgid "FOLDER"
+msgstr ""
+
+#: neckseam.py:732 oldheads.py:265 skinbright.py:473
+msgid "The game's Data folder, for Vortex or no mod manager."
+msgstr ""
+
+#: neckseam.py:734 oldheads.py:267 skinbright.py:475
+msgid "NAME"
+msgstr ""
+
 #: neckseam.py:735
 msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Neck Seams."
 msgstr ""
@@ -557,6 +489,10 @@ msgstr[1] ""
 
 #: neckseam.py:720 skinbright.py:460
 msgid "The output takes {size:.1f} GB. Done in {seconds:.0f} s."
+msgstr ""
+
+#: neckseam.py:759 oldheads.py:309 skinbright.py:500
+msgid "Output: {folder}"
 msgstr ""
 
 #: neckseam.py:83
@@ -615,6 +551,10 @@ msgstr ""
 msgid "Couldn't remove {file}, which is in use; the next run tries again."
 msgstr ""
 
+#: neckseam.py:752 oldheads.py:296 skinbright.py:493
+msgid "This setup couldn't be read: {error}"
+msgstr ""
+
 #: neckseam.py:718 oldheads.py:252
 msgid "Couldn't write {file}: {error}"
 msgstr ""
@@ -633,6 +573,10 @@ msgstr ""
 
 #: oldheads.py:268
 msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Old Heads."
+msgstr ""
+
+#: oldheads.py:270
+msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with the tool, else Blender's add-on."
 msgstr ""
 
 #: oldheads.py:272

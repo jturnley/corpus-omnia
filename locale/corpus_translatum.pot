@@ -1,0 +1,210 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: corpus_translatum.py:21
+msgid "Convert every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mod, with your OBody rules carried over. Run it again after adding presets."
+msgstr ""
+
+#: corpus_translatum.py:23
+msgid "List your 3BA presets, or choose in a preset list which ones the presets step converts (presets --list). Makes nothing else."
+msgstr ""
+
+#: corpus_translatum.py:29
+msgid "Steps:"
+msgstr ""
+
+#: corpus_translatum.py:32
+msgid "PERSONAL USE ONLY: what Corpus Translatum makes is derived from other authors' mods and is for your own game. No licence to distribute it is granted or implied. Every step that makes output runs only with --accept-personal-use, which confirms that you accept this."
+msgstr ""
+
+#: corpus_translatum.py:29
+msgid "Usage: {prog} <step> [options]"
+msgstr ""
+
+#: corpus_translatum.py:31
+msgid "\"{prog} <step> --help\" lists a step's options."
+msgstr ""
+
+#: corpus_translatum.py:48
+msgid "{step} isn't a step of Corpus Translatum."
+msgstr ""
+
+#: translatum/presetlist.py:199
+msgid "Lists the CBBE 3BA BodySlide presets in your load order, ticked when the preset list names them, or adds and removes them in the list. \"translatum presets --list\" then converts only those. Makes nothing else, so it needs no --accept-personal-use."
+msgstr ""
+
+#: translatum/presetlist.py:204 translatum/presetlist.py:206 translatum/presets.py:456 translatum/presets.py:458 translatum/presets.py:461
+msgid "FOLDER"
+msgstr ""
+
+#: translatum/presetlist.py:204 translatum/presets.py:456
+msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
+msgstr ""
+
+#: translatum/presetlist.py:206 translatum/presets.py:458
+msgid "The game's Data folder, for Vortex or no mod manager."
+msgstr ""
+
+#: translatum/presetlist.py:208 translatum/presets.py:460
+msgid "NAME"
+msgstr ""
+
+#: translatum/presetlist.py:208 translatum/presets.py:460
+msgid "The MO2 profile. Default: the one selected in MO2."
+msgstr ""
+
+#: translatum/presetlist.py:209 translatum/presets.py:467
+msgid "FILE"
+msgstr ""
+
+#: translatum/presetlist.py:212 translatum/presetlist.py:216
+msgid "TEXT"
+msgstr ""
+
+#: translatum/presetlist.py:212
+msgid "Only list presets whose name or mod contains this text."
+msgstr ""
+
+#: translatum/presetlist.py:214 translatum/presetlist.py:218
+msgid "PRESET"
+msgstr ""
+
+#: translatum/presetlist.py:214
+msgid "Put these presets in the list, by their names as BodySlide shows them."
+msgstr ""
+
+#: translatum/presetlist.py:216
+msgid "Put every 3BA preset whose name or mod contains this text in the list."
+msgstr ""
+
+#: translatum/presetlist.py:218
+msgid "Take these presets out of the list."
+msgstr ""
+
+#: translatum/presetlist.py:99 translatum/presets.py:166
+msgid "BodySlide's slider set {file} isn't installed."
+msgstr ""
+
+#: translatum/presetlist.py:175
+msgid "Saved {file}: {n} preset chosen."
+msgid_plural "Saved {file}: {n} presets chosen."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/presetlist.py:189
+msgid "{shown} of {total} 3BA presets shown; {n} chosen in {file}."
+msgid_plural "{shown} of {total} 3BA presets shown; {n} chosen in {file}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/presetlist.py:192
+msgid "{shown} of {total} 3BA presets shown. No preset list yet: the presets step converts every one. --add makes the list."
+msgstr ""
+
+#: translatum/presetlist.py:209
+msgid "The preset list to show or change. Default: the window's, %LOCALAPPDATA%\\Corpus Omnia\\Corpus Translatum\\presets.toml."
+msgstr ""
+
+#: translatum/presetlist.py:49
+msgid "{file} isn't a valid preset list: {error}"
+msgstr ""
+
+#: translatum/presetlist.py:54
+msgid "{file}: every [[preset]] needs a name."
+msgstr ""
+
+#: translatum/presetlist.py:152 translatum/presets.py:489
+msgid "This setup couldn't be read: {error}"
+msgstr ""
+
+#: translatum/presetlist.py:162
+msgid "{preset} isn't a 3BA preset in your load order; it wasn't added."
+msgstr ""
+
+#: translatum/presetlist.py:170
+msgid "{preset} isn't in the list."
+msgstr ""
+
+#: translatum/presetlist.py:184
+msgid "(+{n} refit)"
+msgstr ""
+
+#: translatum/presetlist.py:188
+msgid "{preset} (not installed)"
+msgstr ""
+
+#: translatum/presets.py:391
+msgid "Reading 3BA's and UBE's body sliders…"
+msgstr ""
+
+#: translatum/presets.py:451
+msgid "Converts every CBBE 3BA BodySlide preset in the load order for UBE 2.0's body, into its own output mod: each preset \"<name> (UBE)\" for UBE's body slider set. The body's shape carries over; 3BA's posture sliders (hip tilt, knee height) and genital sliders don't. Run it again after adding presets."
+msgstr ""
+
+#: translatum/presets.py:461
+msgid "The output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Translatum UBE Presets."
+msgstr ""
+
+#: translatum/presets.py:463
+msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with the tool, else Blender's add-on."
+msgstr ""
+
+#: translatum/presets.py:465
+msgid "Count the presets that would be converted; nothing is written."
+msgstr ""
+
+#: translatum/presets.py:467
+msgid "Convert only the presets a preset list names (and their -Refit presets), as \"translatum choose\" or the window's Choose presets… wrote it. --list alone uses the window's list. Without it, every 3BA preset is converted."
+msgstr ""
+
+#: translatum/presets.py:445
+msgid "Converted {n} preset for UBE, in {files} file."
+msgid_plural "Converted {n} presets for UBE, in {files} files."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/presets.py:180 translatum/presets.py:173
+msgid "BodySlide's shape data {file} isn't installed."
+msgstr ""
+
+#: translatum/presets.py:184
+msgid "{file} has no shape {shape}."
+msgstr ""
+
+#: translatum/presets.py:386
+msgid "{folder} already holds files, but not this step's table, so it isn't this step's mod. Choose an empty folder or the step's own mod; nothing was changed."
+msgstr ""
+
+#: translatum/presets.py:417
+msgid "{n} preset would be converted, from {files} file."
+msgid_plural "{n} presets would be converted, from {files} files."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/presets.py:440
+msgid "Your OBody rules that name converted presets now name their UBE versions too: {file}"
+msgstr ""
+
+#: translatum/presets.py:509
+msgid "Converting the {n} preset {file} names, with its -Refit presets."
+msgid_plural "Converting the {n} presets {file} names, with their -Refit presets."
+msgstr[0] ""
+msgstr[1] ""
+
+#: translatum/presets.py:513
+msgid "Output: {folder}"
+msgstr ""
+
+#: translatum/presets.py:521
+msgid "Enable the mod \"{name}\" in MO2 so BodySlide lists its presets."
+msgstr ""
+
+#: translatum/presets.py:501
+msgid "The preset list {file} doesn't exist. Make it with \"translatum choose --add\" or the window's Choose presets…."
+msgstr ""
+
+#: translatum/presets.py:325
+msgid "OBody's file {file} couldn't be read, so its rules aren't carried over: {error}"
+msgstr ""
