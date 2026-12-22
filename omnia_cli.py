@@ -61,6 +61,8 @@ Commands:
                    rules: every one, or with --list those your preset list names. Run it again after adding
                    presets. ("ube-presets" still runs it too.)
                    choose: list your 3BA presets and choose them in the preset list (--add, --remove).
+                   heads: move women's heads on High Poly Head to UBE 2.0's head and their NPCs to UBE's races, in
+                   their own mod (experimental: face tints aren't redrawn for UBE yet).
 
 Choose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)
 or --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus

@@ -82,8 +82,8 @@ def test_oldheads_needs_the_flag():
         assert rc == 1 and not refused(err), (rc, err)
 
 
-def test_translatum_presets_needs_the_flag():
-    for cmd in (["translatum", "presets"], ["ube-presets"]):       # and the name it had under Corpus Renovatum
+def test_translatum_steps_need_the_flag():
+    for cmd in (["translatum", "presets"], ["ube-presets"], ["translatum", "heads"]):
         with tempfile.TemporaryDirectory() as d:
             rc, _, err = run([*cmd, "--data", d])
             assert rc == 1 and refused(err), (cmd, rc, err)

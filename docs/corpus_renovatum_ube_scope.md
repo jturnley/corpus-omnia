@@ -113,16 +113,23 @@ also means a group of heads sharing a head part doesn't have to convert together
 
 ## Phases
 
-Phases 1 and 2 are built in Corpus Renovatum (`--target ube`). Phases 3 and on belong to Corpus Translatum, the module for
-carrying NPCs and bodies across to UBE (`translatum/`, `corpus-omnia-cli translatum <step>`), and `--target ube` moves
-there with them.
+Phases 1 and 2 were built in Corpus Renovatum. Since phase 3 the UBE heads are Corpus Translatum's heads step
+(`corpus-omnia-cli translatum heads`, `translatum/ubeheads.py`): it runs Renovatum's head conversion with UBE as the
+destination (Renovatum's `main(target="ube")`, no longer a Renovatum option) into its own mod,
+*Corpus Translatum UBE Heads*, which neither tool reads back as a source.
 
 1. **UBE heads that already exist (small). Built 2026-12-21.** Psyna and any UBE follower get physics from [Predator]'s own UBE head
    and `UBE_Head_SMP.xml` instead of the fitted HPH weights. This replaces the branch's current fit for UBE and keeps
    its "no sex flag" fix for other layouts.
-2. **The destination core. Built 2026-12-21** as `--target ube` (command line only; `heads.UBEHead`). `heads.Destination`, UBE head building, mouth swap and textures, tested on a handful of
+2. **The destination core. Built 2026-12-21** (`heads.UBEHead`; then Renovatum's `--target ube`, now Translatum's heads step). `heads.Destination`, UBE head building, mouth swap and textures, tested on a handful of
    NPCs with `--only`. The output NIFs are checked in NifSkope or Outfit Studio, not yet in game.
-3. **Race and head part plugins.** UBE-race overrides for the NPCs, building on `write_npc_plugins`.
+3. **Race and head part plugins. Built 2026-12-21** (`translatum/ubenpcs.py`). Decided: races change, and every
+   eligible woman moves (no choice by mod). Each converted NPC gets an override, one ESL plugin per plugin that owns
+   the winning record ("UBE NPCs - <plugin>.esp"): race set to its `00UBE_` twin (found by editor ID), face and mouth
+   head parts replaced by `00UBE_FemaleHead` and `00UBE_FemaleMouth`, and its own skin (WNAM) taken out so it wears
+   the UBE race's. A head whose NPC can't move (no UBE twin race, not female, template looks, no record) isn't
+   converted. Checked offline on the test load order (Aela: AI Overhaul.esp's record onto `00UBE_NordRace`); not
+   yet in game.
 4. **Tints.** Redraw on UBE's UV layout, built on Integrum's tint code.
 5. **In-game check** with DevBench on a few NPCs: neck seam, eyes, expressions, physics, armour.
 6. **Skin steps.** The Neck seams and Skin brightness steps learn UBE's head and body textures.

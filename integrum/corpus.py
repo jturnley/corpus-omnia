@@ -181,7 +181,7 @@ def hphp_heads(output_dir, mods):
             continue
         with open(path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
-                # a head converted to UBE's head (Corpus Renovatum's --target ube) isn't an HPH+ head
+                # a head converted to UBE's head (Corpus Translatum's heads step) isn't an HPH+ head
                 if row["source"] in mods and row["status"] == "ok" and row[col] == kind \
                         and row.get("target") != "UBE":
                     out[row["source"]].append(Path(output_dir) / row["file"])

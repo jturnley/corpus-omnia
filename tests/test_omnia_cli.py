@@ -36,7 +36,7 @@ def test_unknown_command():
 
 def test_every_command_has_help():
     for cmd in (["smp"], ["hphp"], ["both"], ["men"], ["morphs"], ["neck"], ["brightness"], ["oldheads"],
-                ["ube-presets"], ["translatum", "presets"], ["check"], ["find-game"], ["integrum"],
+                ["ube-presets"], ["translatum", "presets"], ["translatum", "heads"], ["check"], ["find-game"], ["integrum"],
                 ["integrum", "survey"], ["integrum", "bake"]):
         rc, out, _ = run([*cmd, "--help"])
         assert rc == 0 and "usage: corpus-omnia-cli" in out, cmd

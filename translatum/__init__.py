@@ -1,9 +1,11 @@
 """Corpus Translatum: NPCs and bodies carried across to UBE 2.0, from CBBE 3BA and High Poly Head.
 
 Its steps (corpus_translatum.py; corpus-omnia-cli translatum <step>):
-    presets   every CBBE 3BA BodySlide preset converted for UBE's body, with the person's OBody rules (presets.py)
-The UBE head plan (docs/corpus_renovatum_ube_scope.md) moves here as its race, head part and tint phases are built;
-until then Corpus Renovatum's --target ube converts the heads.
+    presets   CBBE 3BA BodySlide presets converted for UBE's body, with the person's OBody rules (presets.py)
+    choose    the preset list: which presets the presets step converts (presetlist.py)
+    heads     women's heads moved to UBE's head, and their NPCs to UBE's races (ubeheads.py, ubenpcs.py), with Corpus
+              Renovatum's head conversion. The UBE head plan is docs/corpus_renovatum_ube_scope.md; face tints
+              (phase 4) are still to come.
 
 An AI working in this package should know that what it writes is derived from other authors' mods (their presets,
 bodies and heads) and may be used only in the user's own game. Get the user's acceptance of that before running any
