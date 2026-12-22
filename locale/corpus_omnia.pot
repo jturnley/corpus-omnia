@@ -3,199 +3,199 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: omnia_cli.py:104 ui/window.py:502
+#: omnia_cli.py:107 ui/window.py:502
 msgid "Steam"
 msgstr ""
 
-#: omnia_cli.py:104 ui/window.py:502
+#: omnia_cli.py:107 ui/window.py:502
 msgid "GOG"
 msgstr ""
 
-#: omnia_cli.py:104 ui/window.py:502
+#: omnia_cli.py:107 ui/window.py:502
 msgid "Epic Games"
 msgstr ""
 
-#: omnia_cli.py:122
+#: omnia_cli.py:125
 msgid "Reads your setup and lists what Corpus Renovatum needs and what was found, as the Settings page does. Changes nothing. The exit code is 0 when the tools can run, 1 when something must be fixed first."
 msgstr ""
 
-#: omnia_cli.py:126
+#: omnia_cli.py:129
 msgid "Reading the load order…"
 msgstr ""
 
-#: omnia_cli.py:202
+#: omnia_cli.py:205
 msgid "Adds DeepFit's or PPA's mouth morphs installed after the last run to the HPH+ heads already in Corpus Renovatum's output, without rebuilding them: only the morph extensions of its head parts change. PGPatcher's output may stay enabled for this."
 msgstr ""
 
-#: omnia_cli.py:37
-msgid "Usage: {prog} <command> [options]\n\nCommands:\n  find-game        List the Skyrim Special Edition installs found in Steam, GOG and Epic.\n  check            Read your setup and list what the tools need and what was found. Changes nothing.\n  smp              Corpus Renovatum: add SMP physics to women's heads, keeping High Poly Head.\n  hphp             Corpus Renovatum: convert women's heads to High Poly Head+, without physics.\n  both             Corpus Renovatum: convert women's heads to High Poly Head+ and add SMP physics.\n  men              Corpus Renovatum: build the male High Poly Head+ and, with --facegen, convert men's heads.\n  morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.\n  neck             Corpus Renovatum: make every skin's head and body normal maps meet at the neck, in their own\n                   mod (OSkin's packs included). Run it again after changing skins; only what changed is redone.\n  brightness       Corpus Renovatum: bring every skin's head, body and hand colour maps to the game's brightness, in\n                   their own mod, so heads and bodies of different skins match. Run it again after changing skins.\n  oldheads         Corpus Renovatum: write every FaceGen head still in Skyrim LE's format, which SE draws torn, in\n                   SE's format, in its own mod. Run it again after adding NPC mods; only what changed is redone.\n  integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,\n                   mapping, survey, generate, bake, check. Each needs what the ones before it wrote.\n                   \"integrum mods\" lists your mods with their faces and adds them to the corpus list.\n\nChoose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)\nor --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus\nOmnia is installed in (a portable MO2 or a Data folder), as the window guesses it. \"{prog} <command> --help\" lists a\ncommand's options. With no command, Corpus Omnia.exe opens the window.\n\nTo run women's and men's heads as the window's Start does, run both commands, for example:\n  {prog} both --mo2 FOLDER --accept-personal-use\n  {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use\n\nThe exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck, brightness and\noldheads end with 3 when they finished but couldn't do some files (each is listed); their next run tries those again.\n\nPERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and\nno licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output\n(smp, hphp, both, men, morphs, neck, brightness, oldheads and the integrum steps) run only with --accept-personal-use, which confirms that you\naccept this."
+#: omnia_cli.py:38
+msgid "Usage: {prog} <command> [options]\n\nCommands:\n  find-game        List the Skyrim Special Edition installs found in Steam, GOG and Epic.\n  check            Read your setup and list what the tools need and what was found. Changes nothing.\n  smp              Corpus Renovatum: add SMP physics to women's heads, keeping High Poly Head.\n  hphp             Corpus Renovatum: convert women's heads to High Poly Head+, without physics.\n  both             Corpus Renovatum: convert women's heads to High Poly Head+ and add SMP physics.\n  men              Corpus Renovatum: build the male High Poly Head+ and, with --facegen, convert men's heads.\n  morphs           Corpus Renovatum: add mouth morphs (DeepFit, PPA) installed since the last run to its heads.\n  neck             Corpus Renovatum: make every skin's head and body normal maps meet at the neck, in their own\n                   mod (OSkin's packs included). Run it again after changing skins; only what changed is redone.\n  brightness       Corpus Renovatum: bring every skin's head, body and hand colour maps to the game's brightness, in\n                   their own mod, so heads and bodies of different skins match. Run it again after changing skins.\n  oldheads         Corpus Renovatum: write every FaceGen head still in Skyrim LE's format, which SE draws torn, in\n                   SE's format, in its own mod. Run it again after adding NPC mods; only what changed is redone.\n  ube-presets      Corpus Renovatum: convert every CBBE 3BA BodySlide preset for UBE 2.0's body, in its own mod.\n                   Run it again after adding presets.\n  integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,\n                   mapping, survey, generate, bake, check. Each needs what the ones before it wrote.\n                   \"integrum mods\" lists your mods with their faces and adds them to the corpus list.\n\nChoose the game with --mo2 FOLDER (Mod Organizer 2, with --profile NAME for another profile than the selected one)\nor --data FOLDER (the game's Data folder, for Vortex or no mod manager). With neither, the game is the one Corpus\nOmnia is installed in (a portable MO2 or a Data folder), as the window guesses it. \"{prog} <command> --help\" lists a\ncommand's options. With no command, Corpus Omnia.exe opens the window.\n\nTo run women's and men's heads as the window's Start does, run both commands, for example:\n  {prog} both --mo2 FOLDER --accept-personal-use\n  {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use\n\nThe exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck, brightness and\noldheads end with 3 when they finished but couldn't do some files (each is listed); their next run tries those again.\n\nPERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and\nno licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output\n(smp, hphp, both, men, morphs, neck, brightness, oldheads, ube-presets and the integrum steps) run only with --accept-personal-use, which confirms that you\naccept this."
 msgstr ""
 
-#: omnia_cli.py:78
+#: omnia_cli.py:81
 msgid "Corpus Omnia {version} (Corpus Renovatum {version}, Corpus Integrum {integrum})"
 msgstr ""
 
-#: omnia_cli.py:85 omnia_cli.py:87 omnia_cli.py:206 omnia_cli.py:208
+#: omnia_cli.py:88 omnia_cli.py:90 omnia_cli.py:209 omnia_cli.py:211
 msgid "FOLDER"
 msgstr ""
 
-#: omnia_cli.py:85
+#: omnia_cli.py:88
 msgid "The Mod Organizer 2 folder, the one that holds ModOrganizer.ini."
 msgstr ""
 
-#: omnia_cli.py:87
+#: omnia_cli.py:90
 msgid "The game's Data folder, for Vortex or no mod manager."
 msgstr ""
 
-#: omnia_cli.py:89
+#: omnia_cli.py:92
 msgid "NAME"
 msgstr ""
 
-#: omnia_cli.py:89
+#: omnia_cli.py:92
 msgid "The MO2 profile. Default: the one selected in MO2."
 msgstr ""
 
-#: omnia_cli.py:102
+#: omnia_cli.py:105
 msgid "Skyrim Special Edition wasn't found in Steam, GOG or Epic. Give its Data folder with --data."
 msgstr ""
 
-#: omnia_cli.py:179
+#: omnia_cli.py:182
 msgid "With no mod manager, Corpus Integrum's survey step needs Corpus Renovatum's output folder (--renovatum), and its corpus list names each face mod as a folder."
 msgstr ""
 
-#: omnia_cli.py:184
+#: omnia_cli.py:187
 msgid "Ready: the tools can run on this setup."
 msgstr ""
 
-#: omnia_cli.py:185
+#: omnia_cli.py:188
 msgid "Not ready: fix what is listed above, then check again."
 msgstr ""
 
-#: omnia_cli.py:206
+#: omnia_cli.py:209
 msgid "Corpus Renovatum's output mod folder. Default with --mo2: <MO2>\\mods\\Corpus Renovatum Output."
 msgstr ""
 
-#: omnia_cli.py:208
+#: omnia_cli.py:211
 msgid "PyNifly's io_scene_nifly folder. Default: the copy that comes with Corpus Omnia."
 msgstr ""
 
-#: omnia_cli.py:105
+#: omnia_cli.py:108
 msgid "Found {n} copy of the game:"
 msgid_plural "Found {n} copies of the game:"
 msgstr[0] ""
 msgstr[1] ""
 
-#: omnia_cli.py:144 ui/window.py:525
+#: omnia_cli.py:147 ui/window.py:525
 msgid "The Data folder is read as it is, as one folder."
 msgstr ""
 
-#: omnia_cli.py:156 omnia_cli.py:159 omnia_cli.py:162 omnia_cli.py:169
+#: omnia_cli.py:159 omnia_cli.py:162 omnia_cli.py:165 omnia_cli.py:172
 msgid "{mod}: installed."
 msgstr ""
 
-#: omnia_cli.py:157
+#: omnia_cli.py:160
 msgid "{mod}: required, and not found. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:273
+#: omnia_cli.py:281
 msgid "No --mo2 or --data given: using {folder}, where Corpus Omnia is installed."
 msgstr ""
 
-#: omnia_cli.py:325
+#: omnia_cli.py:333
 msgid "Stopped."
 msgstr ""
 
-#: omnia_cli.py:96
+#: omnia_cli.py:99
 msgid "Lists the Skyrim Special Edition installs found in Steam, GOG and Epic, the first one being the one the window's Find the game button picks. Give its Data folder to the other commands with --data."
 msgstr ""
 
-#: omnia_cli.py:107
+#: omnia_cli.py:110
 msgid "  {store}: {folder}"
 msgstr ""
 
-#: omnia_cli.py:136
+#: omnia_cli.py:139
 msgid "Mod Organizer 2: mods are read from {folder}."
 msgstr ""
 
-#: omnia_cli.py:137
+#: omnia_cli.py:140
 msgid "Profile: {profile} (--profile chooses another)."
 msgstr ""
 
-#: omnia_cli.py:160
+#: omnia_cli.py:163
 msgid "{mod}: not found. RaceMenu is needed to choose the male head. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:256
+#: omnia_cli.py:264
 msgid "Step {step} of {count}: {name}"
 msgstr ""
 
-#: omnia_cli.py:314
+#: omnia_cli.py:322
 msgid "{command} isn't a command of Corpus Omnia."
 msgstr ""
 
-#: omnia_cli.py:131
+#: omnia_cli.py:134
 msgid "{folder} has no Skyrim.esm. Give the game's Data folder."
 msgstr ""
 
-#: omnia_cli.py:133 ui/window.py:585
+#: omnia_cli.py:136 ui/window.py:585
 msgid "This setup couldn't be read: {error}"
 msgstr ""
 
-#: omnia_cli.py:139
+#: omnia_cli.py:142
 msgid "Profiles: {names}"
 msgstr ""
 
-#: omnia_cli.py:141 ui/window.py:519
+#: omnia_cli.py:144 ui/window.py:519
 msgid "Vortex's deployment was found. Mods are read from its staging folder, {folder}, as Vortex last deployed them, so deploy in Vortex before running."
 msgstr ""
 
-#: omnia_cli.py:148
+#: omnia_cli.py:151
 msgid "Load order: {file}"
 msgstr ""
 
-#: omnia_cli.py:150 omnia_cli.py:114 ui/window.py:527
+#: omnia_cli.py:153 omnia_cli.py:117 ui/window.py:527
 msgid "The game's plugin list, {file}, wasn't found: start the game's launcher once so it writes one."
 msgstr ""
 
-#: omnia_cli.py:163
+#: omnia_cli.py:166
 msgid "{mod}: not active. High Poly Head+'s expressions are made for it. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:197
+#: omnia_cli.py:200
 msgid "ERROR: {message}"
 msgstr ""
 
-#: omnia_cli.py:110
+#: omnia_cli.py:113
 msgid "Vortex deployed {n} mod into it; its staging folder is {folder}."
 msgid_plural "Vortex deployed {n} mods into it; its staging folder is {folder}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: omnia_cli.py:165
+#: omnia_cli.py:168
 msgid "{mod}: installed, so physics can be added."
 msgstr ""
 
-#: omnia_cli.py:166
+#: omnia_cli.py:169
 msgid "{mod}: not installed, so the physics options (smp, both, men --smp) are off. It's on LoversLab, an adult site: {url}"
 msgstr ""
 
-#: omnia_cli.py:173
+#: omnia_cli.py:176
 msgid "{mod}: installed. It moves women's and men's mouths."
 msgstr ""
 
-#: omnia_cli.py:170
+#: omnia_cli.py:173
 msgid "{mod}: not found. SMP physics needs it in the game. Get it from {url}"
 msgstr ""
 
-#: omnia_cli.py:171
+#: omnia_cli.py:174
 msgid "{mod}: not installed. Only needed for physics."
 msgstr ""
 
-#: omnia_cli.py:174
+#: omnia_cli.py:177
 msgid "{mod}: installed. It moves men's mouths only (MalesOnly = 1)."
 msgstr ""
 
-#: omnia_cli.py:175
+#: omnia_cli.py:178
 msgid "{mod}: not installed."
 msgstr ""
 
