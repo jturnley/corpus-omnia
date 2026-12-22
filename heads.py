@@ -14,6 +14,11 @@ XML_REL = r"SKSE\Plugins\hdtSkinnedMeshConfigs\HP_Head SMP\HP_Head.xml"
 PREDATOR_REF_REL = r"CalienteTools\BodySlide\ShapeData\[Predator] High Poly Head (SMP)\femaleHead.nif"
 HPHP_NIF_REL = r"meshes\HPHP\head\femalehead.nif"
 VANILLA_NIF_REL = r"meshes\actors\character\character assets\femalehead.nif"
+# UBE 2.0's head as [Predator] ships it (over UBE's own): the lip, cheek, nose and throat bones authored on UBE's mesh,
+# and a config of its own for them
+UBE_REF_REL = r"meshes\!UBE\Head\FemaleHead_tangent.nif"
+UBE_XML_REL = r"SKSE\Plugins\hdtSkinnedMeshConfigs\UBE_Head_SMP\UBE_Head_SMP.xml"
+UBE_SHAPE = "00UBE_FemaleHead"         # the head shape UBE_Head_SMP.xml configures
 HPHP_TRIS_REL = {"tri": r"meshes\HPHP\head\femalehead.tri",
                  "chargen": r"meshes\HPHP\head\femaleheadchargen.tri",
                  "race": r"meshes\HPHP\head\femaleheadraces.tri"}
@@ -80,8 +85,9 @@ class Topology:
         return float(np.abs(np.asarray(shape.uvs) - self.uvs).sum(axis=1).max())
 
 
-def load_predator(path, xml_rel=XML_REL):
-    """The [Predator] SMP head: HPH topology with SMP helper bones and weights."""
+def load_predator(path, xml_rel=XML_REL, name="HPH"):
+    """The [Predator] SMP head: HPH topology with SMP helper bones and weights (or, as `name` "UBE", UBE's head and
+    its config)."""
     nif = pynifly.NifFile(str(path))
     s = nif.shapes[0]
     weights = s.bone_weights
@@ -89,7 +95,7 @@ def load_predator(path, xml_rel=XML_REL):
     ed = nif.rootNode.get_extra_data(blockname="NiStringExtraData", name=SMP_NAME)
     nodes = [(n.name, n.parent.name, n.transform)
              for nid, n in sorted(nif.node_ids.items()) if nid and type(n) is pynifly.NiNode]
-    return Topology("HPH", s.verts, s.tris, s.uvs, weights, s2b, nodes, ed.string_data if ed else xml_rel)
+    return Topology(name, s.verts, s.tris, s.uvs, weights, s2b, nodes, ed.string_data if ed else xml_rel)
 
 
 # ---------------------------------------------------------------- geometry

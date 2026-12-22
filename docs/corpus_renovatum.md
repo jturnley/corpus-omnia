@@ -107,6 +107,7 @@ Every FaceGen head is listed in `corpus_renovatum_report.csv` with its action an
 - **child head / child NPC**: children's heads are never changed, in any mode or layout. A head counts as a child's when its NPC's race is flagged Child, or when any of its shapes is a head part named for children. Head parts children share with others are never switched to HPH+, so the adults sharing them get SMP only (`both`) or are skipped (`hphp`).
 - **no active NPC record behind this FaceGen file**: nothing in the game uses the file, and its age can't be checked. Left alone; it doesn't stop shared head parts from converting.
 - **layout N head: ...**: a COtR-style head this side doesn't give SMP: a man's head (the men's side does, with physics on), or a head too far from its layout's base (see "COtR heads").
+- **layout N head: its shape is too unlike HPH's for [Predator]'s physics**: the head is on a layout of its own that doesn't line up with HPH closely enough for its weights, such as the Erin race's anime head (2,387 vertices, which lies about 0.47 units off HPH, median). Left alone.
 - **vanilla head: ...**: with `--vanilla`, a vanilla head that couldn't be converted, and why.
 - **already has another SMP config: ... (why)**: the head already uses a physics setup the tool can't keep alongside HP_Head SMP: a config missing from the load order, one that simulates a head shape or one of HP_Head SMP's bones, or one using what a merged file can't keep exactly (a shape shared as `private`, `<shape>`, patterns). **already has more than one other SMP config**: likewise. Left alone. A head whose hair has its own physics is otherwise converted; see "Hair with its own physics".
 - **head skinned to other bones**: the head uses custom bones. Left alone, in every mode, because neither the SMP weights nor the HPH+ rebuild would keep them.
@@ -216,10 +217,20 @@ In `smp` and `both` modes the tool also gives SMP physics to female heads on oth
 
 - **How the weights are made.** The tool finds each such layout through the female face head parts in your plugins, and reads its base mesh from the head part's expression TRI. Each base vertex takes [Predator]'s weights at the closest point on the HPH head. The run log says how many such layouts it found. A layout whose fit to HPH is worse than 0.15 units (median) or 0.6 units (95th percentile) where the helper bones act is left alone, which is the case for the beast-race and child layouts.
 - **Male heads get theirs from the men's side.** [Predator]'s SMP head is female, so its bones sit where a woman's lips and throat are. With **Add SMP physics** (`--smp`), the men's side gives male heads on other layouts the male HPH+ head's physics instead: each base vertex takes the male head's weights at the closest point, the bones sit where a man's lips and throat are, and the head shape names go into the men's own `HP_Head_Male.xml`. Its fit limit is looser, 0.35 units (median) and 0.8 (95th percentile), because a male head mesh is a sculpt of its own rather than a fit of HPH's: Dark Brotherhood DF Edition's male head, for one, lies 0.25 units off evenly over the lips, nose and throat. Beast-race layouts still don't line up and are left alone.
+- **Head parts with no sex flag count for either side.** Some face head parts are flagged neither male nor female (UBE's are). Such a layout can be fitted by either side, and the NPC's own record says whose head it is: a woman's goes to this side, a man's to the men's side.
 - **Children are never included.** Child head parts don't define or join a layout, and child heads are skipped before anything else (see "What gets skipped").
 - **Heads far from their layout's base are skipped,** more than 3 units where the bones act. This is a second safeguard against a head in another frame.
 - The head shape names (`0HeadFemale`, `KWA_FemaleHead`, ...) are registered in `HP_Head.xml` like any other SMP head.
 - `--no-cotr` turns this off.
+
+## UBE heads (SMP only)
+
+In `smp` and `both` modes, female NPCs on UBE 2.0's head (11,498 vertices; UBE followers and NPCs moved to UBE's races) get the physics [Predator] made for UBE rather than a fit of HPH's. [Predator] ships its own copy of UBE's head, `meshes\!UBE\Head\FemaleHead_tangent.nif`, with the lip, cheek, nose and throat bones authored on it, and `UBE_Head_SMP\UBE_Head_SMP.xml` for them. Every UBE FaceGen head has that mesh's vertex order, so its weights and helper nodes go on as they are, and the head points at `UBE_Head_SMP.xml`. The output carries a copy of that file with the heads' shape names added (cloned from its `00UBE_FemaleHead` entry), with the lips stopped at the teeth and DeepFit's bones handed over as for `HP_Head.xml`. A head whose hair has its own physics points at one file per hairstyle under `UBE_Head_SMP\Hair`, as HPH heads do under `HP_Head SMP\Hair`.
+
+- UBE heads keep their mesh, UVs, textures and expression TRIs, and are never converted to HPH+: UBE's UVs and neck are its own, made for UBE's body.
+- [Predator]'s copy of the head must win over UBE 2.0's own (its lip bones are how the tool knows it). When it doesn't, or `UBE_Head_SMP.xml` is missing, the run says so and UBE heads are treated like COtR heads (see above).
+- UBE's head parts are flagged neither male nor female, so the NPC's own record decides: only women's UBE heads get these physics.
+- In `hphp` mode UBE heads are left alone, with that reason in the report.
 
 ## Lip physics
 

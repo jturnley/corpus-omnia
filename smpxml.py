@@ -9,18 +9,18 @@ def _read(path):
     return text, bom, ("\r\n" if "\r\n" in text else "\n")
 
 
-def patch(src, dst, shape_names, deepfit=False):
-    """Write a copy of HP_Head.xml with a per-vertex-shape entry (cloned from 'FemaleHead')
-    for each shape name not already listed. With deepfit, the mouth bones DeepFit drives are made
+def patch(src, dst, shape_names, deepfit=False, template="FemaleHead"):
+    """Write a copy of HP_Head.xml (or another head config, such as UBE_Head_SMP.xml) with a per-vertex-shape entry
+    (cloned from `template`) for each shape name not already listed. With deepfit, the mouth bones DeepFit drives are made
     kinematic (see DEEPFIT_BONES). Every lip constraint also stops at the teeth (see guard_teeth).
     Returns (names added, bones handed to DeepFit, lip constraints stopped at the teeth)."""
     text, bom, nl = _read(src)
-    m = re.search(r'([ \t]*)<per-vertex-shape name="FemaleHead">.*?</per-vertex-shape>', text, re.S)
+    m = re.search(rf'([ \t]*)<per-vertex-shape name="{re.escape(template)}">.*?</per-vertex-shape>', text, re.S)
     if not m:
-        raise ValueError(f"{src}: no FemaleHead per-vertex-shape to clone")
+        raise ValueError(f"{src}: no {template} per-vertex-shape to clone")
     have = set(re.findall(r'<per-vertex-shape name="([^"]+)"', text))
     added = [n for n in sorted(set(shape_names)) if n not in have]
-    blocks = "".join(m.group(0).replace('name="FemaleHead"', f'name="{n}"') + nl + nl for n in added)
+    blocks = "".join(m.group(0).replace(f'name="{template}"', f'name="{n}"', 1) + nl + nl for n in added)
     end = text.rindex("</system>")
     text = text[:end] + blocks + text[end:]
     handed = []
