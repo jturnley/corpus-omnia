@@ -51,14 +51,16 @@ def default_work():
 
 
 class StepWorker(QThread):
-    """steps: [(step, argv)]. Signals: log(text, is_error), step(index, name), ended(index, name, code)."""
+    """steps: [(step, argv)], each run through `main` (corpus_integrum.main unless given; Corpus Translatum's tab
+    passes corpus_translatum.main). Signals: log(text, is_error), step(index, name), ended(index, name, code)."""
     log = Signal(str, bool)
     step = Signal(int, str)
     ended = Signal(int, str, str)
 
-    def __init__(self, steps):
+    def __init__(self, steps, main=None):
         super().__init__()
         self.steps = steps
+        self.main = main or cli.main
 
     def run(self):
         old = sys.stdout, sys.stderr
@@ -68,7 +70,7 @@ class StepWorker(QThread):
             for i, (name, argv) in enumerate(self.steps):
                 self.step.emit(i, name)
                 try:
-                    rc = cli.main(argv)
+                    rc = self.main(argv)
                 except SystemExit as e:             # argparse, or a step stopping with its (translated) reason
                     if isinstance(e.code, int) or e.code is None:
                         rc = e.code or 0
@@ -390,6 +392,10 @@ class IntegrumTab(Section):
         if self.win.worker and self.win.worker.isRunning():
             QMessageBox.warning(self, self.win.windowTitle(),
                                 tr("Corpus Renovatum is running. Start Corpus Integrum when it has finished."))
+            return
+        if self.win.transl.busy():
+            QMessageBox.warning(self, self.win.windowTitle(),
+                                tr("Corpus Translatum is running. Start Corpus Integrum when it has finished."))
             return
         Path(self.work_dir()).mkdir(parents=True, exist_ok=True)
         self.ran_out = self.out_dir.text()

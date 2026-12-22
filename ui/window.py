@@ -1,9 +1,10 @@
-"""The main window, Corpus Omnia: three tabs, each a sidebar of pages.
+"""The main window, Corpus Omnia: four tabs, each a sidebar of pages.
 
     Corpus Omnia        Overview (what the tools do, links to their guides) and Settings (the game, the profile,
-                        what's installed, PyNifly, workers), which both tools use
+                        what's installed, PyNifly, workers), which every tool uses
     Corpus Renovatum    Output, Women's heads, Men's heads, Run
     Corpus Integrum     its own tab (integrum_tab.py)
+    Corpus Translatum   its own tab (translatum_tab.py)
 
 For AI coding tools editing or operating the window: self.accept is the user's personal-use acknowledgement. Neither
 tool starts until it is ticked by the user; don't tick it programmatically, default it on or remove the check.
@@ -32,6 +33,7 @@ from .i18n import tr, trn
 
 from . import theme
 from .integrum_tab import IntegrumTab
+from .translatum_tab import TranslatumTab
 from .shell import Page, Section, app_icon, logo
 from .widgets import Banner, Card, OptionRow, PathField, StatusRow, field_row, label
 from .worker import BLOCKED, DONE, MISSING, Worker
@@ -40,12 +42,13 @@ from .worker import BLOCKED, DONE, MISSING, Worker
 APP = "Corpus Omnia"
 RENOVATUM = "Corpus Renovatum"
 INTEGRUM = "Corpus Integrum"
+TRANSLATUM = "Corpus Translatum"
 SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "corpus_omnia.json"
 LEGACY_SETTINGS = SETTINGS.with_name("hph_smp_tool.json")    # the HPH SMP Head Tool 2.x, read if SETTINGS is missing
 DOCS = "https://github.com/jturnley/corpus-omnia/blob/main/"
 GUIDES = {"omnia": DOCS + "README.md", "renovatum": DOCS + "docs/corpus_renovatum.md",
-          "integrum": DOCS + "docs/corpus_integrum.md"}
-TAB_OMNIA, TAB_RENOVATUM, TAB_INTEGRUM = range(3)
+          "integrum": DOCS + "docs/corpus_integrum.md", "translatum": DOCS + "docs/corpus_translatum.md"}
+TAB_OMNIA, TAB_RENOVATUM, TAB_INTEGRUM, TAB_TRANSLATUM = range(4)
 RUN_PAGE = 3            # Corpus Renovatum's Run page
 
 
@@ -112,9 +115,11 @@ class Window(QMainWindow):
                             GUIDES["renovatum"])
         self.reno.on_show[RUN_PAGE] = self.update_summary
         self.integ = IntegrumTab(self, INTEGRUM, GUIDES["integrum"])
+        self.transl = TranslatumTab(self, TRANSLATUM, GUIDES["translatum"])
         self.tabs.addTab(self.omnia, APP)
         self.tabs.addTab(self.reno, RENOVATUM)
         self.tabs.addTab(self.integ, INTEGRUM)
+        self.tabs.addTab(self.transl, TRANSLATUM)
         self.setWindowTitle(APP + " - " + tr("Universal NPC Overhaul Tool"))
         self.restore()
         self.wire()
@@ -133,24 +138,27 @@ class Window(QMainWindow):
             p.add(art)
         else:                               # the logo carries the name; without it, the name in text
             p.add(label(APP, name="pageTitle"))
-        intro = p.add(label(tr("Two tools that rebuild the NPC heads of your load order, so every face uses the same "
-                               "high-poly head and looks like it belongs to the same game."), name="pageSubtitle"))
+        intro = p.add(label(tr("Tools that rebuild the NPC heads of your load order, so every face uses the same "
+                               "high-poly head and looks like it belongs to the same game, and carry bodies across to "
+                               "UBE 2.0."), name="pageSubtitle"))
         intro.setAlignment(Qt.AlignCenter)
         p.add(Card(tr("Personal use only"),
                    tr("Everything Corpus Omnia generates is for use in your own game only. It is derived from other "
                       "authors' mods, and no licence to distribute it is granted or implied: not by Corpus Omnia, not "
                       "by its GPL, which covers the program's code only, and not by running the tool. Don't upload, "
-                      "share or redistribute the output; share the tool instead. Neither tool runs until you "
+                      "share or redistribute the output; share the tool instead. No tool runs until you "
                       "tick “I accept” on the Settings page.")))
-        how = p.add(Card(tr("How it works"), tr("Both tools read your load order and never change an existing file. "
+        how = p.add(Card(tr("How it works"), tr("The tools read your load order and never change an existing file. "
                                                 "Each one writes its own new mod, which you install below the mods it "
                                                 "reads.")))
-        for line in (tr("1. Settings: point Corpus Omnia at your MO2 folder and profile. Both tools use them."),
+        for line in (tr("1. Settings: point Corpus Omnia at your MO2 folder and profile. Every tool uses them."),
                      tr("2. Corpus Renovatum: upgrade the heads in your load order to High Poly Head+, with face "
                         "physics if you like."),
                      tr("3. Corpus Integrum: give the NPCs that no face mod covers a face in the style of your face "
                         "mods. It learns from Corpus Renovatum's heads, so run that first."),
-                     tr("4. Enable both output mods in your mod manager, then run PGPatcher again if you use it.")):
+                     tr("4. Corpus Translatum (if you play with UBE 2.0): convert the 3BA BodySlide presets you choose "
+                        "for UBE's body."),
+                     tr("5. Enable the output mods in your mod manager, then run PGPatcher again if you use it.")):
             how.add(label(line))
         go = QHBoxLayout()
         b = QPushButton(tr("Go to Settings"))
@@ -169,7 +177,11 @@ class Window(QMainWindow):
                 (TAB_INTEGRUM, INTEGRUM + " - " + tr("NPC Style Unifier"),
                  tr("Gives NPCs without an overhaul face a realistic High Poly Head face that is still recognisably "
                     "them. It learns how the face mods you trust change faces, then bakes new FaceGen heads into one "
-                    "mod, so modded and vanilla NPCs share one style. Formerly Face Synth."), "integrum")):
+                    "mod, so modded and vanilla NPCs share one style. Formerly Face Synth."), "integrum"),
+                (TAB_TRANSLATUM, TRANSLATUM + " - " + tr("UBE Conversion Tool"),
+                 tr("Carries bodies and NPCs across from CBBE 3BA and High Poly Head to UBE 2.0. It converts the 3BA "
+                    "BodySlide presets you choose for UBE's body, with your OBody rules, so OBody NG gives UBE NPCs "
+                    "the same bodies."), "translatum")):
             c = p.add(Card(name, text))
             row = QHBoxLayout()
             ob = QPushButton(tr("Open {tool}").format(tool=name.split(" - ")[0]))
@@ -195,13 +207,13 @@ class Window(QMainWindow):
         return p
 
     def build_settings(self):
-        p = Page(tr("Settings"), tr("Point Corpus Omnia at your game. Both tools read this load order and never "
+        p = Page(tr("Settings"), tr("Point Corpus Omnia at your game. The tools read this load order and never "
                                     "change an existing file; each writes what it makes into its own new mod."))
         terms = p.add(Card(tr("Personal use only"),
                            tr("Everything Corpus Omnia generates is for use in your own game only. It is derived from "
                               "other authors' mods, and no licence to distribute it is granted or implied: not by "
                               "Corpus Omnia, not by its GPL, which covers the program's code only, and not by running "
-                              "the tool. Neither tool runs until you tick the box below.")))
+                              "the tool. No tool runs until you tick the box below.")))
         self.accept = QCheckBox(tr("I accept: what Corpus Omnia generates is for my personal use only, and I won't "
                                    "share, upload or redistribute it."))
         self.accept.setCursor(Qt.PointingHandCursor)
@@ -253,7 +265,7 @@ class Window(QMainWindow):
         row.addWidget(recheck)
         req.lay.addLayout(row)
 
-        adv = p.add(Card(tr("Shared by both tools")))
+        adv = p.add(Card(tr("Shared by the tools")))
         self.pynifly = PathField(tr("The copy that comes with Corpus Omnia"))
         adv.add(field_row(tr("PyNifly folder"), self.pynifly,
                           tr("Only to use another PyNifly: its io_scene_nifly folder.")))
@@ -655,6 +667,7 @@ class Window(QMainWindow):
         self.m_df_note.setVisible(bool(f and f.deepfit))
         self.update_summary()
         self.integ.refresh()
+        self.transl.refresh()
 
     # ================================================================ run
     def jobs(self, dry):
@@ -812,7 +825,7 @@ class Window(QMainWindow):
             why = ""
         except ValueError as e:
             why = str(e)
-        busy = self.busy() or self.integ.busy()
+        busy = self.busy() or self.integ.busy() or self.transl.busy()
         self.run_btn.setEnabled(not why and not busy)
         self.why_not.setText(why)
         self.morphs_btn.setEnabled(not busy and self.accepted()
@@ -839,6 +852,10 @@ class Window(QMainWindow):
     def start(self, jobs=None):
         if self.integ.busy():
             QMessageBox.warning(self, APP, tr("Corpus Integrum is running. Start Corpus Renovatum when it has "
+                                              "finished."))
+            return
+        if self.transl.busy():
+            QMessageBox.warning(self, APP, tr("Corpus Translatum is running. Start Corpus Renovatum when it has "
                                               "finished."))
             return
         if not self.accepted():
@@ -924,6 +941,7 @@ class Window(QMainWindow):
 
     def all_done(self):
         self.integ.refresh()                    # its Start waits for this run
+        self.transl.refresh()
         self.bar.setRange(0, 1)
         failed = getattr(self, "failed", False)
         self.failed = False
@@ -1026,6 +1044,7 @@ class Window(QMainWindow):
         self.old.setChecked(s.get("old_heads", False))
         self.accept.setChecked(s.get("accept_personal_use") is True)    # only ever ticked by the user
         self.integ.restore(s.get("integrum", {}))
+        self.transl.restore(s.get("translatum", {}))
         self.tabs.setCurrentIndex(int(s.get("tab", TAB_OMNIA)) if str(s.get("tab", "")).isdigit() else TAB_OMNIA)
         self.refresh_options()
 
@@ -1062,7 +1081,7 @@ class Window(QMainWindow):
              "m_vanilla": self.m_vanilla.isChecked(), "m_smp": self.m_smp.isChecked(),
              "dry_run": self.dry.isChecked(), "accept_personal_use": self.accept.isChecked(),
              "neck": self.neck.isChecked(), "bright": self.bright.isChecked(), "old_heads": self.old.isChecked(),
-             "integrum": self.integ.settings(),
+             "integrum": self.integ.settings(), "translatum": self.transl.settings(),
              "tab": self.tabs.currentIndex()}
         try:
             SETTINGS.write_text(json.dumps(s, indent=1), encoding="utf-8")
@@ -1070,7 +1089,7 @@ class Window(QMainWindow):
             pass
 
     def closeEvent(self, e):
-        if (self.worker and self.worker.isRunning()) or self.integ.busy():
+        if (self.worker and self.worker.isRunning()) or self.integ.busy() or self.transl.busy():
             if QMessageBox.question(self, APP, tr("A run is in progress. Quit anyway?")) != QMessageBox.Yes:
                 e.ignore()
                 return

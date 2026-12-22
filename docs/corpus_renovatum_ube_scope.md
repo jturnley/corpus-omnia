@@ -113,6 +113,10 @@ also means a group of heads sharing a head part doesn't have to convert together
 
 ## Phases
 
+Phases 1 and 2 are built in Corpus Renovatum (`--target ube`). Phases 3 and on belong to Corpus Translatum, the module for
+carrying NPCs and bodies across to UBE (`translatum/`, `corpus-omnia-cli translatum <step>`), and `--target ube` moves
+there with them.
+
 1. **UBE heads that already exist (small). Built 2026-12-21.** Psyna and any UBE follower get physics from [Predator]'s own UBE head
    and `UBE_Head_SMP.xml` instead of the fitted HPH weights. This replaces the branch's current fit for UBE and keeps
    its "no sex flag" fix for other layouts.

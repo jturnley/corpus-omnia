@@ -1,8 +1,8 @@
-"""bodypresets: BodySlide's slider data read and written, the 3BA-to-UBE table built from two bodies' sliders, and
-presets converted with it as BodySlide and OBody apply
-them, named and marked so that OBody takes them as UBE presets.
+"""Corpus Translatum's presets step: BodySlide's slider data read and written, the 3BA-to-UBE table built from two
+bodies' sliders, and presets converted with it as BodySlide and OBody apply them, named and marked so that OBody takes
+them as UBE presets.
 
-    python -I tests/test_bodypresets.py
+    python -I tests/test_translatum_presets.py
 """
 import sys
 import xml.etree.ElementTree as ET
@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import bodypresets as bp  # noqa: E402
+from translatum import presets as bp  # noqa: E402
 
 
 def _grid(n=14, y=0.0):
@@ -151,6 +151,35 @@ def test_only_3ba_presets_are_converted_and_written_for_ube():
     assert pr.find("Group").get("name") == "UBE"
     assert {(s.get("name"), s.get("size"), s.get("value")) for s in pr.findall("SetSlider")} == {
         ("Tummy", "small", "3"), ("Tummy", "big", "40"), ("Hips", "big", "-10")}
+
+
+def test_a_folder_written_under_corpus_renovatum_is_taken_over():
+    """The step wrote other file names while it was part of Corpus Renovatum: such a folder is still the step's, and
+    its old table, report and OBody include file go, so OBody doesn't read the rules twice."""
+    import tempfile
+    saved = {n: getattr(bp, n) for n in ("load_body", "build_table", "find_presets", "read_obody_rules")}
+    bp.load_body, bp.build_table = (lambda g, which: None), (lambda ba, ube: {"ba_defaults": {}})
+    bp.find_presets, bp.read_obody_rules = (lambda g: {}), (lambda g, log=print: {})
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            old_inc = out / bp.OBODY_INCLUDES / bp.OLD_INCLUDE_FILE
+            old_inc.parent.mkdir(parents=True)
+            for f in (out / bp.OLD_FILES[0], out / bp.OLD_FILES[1], old_inc):
+                f.write_text("{}", encoding="utf-8")
+            bp.run(None, out, log=lambda *a: None)
+            assert (out / bp.TABLE_FILE).is_file() and (out / bp.REPORT_FILE).is_file()
+            assert not any((out / f).exists() for f in bp.OLD_FILES) and not old_inc.exists()
+        with tempfile.TemporaryDirectory() as d:          # someone else's folder is still refused
+            (Path(d) / "other.txt").write_text("x", encoding="utf-8")
+            try:
+                bp.run(None, d, log=lambda *a: None)
+                raise AssertionError("a foreign folder was written to")
+            except bp.NotFound:
+                pass
+    finally:
+        for n, f in saved.items():
+            setattr(bp, n, f)
 
 
 if __name__ == "__main__":          # runnable without pytest
