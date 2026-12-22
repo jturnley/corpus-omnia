@@ -46,7 +46,7 @@ def candidates(output_dir, npcs, mapped_groups, vampires=None):
             continue
         with open(path, encoding="utf-8", newline="") as f:
             for r in csv.DictReader(f):
-                if r[col] != "vanilla" or r["status"] != "ok":
+                if r[col] != "vanilla" or r["status"] != "ok" or r.get("target") == "UBE":   # not on HPH+
                     continue
                 key = parse_name(r["file"])
                 n = npcs.get(key) if key else None

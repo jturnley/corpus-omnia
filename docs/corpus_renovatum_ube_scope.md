@@ -1,8 +1,8 @@
 # Corpus Renovatum: UBE as a destination head (scope)
 
-Written 2026-12-21. Phase 1 is built (unreleased); the rest isn't yet. This is the design for letting women's heads go to **UBE 2.0**'s head
-instead of High Poly Head+, in the same run and with the same rules. It comes before the Erin race, which needs more
-(see the end).
+Written 2026-12-21. Phases 1 and 2 are built (unreleased); the rest isn't yet. This is the design for letting women's heads go to **UBE 2.0**'s head
+instead of High Poly Head+, in the same run and with the same rules. The Erin race is out of scope: Reno only recognizes its
+head and leaves it alone.
 
 ## What was measured
 
@@ -116,7 +116,7 @@ also means a group of heads sharing a head part doesn't have to convert together
 1. **UBE heads that already exist (small). Built 2026-12-21.** Psyna and any UBE follower get physics from [Predator]'s own UBE head
    and `UBE_Head_SMP.xml` instead of the fitted HPH weights. This replaces the branch's current fit for UBE and keeps
    its "no sex flag" fix for other layouts.
-2. **The destination core.** `heads.Destination`, UBE head building, mouth swap and textures, tested on a handful of
+2. **The destination core. Built 2026-12-21** as `--target ube` (command line only; `heads.UBEHead`). `heads.Destination`, UBE head building, mouth swap and textures, tested on a handful of
    NPCs with `--only`. The output NIFs are checked in NifSkope or Outfit Studio, not yet in game.
 3. **Race and head part plugins.** UBE-race overrides for the NPCs, building on `write_npc_plugins`.
 4. **Tints.** Redraw on UBE's UV layout, built on Integrum's tint code.
@@ -132,10 +132,3 @@ also means a group of heads sharing a head part doesn't have to convert together
   clothing to UBE variants. Choosing by mod keeps that under control.
 - **Tints:** redraw them (recommended) or drop them for UBE's generic face. Dropping them loses every NPC's makeup and
   war paint.
-
-## Erin, afterwards
-
-The Erin race's anime head (2,387 verts) lies 0.47 units off HPH (median), and its eyes, nose and mouth are separate
-anime parts. A closest-point transfer would put an HPH face's features in the wrong places, so Erin needs a
-landmark-based fit (eyes, nose, mouth corners, chin, neck) before any sculpt can carry over. It also needs the same
-race, body and tint work as UBE, so it should reuse whatever UBE builds.

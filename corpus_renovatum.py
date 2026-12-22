@@ -60,14 +60,17 @@ NPC_PLUGIN_PREFIX = "HPHP Female Heads - "
 W = {}
 
 
-def _init(pynifly_dir, predator, hphp_nif, vanilla_nif=None, cotr=(), ube=None):
+def _init(pynifly_dir, predator, hphp_nif, vanilla_nif=None, cotr=(), ube=None, dest_ube=None):
+    """`dest_ube`: (UBE's head mesh, UBE's mouth mesh) when heads convert to UBE's head instead of HPH+ (--target)."""
     heads.load_pynifly(pynifly_dir)
     W["hph"] = heads.load_predator(predator)
     # UBE's head with [Predator]'s own physics for it (ube_reference): such heads get those weights vertex for vertex
     W["ube"] = heads.load_predator(ube, heads.UBE_XML_REL, name=UBE_KIND) if ube else None
     W["hp"] = heads.HPHPlus(hphp_nif, W["hph"]) if hphp_nif else None
     W["topos"] = [W["hph"]] + ([W["hp"].topology] if W["hp"] else [])
-    W["vfit"] = heads.VanillaFit(vanilla_nif, W["hp"]) if vanilla_nif and W["hp"] else None
+    # the head converted heads get: HPH+, or UBE's (heads.UBEHead)
+    W["dest"] = heads.UBEHead(dest_ube[0], W["hph"], dest_ube[1]) if dest_ube else W["hp"]
+    W["vfit"] = heads.VanillaFit(vanilla_nif, W["dest"]) if vanilla_nif and W["dest"] else None
     if W["vfit"]:
         W["topos"].append(W["vfit"].topology)
     if W["ube"]:
@@ -111,7 +114,7 @@ def _classify(item):
 
 
 def _process(task):
-    key, action, src, dst, base, van, smp_string, textures = task
+    key, action, src, dst, base, van, smp_string, textures, mouths = task
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -129,13 +132,15 @@ def _process(task):
         else:
             smp = action == "hphp+smp"
             smp_string = smp_string if smp else None
+            dest = W["dest"]
             if van:
-                heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, vfit=W["vfit"],
+                heads.convert_to_hphp(src, dst, dest, base, smp=smp, vfit=W["vfit"],
                                       rename=van["rename"], conform=van["conform"], smp_string=smp_string,
-                                      textures=textures)
+                                      textures=textures, mouths=mouths)
             else:
-                heads.convert_to_hphp(src, dst, W["hp"], base, smp=smp, smp_string=smp_string, textures=textures)
-            probs = heads.verify(dst, W["hp"].topology, smp=smp, smp_string=smp_string)
+                heads.convert_to_hphp(src, dst, dest, base, smp=smp, smp_string=smp_string, textures=textures,
+                                      mouths=mouths)
+            probs = heads.verify(dst, dest.topology, smp=smp, smp_string=smp_string)
         if probs:
             raise ValueError("verify: " + "; ".join(probs))
         return key, "ok", ""
@@ -172,6 +177,10 @@ def parse_args(argv=None):
     ap.add_argument("--exclude", action="append", default=[],
                     help=tr("Ignore MO2 mods whose names start with this text."))
     ap.add_argument("--only", help=tr("Only process FaceGen files whose path contains this text (for testing)."))
+    ap.add_argument("--target", choices=["hphp", "ube"], default="hphp",
+                    help=tr("hphp and both: the head converted heads get. hphp: High Poly Head+. ube: UBE 2.0's "
+                            "head (experimental: the NPCs aren't moved to UBE's races yet, so don't play with this "
+                            "output)."))
     ap.add_argument("--pynifly", help=tr("PyNifly's io_scene_nifly folder. Default: the copy that comes with the "
                                          "tool."))
     ap.add_argument("--deepfit", choices=["auto", "on", "off"], default="auto",
@@ -444,6 +453,22 @@ def main(argv=None):
     ube, why = ube_reference(g) if a.mode != "hphp" else (None, None)
     if why:
         print(why)
+    dest_ube = None
+    if a.target == "ube":
+        if a.mode == "smp":
+            raise ToolError(tr("--target ube converts heads, so it needs the hphp or both mode."))
+        for rel in (heads.UBE_REF_REL, heads.UBE_MOUTH_REL):
+            if not g.find(rel):
+                raise MissingRequirement(tr("--target ube needs UBE 2.0, but {path} wasn't found in your load order.")
+                                         .format(path=rel))
+        if a.mode == "both" and not ube:
+            raise MissingRequirement(tr("--target ube with physics needs [Predator]'s files for UBE's head ({path} "
+                                        "with its lip bones, and {config}).").format(path=heads.UBE_REF_REL,
+                                                                                    config=heads.UBE_XML_REL))
+        dest_ube = (g.find(heads.UBE_REF_REL), g.find(heads.UBE_MOUTH_REL))
+        print(tr("Experimental: converted heads get UBE 2.0's head instead of High Poly Head+. Their NPCs aren't "
+                 "moved to UBE's races yet and their face tints aren't redrawn for UBE's UVs, so this output is for "
+                 "checking the heads, not for playing."))
     ube_verts = (len(heads.pynifly.NifFile(str(ube[0])).shapes[0].verts),) if ube else ()
     cotr = {} if a.no_cotr or a.mode == "hphp" else find_cotr_layouts(g, stage, predator, hphp_nif,
                                                                       known_extra=ube_verts)
@@ -451,13 +476,14 @@ def main(argv=None):
     # What every head is built with; when any of it changes, every head is redone.
     settings = incremental.digest(
         incremental.code_fingerprint(), a.mode, incremental.file_digest(predator), incremental.file_digest(hphp_nif),
-        incremental.file_digest(vanilla_nif), [incremental.file_digest(p) for p in ube or ()],
+        incremental.file_digest(vanilla_nif), [incremental.file_digest(p) for p in ube or ()], a.target,
+        [incremental.file_digest(p) for p in dest_ube or ()],
         sorted((k, incremental.npz_digest(v["base"]), sorted(v["female"]), sorted(v["male"]),
                 sorted(v.get("either", ()))) for k, v in cotr.items()))
     reuse = incremental.Reuse(out, "women", settings, enabled=not a.full, write=not a.dry_run)
     try:
         run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif, cotr,
-            stamps=stamps, reuse=reuse, ube=ube)
+            stamps=stamps, reuse=reuse, ube=ube, dest_ube=dest_ube)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
         if before is not None:
@@ -622,7 +648,7 @@ def find_cotr_layouts(g, stage, predator, hphp_nif, sex="female", known_extra=()
 
 
 def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, vanilla_nif=None, cotr=None,
-        stamps=None, reuse=None, ube=None):
+        stamps=None, reuse=None, ube=None, dest_ube=None):
     """`reuse` (incremental.Reuse) keeps last run's classification and heads where their inputs are unchanged;
     `stamps` are the FaceGen files' incremental stamps. `ube`: (UBE's head with [Predator]'s physics, its config),
     from ube_reference."""
@@ -630,7 +656,9 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     cotr = cotr or {}
     stamps = stamps or {}
     init = (pyn_dir, str(predator), str(hphp_nif) if hphp_nif else None, str(vanilla_nif) if vanilla_nif else None,
-            tuple((k, v["base"]) for k, v in cotr.items()), str(ube[0]) if ube else None)
+            tuple((k, v["base"]) for k, v in cotr.items()), str(ube[0]) if ube else None,
+            tuple(str(p) for p in dest_ube) if dest_ube else None)
+    to_ube = dest_ube is not None       # converted heads get UBE's head (--target ube)
     with ProcessPoolExecutor(a.workers, initializer=_init, initargs=init) as ex:
         tick = progress.Ticker(len(source), progress.checked_line)
         info, todo = {}, []
@@ -655,7 +683,9 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         def head_xml(r):
             """(the SMP config pointer head `r` gets, the config's source file): UBE_Head_SMP.xml for a head on UBE's
             head, HP_Head.xml for the rest."""
-            return (heads.UBE_XML_REL, ube_xml_src) if r.get("kind") == UBE_KIND else (our_xml, xml_src)
+            if r.get("kind") == UBE_KIND or (to_ube and r.get("kind") in ("HPH", "vanilla")):
+                return heads.UBE_XML_REL, ube_xml_src
+            return our_xml, xml_src
         action, reason = {}, {}
         vanilla = set()         # FaceGen keys converted from the vanilla head
 
@@ -697,7 +727,8 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             if r["odd_bones"]:
                 return f"head skinned to other bones: {r['odd_bones'][:3]}"
             mine, src = head_xml(r)
-            other = [x for x in r["smp"] if x.lower() != mine.lower()]
+            # HP_Head.xml on a head that goes to UBE's is replaced by UBE_Head_SMP.xml, not kept beside it
+            other = [x for x in r["smp"] if x.lower() not in (mine.lower(), our_xml.lower())]
             if len(other) > 1:
                 return f"already has more than one other SMP config: {other[0]}"
             hair.pop(k, None)
@@ -788,10 +819,11 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         # ---- HPH+ conversion: group heads by the head-part files they share
         base, groups, hp_recs = {}, {}, {}
         if heads_mode:
-            base, groups, hp_recs = plan_head_parts(g, info, action, reason, a.mode, skip=vanilla, ignore=orphans)
+            base, groups, hp_recs = plan_head_parts(g, info, action, reason, a.mode, skip=vanilla, ignore=orphans,
+                                                    grouped=not to_ube)
         van = {}
         if vanilla:
-            van = plan_vanilla(g, info, action, reason, vanilla, hp_recs)
+            van = plan_vanilla(g, info, action, reason, vanilla, hp_recs, to_ube=to_ube)
             vanilla &= set(van)
 
         # ---- skin textures the heads name but nothing installs: take the NPC's own (skintex.py)
@@ -799,6 +831,15 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
                               for k, v in action.items() if v},
                              _facegen_npc, skintex.Installed(g), lambda: skintex.Records(g.plugins, a.workers))
         say_skin_fixes(fixes)
+
+        def on_ube(k):
+            """Whether head `k` ends up on UBE's head: it is one, or it converts to one (--target ube)."""
+            return info[k].get("kind") == UBE_KIND or (to_ube and (action.get(k) or "").startswith("hphp"))
+
+        def mouth_shapes(k):
+            """The NPC's mouth shapes in head `k` (head parts whose model is a mouth): UBE's replaces them."""
+            return tuple(s for s in info[k]["shapes"] if (hp_recs.get(s.lower()) or {}).get("type") == "misc"
+                         and "mouth" in ((hp_recs.get(s.lower()) or {}).get("model") or "").lower())
 
         # ---- process, then fall back any head part group with a failure
         results, fps = {}, {}
@@ -808,9 +849,9 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             tasks = [(k, action[k], str(source[k]), str(out / k),
                       van[k]["base"] if k in van else base.get(info[k]["head"].lower()),
                       {"rename": van[k]["rename"], "conform": van[k]["conform"]} if k in van else None,
-                      merged_pointer(hair[k], UBE_HAIR_DIR if info[k].get("kind") == UBE_KIND else HAIR_DIR)
-                      if k in hair else None,
-                      fixes[k]["textures"] or None if k in fixes else None)
+                      merged_pointer(hair[k], UBE_HAIR_DIR if on_ube(k) else HAIR_DIR) if k in hair else None,
+                      fixes[k]["textures"] or None if k in fixes else None,
+                      mouth_shapes(k) if to_ube and action[k].startswith("hphp") else ())
                      for k in pending]
             # a head made from the same inputs last run is put back instead of being converted again
             kept, tasks_run = [], []
@@ -843,7 +884,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
 
             for k, status, detail in outcomes():
                 results[k] = (status, detail)
-                if status != "ok" and action[k].startswith("hphp") and k not in van:
+                if status != "ok" and action[k].startswith("hphp") and k not in van and not to_ube:
                     failed_groups.add(groups[info[k]["head"].lower()])
             pending = []
             if failed_groups:
@@ -857,24 +898,28 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             for k, fp in fps.items():
                 if action.get(k) and results.get(k, ("",))[0] == "ok" and (out / k).is_file():
                     reuse.note_done(k, fp)
-        converted = {info[k]["head"].lower() for k, v in action.items()
-                     if v and v.startswith("hphp") and k not in van and results.get(k, ("ok",))[0] == "ok"}
+        # HPH heads switched to HPH+ change their head parts' files; UBE heads change no files but their own
+        converted = {info[k]["head"].lower() for k, v in action.items() if not to_ube
+                     and v and v.startswith("hphp") and k not in van and results.get(k, ("ok",))[0] == "ok"}
 
     # ---- head part files, morphs.ini, XML, NPC override plugins (each step's notes are shown as it finishes)
     def say(lines):
         for line in lines:
             print(line)
 
-    if heads_mode and not a.dry_run:
+    if heads_mode and not a.dry_run and not to_ube:
         say(write_hphp_base(out, W["hp"]))
     if heads_mode and not a.dry_run and converted:
         print(tr("Switching the converted heads' head parts to HPH+…"))
         say(write_head_parts(g, out, converted, groups, hp_recs, W["hp"]))
     physics = {k for k, v in action.items() if v in ("smp", "hphp+smp") and results.get(k, ("",))[0] == "ok"}
-    ube_keys = {k for k in physics if info[k].get("kind") == UBE_KIND}
+    ube_keys = {k for k in physics if on_ube(k)}
     smp_names = sorted({van[k]["rename"] if k in van else info[k]["head"] for k in physics - ube_keys})
-    ube_names = sorted({info[k]["head"] for k in ube_keys})
-    if van:
+    ube_names = sorted({info[k]["head"] if info[k].get("kind") == UBE_KIND else heads.UBE_SHAPE for k in ube_keys})
+    if van and to_ube:
+        print(tr("The NPCs on the game's own head that got UBE's head get no override plugins yet (UBE's races and "
+                 "head parts come in a later version)."))
+    elif van:
         done = [k for k in van if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
         say(write_npc_plugins(g, out, van, done, results, a.dry_run))
     deepfit, why = deepfit_wanted(g, a.deepfit) if (smp_names or ube_names) and not a.dry_run else (False, None)
@@ -916,7 +961,9 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             detail = "; ".join(x for x in (detail, skintex.detail(fixes[k])) if x)
         rows.append({"file": k, "source": origin[k], "head_shape": r.get("head") or "", "kind": r.get("kind") or "",
                      "action": act or "", "status": status, "detail": detail or reason.get(k, ""),
-                     "uv_diff": r.get("uv", "")})
+                     "uv_diff": r.get("uv", ""),
+                     # the head a converted head got (Corpus Integrum learns only from HPH+ conversions)
+                     "target": ("UBE" if to_ube else "HPH+") if act and act.startswith("hphp") else ""})
     report = out / "corpus_renovatum_report.csv"
     with open(report, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -1078,15 +1125,18 @@ def _facegen_npc(key):
         return None
 
 
-def plan_vanilla(g, info, action, reason, keys, recs):
+def plan_vanilla(g, info, action, reason, keys, recs, to_ube=False):
     """Check each vanilla head that would convert: its head part, the NPC behind it, and
     what to move with the skin. Heads that fail a check are skipped with the reason.
-    Returns {key: plan} for the ones that pass."""
+    Returns {key: plan} for the ones that pass. `to_ube`: they get UBE's head, named for UBE's head part, and need
+    no HPH+ head part."""
     def skip(k, why):
         action[k], reason[k] = None, f"vanilla head: {why}"
 
     hp_part = sorted((r for r in recs.values() if headparts.mesh_path(r["model"] or "").lower() == HPHP_PART_MODEL
                       and r["type"] == "face"), key=lambda r: r["plugin"].lower() != "hphp.esp")
+    if to_ube:
+        hp_part = [{"edid": heads.UBE_SHAPE}]
     if not hp_part:
         for k in keys:
             skip(k, "High Poly Head+'s head part (HPHP.esp) isn't in the load order")
@@ -1189,10 +1239,11 @@ def write_npc_plugins(g, out, van, done, results, dry_run):
                 len(by_plugin)).format(n=len(by_plugin), prefix=NPC_PLUGIN_PREFIX)]
 
 
-def plan_head_parts(g, info, action, reason, mode, skip=(), ignore=()):
+def plan_head_parts(g, info, action, reason, mode, skip=(), ignore=(), grouped=True):
     """Decide which head parts can switch to HPH+. A head part's model and TRI files are
     shared by every NPC (and the player) using it, so a group of head parts sharing files
-    converts only if every FaceGen head using any of them converts too."""
+    converts only if every FaceGen head using any of them converts too. Without `grouped` (heads going to UBE's head,
+    which change no head part files) each head only needs its own head part's base."""
     recs = headparts.load_head_parts(g.plugins)
     by_path = defaultdict(set)
     for edid, r in recs.items():
@@ -1235,7 +1286,7 @@ def plan_head_parts(g, info, action, reason, mode, skip=(), ignore=()):
                 bad[gid] = f"head part {recs[e]['edid']}: {v}"
                 break
             base[e] = v
-            for k in users.get(e, []):
+            for k in users.get(e, []) if grouped else ():
                 if k in ignore:       # a FaceGen file no NPC uses: switching the head part can't affect it
                     continue
                 if k in skip or action.get(k) not in ("hphp", "hphp+smp") or info[k]["head"].lower() != e:

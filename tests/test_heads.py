@@ -102,6 +102,52 @@ def test_cotr_fit_limits_decide_how_far_a_layout_may_lie():
     assert fit.W[:, fit.bones.index("Upper Lip Center")].sum() == len(lip)
 
 
+def _ball():
+    """An open sphere of radius 5 (holes at both poles: the lower one is the neck edge), and its triangles."""
+    th, ph = np.meshgrid(np.linspace(0.2, np.pi - 0.2, 12), np.linspace(0, 2 * np.pi, 24, endpoint=False),
+                         indexing="ij")
+    ball = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], -1).reshape(-1, 3) * 5
+    tris = [t for i in range(11) for j in range(24) for t in
+            ([i * 24 + j, i * 24 + (j + 1) % 24, (i + 1) * 24 + j],
+             [i * 24 + (j + 1) % 24, (i + 1) * 24 + (j + 1) % 24, (i + 1) * 24 + j])]
+    return ball, tris
+
+
+def test_ube_head_takes_the_sculpt_but_not_at_its_neck():
+    from types import SimpleNamespace
+    ball, tris = _ball()
+    n = len(ball)
+    lips = [v for v in range(n) if ball[v, 0] > 4]
+    w = {"NPC Head [Head]": [(v, 0.5 if v in lips else 1.0) for v in range(n)],
+         "Upper Lip Center": [(v, 0.5) for v in lips]}
+    ube = SimpleNamespace(verts=ball * 1.01, tris=tris, uvs=[(0, 0)] * n, partitions=[], partition_tris=[],
+                          normals=None, bone_weights=w, get_shape_skin_to_bone=lambda b: b)
+    mouth = SimpleNamespace(verts=np.array([[4.0, 0.0, 0.0], [0.0, 0.0, -4.0]]))
+    files = {"ube": SimpleNamespace(shapes=[ube], node_ids={},
+                                    rootNode=SimpleNamespace(get_extra_data=lambda **kw: None)),
+             "mouth": SimpleNamespace(shapes=[mouth])}
+    hph = heads.Topology("HPH", ball, tris, None)
+    real = heads.pynifly, heads._read_slot
+    heads.pynifly = SimpleNamespace(NifFile=lambda path: files[path], NiNode=object)
+    heads._read_slot = lambda nif, shape, i: f"textures\\ube\\{i}.dds"
+    try:
+        u = heads.UBEHead("ube", hph, "mouth")
+    finally:
+        heads.pynifly, heads._read_slot = real
+    assert u.has_smp and u.smp_string == heads.UBE_XML_REL and u.head_name == heads.UBE_SHAPE
+    assert 6 not in u.textures and u.textures[0] == "textures\\ube\\0.dds"     # the NPC's tint stays
+    # without physics the lip bone's weights hang on the head bone
+    assert set(u.native_w) == {"NPC Head [Head]"} and all(abs(x - 1) < 1e-9 for _, x in u.native_w["NPC Head [Head]"])
+    assert np.allclose(u.sculpt(ball, ball), u.P)                       # no sculpt: UBE's head as it is
+    moved = u.sculpt(ball + [0.0, 0.3, 0.0], ball)                      # the whole face 0.3 units sideways
+    edge = np.flatnonzero(ball[:, 2] == ball[:, 2].min())
+    assert np.allclose(moved[edge], u.P[edge])                          # the neck edge stays on UBE's body
+    top = np.flatnonzero(ball[:, 2] > 0)
+    assert np.allclose(moved[top] - u.P[top], [0.0, 0.3, 0.0])
+    m = u.mouth_verts(moved)
+    assert np.allclose(m[0], [4.0, 0.3, 0.0], atol=1e-6)               # the mouth follows its lips
+
+
 if __name__ == "__main__":          # runnable without pytest
     for name, f in list(globals().items()):
         if name.startswith("test_") and callable(f):
