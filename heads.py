@@ -366,6 +366,7 @@ class UBEHead:
         self.keep = (f * f * (3 - 2 * f))[:, None]          # 0 at the neck edge, 1 from NECK_BLEND up
         self._mouth_nif = pynifly.NifFile(str(mouth_nif)) if mouth_nif else None
         self.mouth = self._mouth_nif.shapes[0] if self._mouth_nif else None
+        self.mouth_name = UBE_MOUTH_SHAPE
 
     def sculpt(self, head_verts, base_verts):
         """UBE vertex positions carrying the NPC's sculpt (offsets from its HPH base), none at the neck edge."""
@@ -729,6 +730,12 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
     verts = [tuple(v) for v in sculpted]
     conform = {c.lower() for c in conform}
     normals = [tuple(v) for v in hp.normals(sculpted)] if head.properties.hasNormals else None
+
+    def add_mouth(parent):
+        # named for its head part, not its mesh: the game pairs a FaceGen head's shapes with head parts by name
+        new = copy_shape(dst, hp.mouth, made[parent], verts=[tuple(v) for v in hp.mouth_verts(sculpted)])
+        new.name = hp.mouth_name
+
     for s in src.shapes:
         if s.name == head.name:
             if smp:
@@ -744,7 +751,7 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
                 new.name = rename
         elif s.name.lower() in mouths:
             if not mouth_done:          # the destination's mouth, moved with its lips
-                copy_shape(dst, hp.mouth, made[s.parent.name], verts=[tuple(v) for v in hp.mouth_verts(sculpted)])
+                add_mouth(s.parent.name)
                 mouth_done = True
         elif vfit and s.name.lower() in conform and _bone_xf(s) is not None:
             sx = _bone_xf(s)
@@ -753,6 +760,8 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
             copy_shape(dst, s, made[s.parent.name], verts=[tuple(v) for v in sx.from_bone(ref_x.to_bone(moved))])
         else:
             copy_shape(dst, s, made[s.parent.name])
+    if hp.mouth is not None and not mouth_done and not any("mouth" in s.name.lower() for s in src.shapes):
+        add_mouth(head.parent.name)     # a head without a mouth: its NPC's record gets UBE's all the same
     for name, value in root_extra:
         pynifly.NiStringExtraData.New(dst, name=name, string_value=value, parent=dst.rootNode)
     if smp and not smp_string and hp.smp_string not in [v for n, v in root_extra if n == SMP_NAME]:

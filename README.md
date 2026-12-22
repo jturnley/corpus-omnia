@@ -115,7 +115,7 @@ its pages. Every command takes `--help`, and `corpus-omnia-cli --help` lists the
 | `integrum <step>...` | Corpus Integrum: one step, several (`model mapping`), or `all`, run in order | Corpus Integrum's Steps page |
 | `integrum mods` | List your mods with their faces (`--search`), and add or remove them in the corpus list (`--add`, `--add-matching`, `--remove`; `--sex F` or `M` for one sex's faces only) | Corpus Integrum's Choose mods… |
 | `translatum presets` | Corpus Translatum: converts CBBE 3BA BodySlide presets for UBE 2.0's body, with your OBody rules, in its own mod: every one, or with `--list` those the preset list names; `--dry-run` counts them; run it again after adding presets (`ube-presets` is another name for it) | Corpus Translatum's Presets page |
-| `translatum heads` | Corpus Translatum, experimental: moves women's heads on High Poly Head (`--vanilla`: and the game's own) to UBE 2.0's head and their NPCs to UBE's races, in its own mod; `--physics` adds [Predator]'s UBE physics; face tints aren't redrawn for UBE yet, so it isn't for playing | (command line only) |
+| `translatum heads` | Corpus Translatum, experimental: moves women's heads on High Poly Head (`--vanilla`: and the game's own) to UBE 2.0's head and their NPCs to UBE's races, in its own mod; `--physics` adds [Predator]'s UBE physics; face tints are redrawn for UBE's layout; not yet checked in game | (command line only) |
 | `translatum choose` | List your 3BA presets (`--search`), and add or remove them in the preset list (`--add`, `--add-matching`, `--remove`) | Corpus Translatum's Choose presets… |
 
 Choose the game with `--mo2 FOLDER` (and `--profile NAME` for another profile than the selected one), or with

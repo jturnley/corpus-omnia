@@ -108,6 +108,28 @@ def test_refuses_other_folders():
         assert (out / "something.esp").is_file()
 
 
+def test_a_real_run_may_follow_a_dry_run():
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "out"
+        out.mkdir()
+        report = out / outdir.REPORTS["women"]
+        report.write_text("dry run", encoding="utf-8")
+        before = outdir.claim(out, "women")             # the dry run left its report and no marker
+        assert not report.exists()
+        report.write_text("real run", encoding="utf-8")
+        outdir.record(out, "women", before)
+        assert report.name in (out / outdir.MANIFESTS["women"]).read_text(encoding="utf-8")
+        mixed = Path(d) / "mixed"
+        mixed.mkdir()
+        (mixed / report.name).write_text("x", encoding="utf-8")
+        (mixed / "someone.esp").write_text("x", encoding="utf-8")
+        try:
+            outdir.claim(mixed, "women")                # other files beside a report: not ours
+            raise AssertionError("claimed a folder with someone else's files")
+        except outdir.NotOurFolder:
+            pass
+
+
 def test_old_womens_output_replaced_whole():
     with tempfile.TemporaryDirectory() as d:
         out = Path(d)
@@ -140,6 +162,28 @@ def test_output_of_the_2x_tool_is_read_and_renamed():
         assert base in lines, "the line the 2.x tool commented out is back"
         assert not any("hph_smp_tool.py" in l for l in lines)
         assert lines[-2:] == [outdir.HEADERS["men"] + ": test", "extension = m"]
+
+
+def test_ube_heads_and_renovatums_never_share_a_folder():
+    import corpus_renovatum as reno
+
+    def refused(out, target):
+        try:
+            reno.check_target(out, target)
+        except reno.ToolError:
+            return True
+        return False
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        assert refused(d / outdir.DEFAULT_NAME, "ube") and refused(d / outdir.UBE_HEADS_NAME, "hphp")
+        assert not refused(d / outdir.DEFAULT_NAME, "hphp") and not refused(d / outdir.UBE_HEADS_NAME, "ube")
+        out = d / "renamed"
+        assert not refused(out, "ube") and not refused(out, "hphp")         # a new folder
+        outdir.claim(out, "women")
+        assert refused(out, "ube") and not refused(out, "hphp")
+        with open(out / reno.STAMP, "a", encoding="utf-8") as f:
+            f.write(reno.UBE_STAMP)
+        assert refused(out, "hphp") and not refused(out, "ube")
 
 
 if __name__ == "__main__":          # runnable without pytest

@@ -144,6 +144,7 @@ def test_ube_head_takes_the_sculpt_but_not_at_its_neck():
     assert np.allclose(moved[edge], u.P[edge])                          # the neck edge stays on UBE's body
     top = np.flatnonzero(ball[:, 2] > 0)
     assert np.allclose(moved[top] - u.P[top], [0.0, 0.3, 0.0])
+    assert u.mouth_name == "00UBE_FemaleMouth"          # its head part's name, not its mesh's
     m = u.mouth_verts(moved)
     assert np.allclose(m[0], [4.0, 0.3, 0.0], atol=1e-6)               # the mouth follows its lips
 
