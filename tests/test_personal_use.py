@@ -4,6 +4,7 @@
 """
 import contextlib
 import io
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -15,6 +16,9 @@ import corpus_renovatum  # noqa: E402
 import omnia_cli  # noqa: E402
 import personal_use  # noqa: E402
 from hph_male_plus import cli as male  # noqa: E402
+
+_LOCAL = tempfile.TemporaryDirectory()
+os.environ["LOCALAPPDATA"] = _LOCAL.name          # never this PC's own preset list ("ube choose" reads it)
 
 
 def run(argv):
@@ -74,6 +78,23 @@ def test_brightness_needs_the_flag():
         assert rc == 1 and not refused(err), (rc, err)
 
 
+def test_oldheads_needs_the_flag():
+    with tempfile.TemporaryDirectory() as d:
+        rc, _, err = run(["oldheads", "--data", d])
+        assert rc == 1 and refused(err), (rc, err)
+        rc, _, err = run(["oldheads", "--data", d, personal_use.FLAG])
+        assert rc == 1 and not refused(err), (rc, err)
+
+
+def test_ube_steps_need_the_flag():
+    for cmd in (["ube", "presets"], ["ube-presets"], ["ube", "heads"]):
+        with tempfile.TemporaryDirectory() as d:
+            rc, _, err = run([*cmd, "--data", d])
+            assert rc == 1 and refused(err), (cmd, rc, err)
+            rc, _, err = run([*cmd, "--data", d, personal_use.FLAG])
+            assert rc == 1 and not refused(err), (cmd, rc, err)
+
+
 def test_morphs_passes_the_flag_on():
     seen, real = [], corpus_renovatum.main
     corpus_renovatum.main = lambda argv: seen.append(argv)
@@ -90,6 +111,8 @@ def test_commands_that_make_nothing_dont_ask():
     assert rc == 0 and personal_use.FLAG in out
     with tempfile.TemporaryDirectory() as d:
         rc, _, err = run(["check", "--data", d])
+        assert not refused(err)
+        rc, _, err = run(["ube", "choose", "--data", d])     # lists presets, writes only the list
         assert not refused(err)
     for parser in (male.build_parser(),):
         assert personal_use.FLAG in parser.format_help()

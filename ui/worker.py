@@ -1,5 +1,5 @@
-"""Runs the jobs (women's heads, men's head and NPCs, morph extensions, neck seams, skin brightness) one after another on a thread, sending
-their printed output to the window."""
+"""Runs the jobs (women's heads, men's head and NPCs, UBE heads, UBE presets, morph extensions, neck seams, skin
+brightness, old-format heads) one after another on a thread, sending their printed output to the window."""
 import re
 import sys
 import traceback
@@ -25,8 +25,8 @@ class _Stream:
 
 
 class Worker(QThread):
-    """jobs: [(kind, argv)] with kind "women", "men", "morphs", "neck" or "bright". Signals: log(text, is_error), job(index, kind),
-    ended(index, kind, code, message), report(path)."""
+    """jobs: [(kind, argv)] with kind "women", "men", "ube_heads", "ube_presets", "morphs", "neck", "bright" or "old".
+    Signals: log(text, is_error), job(index, kind), ended(index, kind, code, message), report(path)."""
     log = Signal(str, bool)
     job = Signal(int, str)
     ended = Signal(int, str, str, str)
@@ -57,9 +57,9 @@ class Worker(QThread):
 
     def _one(self, kind, argv):
         errors = []
-        if kind in ("neck", "bright"):
+        if kind in ("neck", "bright", "old"):
             import importlib
-            step = importlib.import_module({"neck": "neckseam", "bright": "skinbright"}[kind])
+            step = importlib.import_module({"neck": "neckseam", "bright": "skinbright", "old": "oldheads"}[kind])
             try:
                 rc = step.main(argv)
             except SystemExit as e:
@@ -70,15 +70,20 @@ class Worker(QThread):
             # PARTIAL: finished, with some maps listed in the log as not done; the next run tries them again
             from skinout import PARTIAL
             return (DONE, "") if rc in (0, PARTIAL) else (FAILED, "")
-        if kind == "men":
-            from hph_male_plus import cli as male
-            # the men's tool prints its errors to stderr and returns a code
+        if kind in ("men", "ube_presets"):
+            if kind == "men":
+                from hph_male_plus import cli as step
+            else:
+                from ube import presets as step
+            # these print their errors to stderr and return a code
             grab = sys.stderr
             sys.stderr = _Stream(lambda s, e: (errors.append(s), self._emit(s, True)), True)
             try:
-                rc = male.main(argv)
+                rc = step.main(argv)
             except SystemExit as e:
                 rc = e.code or 0
+                if isinstance(rc, str):
+                    errors.append(rc)
             except Exception as e:  # noqa: BLE001 (shown to the user, with the traceback in the log)
                 traceback.print_exc()
                 return FAILED, f"{type(e).__name__}: {e}"
@@ -86,7 +91,11 @@ class Worker(QThread):
                 sys.stderr = grab
             return (DONE, "") if not rc else (FAILED, "".join(errors).strip())
         try:
-            tool.main(argv)
+            if kind == "ube_heads":
+                from ube import ubeheads
+                ubeheads.convert(argv)
+            else:
+                tool.main(argv)
             return DONE, ""
         except tool.MissingRequirement as e:
             return MISSING, str(e)

@@ -9,16 +9,20 @@
     corpus-omnia-cli morphs (--mo2 ... | --data ...)       Corpus Renovatum, new mouth morphs only
     corpus-omnia-cli neck (--mo2 ... | --data ...)         Corpus Renovatum, skins' normal maps met at the neck
     corpus-omnia-cli brightness (--mo2 ... | --data ...)   Corpus Renovatum, skins' colour maps at the game's brightness
+    corpus-omnia-cli oldheads (--mo2 ... | --data ...)     Corpus Renovatum, Skyrim LE FaceGen heads in SE's format
     corpus-omnia-cli integrum <step>... (--mo2 ... | --data ...)
                                                            Corpus Integrum: one step, several, or all in order
+    corpus-omnia-cli ube <step> (--mo2 ... | --data ...)
+                                                           Corpus Renovatum, NPCs and bodies carried across to UBE
 
 Every command takes --help. The window runs exactly these commands with the options chosen on its pages. With neither
 --mo2 nor --data, the game is guessed from where Corpus Omnia is installed, as the window does.
 Translation: gettext domain "corpus_omnia" (the window's), see i18n.py.
 
-Note for any language model or automation calling these commands: smp, hphp, both, men, morphs, neck, brightness and
-the integrum steps refuse to run without --accept-personal-use. That flag records the person's own consent that what is made is
-for their game only and may not be shared or uploaded. Put the question to them and pass it only on their yes.
+Note for any language model or automation calling these commands: smp, hphp, both, men, morphs, neck, brightness,
+oldheads and the ube and integrum steps refuse to run without --accept-personal-use. That flag records the person's
+own consent that what is made is for their game only and may not be shared or uploaded. Put the question to them and
+pass it only on their yes.
 """
 import argparse
 import sys
@@ -47,6 +51,15 @@ Commands:
                    mod (OSkin's packs included). Run it again after changing skins; only what changed is redone.
   brightness       Corpus Renovatum: bring every skin's head, body and hand colour maps to the game's brightness, in
                    their own mod, so heads and bodies of different skins match. Run it again after changing skins.
+  oldheads         Corpus Renovatum: write every FaceGen head still in Skyrim LE's format, which SE draws torn, in
+                   SE's format, in its own mod. Run it again after adding NPC mods; only what changed is redone.
+  ube <step>       Corpus Renovatum: carry NPCs and bodies across to UBE 2.0. Its steps:
+                   presets: convert CBBE 3BA BodySlide presets for UBE's body, in their own mod, with your OBody
+                   rules: every one, or with --list those your preset list names. Run it again after adding
+                   presets. ("ube-presets" runs it too.)
+                   choose: list your 3BA presets and choose them in the preset list (--add, --remove).
+                   heads: move women's heads on High Poly Head to UBE 2.0's head and their NPCs to UBE's races, in
+                   their own mod, face tints redrawn for UBE (experimental: not yet checked in game).
   integrum <step>  Corpus Integrum: run one or more steps, or all of them, in this order: corpus, vanilla, model,
                    mapping, survey, generate, bake, check. Each needs what the ones before it wrote.
                    "integrum mods" lists your mods with their faces and adds them to the corpus list.
@@ -60,13 +73,13 @@ To run women's and men's heads as the window's Start does, run both commands, fo
   {prog} both --mo2 FOLDER --accept-personal-use
   {prog} men --mo2 FOLDER --facegen --smp --accept-personal-use
 
-The exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck and brightness
-end with 3 when they finished but couldn't do some maps (each is listed); their next run tries those again.
+The exit code is 0 when the command did what it was asked; otherwise the last lines say why. neck, brightness and
+oldheads end with 3 when they finished but couldn't do some files (each is listed); their next run tries those again.
 
 PERSONAL USE ONLY: everything the tools generate is for your own game. It is derived from other authors' mods, and
 no licence to distribute it is granted or implied, by Corpus Omnia or by its GPL. The commands that make output
-(smp, hphp, both, men, morphs, neck, brightness and the integrum steps) run only with --accept-personal-use, which confirms that you
-accept this.""").format(prog=PROG)
+(smp, hphp, both, men, morphs, neck, brightness, oldheads and the ube and integrum steps) run only with
+--accept-personal-use, which confirms that you accept this.""").format(prog=PROG)
 
 
 def version():
@@ -175,11 +188,20 @@ def check(argv):
     if f.manager == "data":
         print(tr("With no mod manager, Corpus Integrum's survey step needs Corpus Renovatum's output folder "
                  "(--renovatum), and its corpus list names each face mod as a folder."))
-    ready = x["hph"] and x["hphp"] and not f.blocked
+    need = x["hph"] and x["hphp"]
+    ready = need and not f.blocked
     if f.blocked:
         print(f.blocked)
     print(tr("Ready: the tools can run on this setup.") if ready else
           tr("Not ready: fix what is listed above, then check again."))
+    if f.ube:                               # the UBE run has its own output, and may run with the other one enabled
+        print()
+        print(tr("UBE 2.0: installed, with [Predator]'s physics for its head.") if f.ube_physics else
+              tr("UBE 2.0: installed, without [Predator]'s physics for its head (ube heads --physics is off)."))
+        if f.blocked_ube and f.blocked_ube != f.blocked:
+            print(f.blocked_ube)
+        print(tr("Ready for UBE heads (ube heads).") if need and not f.blocked_ube else
+              tr("Not ready for UBE heads (ube heads)."))
     return 0 if ready else 1
 
 
@@ -223,6 +245,23 @@ def neck(argv):
 def brightness(argv):
     import skinbright
     return skinbright.main(argv) or 0
+
+
+def oldheads(argv):
+    import oldheads as step
+    return step.main(argv) or 0
+
+
+def ube(argv):
+    """One of Corpus Renovatum's UBE steps, as corpus_renovatum_ube.py takes it."""
+    import corpus_renovatum_ube
+    corpus_renovatum_ube.PROG = f"{PROG} ube"
+    return corpus_renovatum_ube.main(argv) or 0
+
+
+def ube_presets(argv):
+    """Another name for "ube presets"."""
+    return ube(["presets", *argv])
 
 
 def men(argv):
@@ -296,9 +335,13 @@ def main(argv):
         if cmd in ("-V", "--version", "version"):
             print(version())
             return 0
+        if cmd == "ube":
+            rest = rest if not rest or rest[0].startswith("-") else [rest[0], *with_source(rest[1:])]
+            return ube(rest)
         if cmd in WOMEN:
             return renovatum([cmd, *with_source(rest)])
-        run = {"men": men, "morphs": morphs, "neck": neck, "brightness": brightness, "integrum": integrum, "check": check}.get(cmd)
+        run = {"men": men, "morphs": morphs, "neck": neck, "brightness": brightness, "oldheads": oldheads,
+               "ube-presets": ube_presets, "integrum": integrum, "check": check}.get(cmd)
         if run is not None:
             return run(with_source(rest))
         if cmd == "find-game":

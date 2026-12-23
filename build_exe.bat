@@ -24,8 +24,8 @@ for %%T in (tests\test_*.py) do (
 echo All tests passed.
 set COMMON=--noconfirm --onefile --workpath build --distpath dist --specpath build ^
   --add-data "%~dp0third_party\pynifly;third_party\pynifly" --icon "%~dp0ui\assets\corpus_omnia.ico" ^
-  --collect-submodules hph_male_plus --collect-submodules integrum ^
-  --hidden-import omnia_cli --hidden-import corpus_renovatum --hidden-import corpus_integrum --hidden-import detect ^
+  --collect-submodules hph_male_plus --collect-submodules integrum --collect-submodules ube ^
+  --hidden-import omnia_cli --hidden-import corpus_renovatum --hidden-import corpus_integrum --hidden-import corpus_renovatum_ube --hidden-import detect ^
   --hidden-import gamelocate --hidden-import scipy.spatial --hidden-import scipy.linalg ^
   --hidden-import trimesh.triangles --hidden-import PIL.Image --hidden-import PIL.ImageDraw ^
   --hidden-import ctypes --hidden-import dataclasses --hidden-import enum --hidden-import typing ^

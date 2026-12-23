@@ -20,7 +20,7 @@ import corpus_integrum as cli
 import personal_use
 from integrum import __version__
 from integrum.pipeline import ORDER as STEPS, OUTPUT_MOD    # shared with the command line
-from integrum.shared import RENOVATUM_STAMPS, renovatum_output
+from integrum.shared import MEN_STAMP, RENOVATUM_STAMPS, beside_men, is_ube_output, renovatum_output, ube_output
 from integrum import corpuslist
 
 from .i18n import noop, tr
@@ -51,7 +51,8 @@ def default_work():
 
 
 class StepWorker(QThread):
-    """steps: [(step, argv)]. Signals: log(text, is_error), step(index, name), ended(index, name, code)."""
+    """steps: [(step, argv)], each run through corpus_integrum.main. Signals: log(text, is_error), step(index, name),
+    ended(index, name, code)."""
     log = Signal(str, bool)
     step = Signal(int, str)
     ended = Signal(int, str, str)
@@ -94,6 +95,7 @@ class IntegrumTab(Section):
         super().__init__(name, tr("NPC Style Unifier"), __version__, guide=guide)
         self.win = win              # the window: its folder, profile, worker count and what was found
         self.worker = None
+        self._ube_found = None      # (what was found, the UBE heads mod in it): ube_heads
         self.ran = []
         self.failed = False
         self.set_pages([(tr("Setup"), self.build_setup()), (tr("Steps"), self.build_steps()),
@@ -138,8 +140,11 @@ class IntegrumTab(Section):
                            "corpus list.")))
         self.renovatum = PathField(tr("Choose Corpus Renovatum's output folder"))
         f.add(field_row(tr("Corpus Renovatum's output"), self.renovatum,
-                        tr("The folder Corpus Renovatum wrote its heads into, filled in from its Output page. "
-                           "Choose another folder only if its heads are somewhere else.")))
+                        tr("The folder Corpus Renovatum wrote its heads into, filled in from its Women's heads page "
+                           "(or its Output page, with Convert to High Poly Head+ off). "
+                           "Choose another folder only if its heads are somewhere else. Its UBE heads, when you made "
+                           "them, are found by themselves: each NPC gets the new face on the head it wears in your "
+                           "game, High Poly Head+ or UBE.")))
         self.out_dir = PathField()
         f.add(field_row(tr("Output mod"), self.out_dir,
                         tr("The bake step writes the new FaceGen heads here. Install or enable it in your mod "
@@ -299,7 +304,9 @@ class IntegrumTab(Section):
             QMessageBox.warning(self, w.windowTitle(), tr("Your mods couldn't be listed ({error}). Check the game in "
                                                           "Corpus Omnia's Settings.").format(error=e))
             return
-        dlg = ModPicker(self, mods, corpuslist.face_counts(self.renovatum.text()), corpuslist.listed(old),
+        dlg = ModPicker(self, mods, corpuslist.face_counts(
+            self.renovatum.text(), beside_men(self.renovatum.text(), w.found.mods_dir, w.found.enabled) or "",
+            self.ube_heads(w.found)), corpuslist.listed(old),
                         corpuslist.sexes(old))
         if not dlg.exec():
             return
@@ -315,11 +322,26 @@ class IntegrumTab(Section):
         """Corpus Renovatum's output as its Output page names it, when a run has written there; else the one found
         in the mods folder (its 2.x name too, or Vortex's name for it); else the Output page's folder."""
         reno = self.win.out_dir.text()
-        if reno and any((Path(reno) / s).is_file() for s in RENOVATUM_STAMPS):
+        if reno and any((Path(reno) / s).is_file() for s in (*RENOVATUM_STAMPS, MEN_STAMP)):
             return reno
         if f.mods_dir and f.manager != "data":
             return str(renovatum_output(f.mods_dir, f.enabled))      # an enabled one first, as the steps choose
         return reno
+
+    def ube_heads(self, f):
+        """Corpus Renovatum's UBE heads mod: the folder on its Women's heads page when a run has written there; else
+        the one found in the mods folder; "" when there is none."""
+        ube = self.win.ube.out_dir.text()
+        if ube and is_ube_output(ube):
+            return ube
+        if not f or not f.mods_dir or f.manager == "data":
+            return ""
+        if self._ube_found is None or self._ube_found[0] is not f:       # looks into every mod: once per check
+            self._ube_found = (f, str(ube_output(f.mods_dir, f.enabled) or ""))
+        return self._ube_found[1]
+
+    def forget_ube_heads(self):
+        self._ube_found = None
 
     def steps(self):
         """[(step, argv)] for the chosen steps, or raises ValueError with a sentence for the user."""
@@ -347,6 +369,9 @@ class IntegrumTab(Section):
                   personal_use.FLAG]
         if self.renovatum.text():
             common += ["--renovatum", self.renovatum.text()]
+        ube = self.ube_heads(f)
+        if ube:
+            common += ["--ube-heads", ube]
         if self.out_dir.text():
             common += ["--out", self.out_dir.text()]
         out = []

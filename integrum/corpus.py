@@ -26,7 +26,7 @@ from .facegen import FACEGEOM, layout_key, parse_name, read_head
 from .geometry import rigid_align
 from .i18n import noop, tr, trn
 from .records import base_race, is_child, load_npcs
-from .shared import (MEN_REPORTS, WOMEN_REPORTS, NoModsFolder, game_files, hph, renovatum_dir, renovatum_output, report,
+from .shared import (MEN_REPORTS, WOMEN_REPORTS, NoModsFolder, game_files, hph, renovatum_dirs, renovatum_output, report,
                      source_key)
 
 
@@ -38,6 +38,7 @@ SKIP_TEXT = {
     "rotated": noop("a rotated head shape"),
     "no head file": noop("the pack has no head file for its clone"),
     "not an HPH head": noop("not on High Poly Head's layout"),
+    "not a UBE head": noop("not on UBE's head"),
     "no vanilla head": noop("not on the vanilla human head (beast races and custom heads)"),
     "head not skinned to the head bone": noop("head not skinned to the head bone"),
     "duplicate": noop("the same NPC twice from one source"),
@@ -171,9 +172,10 @@ def align_group(X, iterations=3):
 HPHP_REPORTS = ((WOMEN_REPORTS, "kind", "HPH"), (MEN_REPORTS, "layout", "HPH male"))
 
 
-def hphp_heads(output_dir, mods):
+def hphp_heads(output_dir, mods, target="HPH+"):
     """{mod: [path of its head's HPH+ conversion]}: the heads Corpus Renovatum converted to High Poly Head+ from each
-    mod, read from its reports. Those are the heads the game shows, built with the same fit the game's head uses."""
+    mod, read from its reports. Those are the heads the game shows, built with the same fit the game's head uses.
+    `target` "UBE": those it converted to UBE's head instead."""
     out = defaultdict(list)
     for names, col, kind in HPHP_REPORTS:
         path = report(output_dir, names)
@@ -181,9 +183,31 @@ def hphp_heads(output_dir, mods):
             continue
         with open(path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
-                if row["source"] in mods and row["status"] == "ok" and row[col] == kind:
+                if row["source"] in mods and row["status"] == "ok" and row[col] == kind \
+                        and (row.get("target") == "UBE") == (target == "UBE"):
                     out[row["source"]].append(Path(output_dir) / row["file"])
     return out
+
+
+def _folders(renovatum):
+    """Corpus Renovatum's output folders as a list: none, one path, or shared.renovatum_dirs's list."""
+    return [Path(d) for d in (renovatum if isinstance(renovatum, (list, tuple)) else [renovatum]) if d]
+
+
+def ube_files(mods, cfg, renovatum, have):
+    """[head path] of one or more mods' heads Corpus Renovatum converted to UBE's head, for the NPCs without an HPH+
+    conversion (`have`: those there is one for): with only UBE heads made, the corpus is read from them. A corpus list
+    that names its own converted_by mod means that mod alone."""
+    if cfg.get("base") != "HPH+" or cfg.get("converted_by"):
+        return []
+    taken, out = {parse_name(p) for p in have if Path(p).is_file()}, []
+    for d in _folders(renovatum):
+        for paths in hphp_heads(d, mods, "UBE").values():
+            for p in paths:
+                if parse_name(p) not in taken and p.is_file():
+                    taken.add(parse_name(p))
+                    out.append(p)
+    return sorted(out)
 
 
 def source_files(mods_dir, mods, cfg, renovatum=None):
@@ -193,7 +217,16 @@ def source_files(mods_dir, mods, cfg, renovatum=None):
         if cfg.get("converted_by") and mods_dir:
             out = Path(mods_dir) / cfg["converted_by"]
         else:
-            out = Path(renovatum) if renovatum else renovatum_output(mods_dir) if mods_dir else None
+            dirs = _folders(renovatum)
+            if dirs:
+                found, taken = defaultdict(list), set()
+                for d in dirs:                    # a head in two of them (a men's output of its own) is read once
+                    for mod, paths in hphp_heads(d, mods).items():
+                        new = [p for p in paths if parse_name(p) not in taken]
+                        found[mod] += new
+                        taken |= {parse_name(p) for p in new if p.is_file()} if len(dirs) > 1 else set()
+                return found
+            out = renovatum_output(mods_dir) if mods_dir else None
         if out is None:
             raise NoModsFolder()
         return hphp_heads(out, mods)
@@ -202,9 +235,10 @@ def source_files(mods_dir, mods, cfg, renovatum=None):
     return {mod: sorted((Path(mods_dir) / mod / FACEGEOM).glob("*/*.nif")) for mod in mods}
 
 
-def _items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
+def _items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None, refs=None):
     """(npc or None, task) per head of one corpus mod. read_item(task) gives (verts, tris) or (None, reason); a task
-    is a plain tuple, so it can be read in a worker process. `src` is the game's shared.source_key."""
+    is a plain tuple, so it can be read in a worker process. `src` is the game's shared.source_key; `refs()` gives the
+    meshes a UBE head is carried onto HPH+ through (ube.references), asked for only when there is such a head."""
     pack = cfg.get("packs", {}).get(mod)
     if pack and pack.get("kind") == "cotr":    # COtR-head FaceGen heads in a folder, carried onto HPH+ (cotr.py)
         for path in sorted(Path(pack["path"]).glob(pack.get("glob", "**/FaceGeom/*/*.nif"))):
@@ -225,9 +259,17 @@ def _items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
         for target, _face, path in pack_heads(pack["path"], pack["plugin"]):
             yield by_edid.get(target.lower()), ("recast", src, None if path is None else str(path))
         return
-    for path in sorted(source_files(mods_dir, [mod], cfg, renovatum).get(mod, [])):
+    paths = sorted(source_files(mods_dir, [mod], cfg, renovatum).get(mod, []))
+    ube = ube_files([mod], cfg, renovatum, paths) if refs else []
+    replaced = {parse_name(p) for p in ube}
+    for path in paths:
         key = parse_name(path)
+        if key in replaced:                    # its HPH+ conversion is gone from the disk; the UBE one is read
+            continue
         yield (npcs.get(key) if key else None), ("head", str(path), key)
+    for path in ube:
+        key = parse_name(path)
+        yield (npcs.get(key) if key else None), ("ube", tuple(refs()), str(path))
 
 
 _CONVERTERS = {}   # this process's head converters, built on first use (each worker builds its own)
@@ -271,7 +313,11 @@ def read_item(task):
         _, path, key = task
         head, why = read_head(Path(path), *key)
         return (head.verts, head.tris) if head else (None, why)
-    if kind == "recast":
+    if kind == "ube":                          # a UBE head Corpus Renovatum made, carried back onto HPH+ (ube.py)
+        from .ube import bridge
+        _, refs, path = task
+        conv = bridge(refs)
+    elif kind == "recast":
         _, src, path = task
         if path is None:
             return None, "no head file"
@@ -286,10 +332,11 @@ def read_item(task):
     return (verts, np.asarray(conv.hp.tris, dtype=np.int64)) if why is None else (None, why)
 
 
-def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, renovatum=None):
+def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, renovatum=None, refs=None):
     """{group: {"rows": [(n,3)...], "tris": .., "ids": [form..], "mods": [mod..]}} and a skip counter. Each mod's
     heads are read on every core (`workers`); what is kept doesn't depend on how many. `src` is the game's
-    shared.source_key (for the packs that convert heads), `renovatum` Corpus Renovatum's output folder."""
+    shared.source_key (for the packs that convert heads), `renovatum` Corpus Renovatum's output folder or
+    folders, `refs` as in _items."""
     from .parallel import pmap
     cfg = cfg or {}
     groups = defaultdict(lambda: {"rows": [], "ids": [], "mods": [], "paths": [], "tris": None})
@@ -297,7 +344,7 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
     by_edid = {n.edid.lower(): n for n in npcs.values() if n.edid}
     taken = set()                       # NPCs an earlier source gave a face, with one_face_per_npc
     for mod in mods:
-        items = list(_items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum))
+        items = list(_items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum, refs))
         log(trn("{mod}: {n} head to read.", "{mod}: {n} heads to read.", len(items)).format(mod=mod, n=len(items)))
         seen, todo = set(), []
         for npc, task in items:
@@ -328,7 +375,8 @@ def collect(mods_dir, mods, npcs, cfg=None, log=print, workers=None, src=None, r
             g["ids"].append(npc.form)
             taken.add(npc.form)
             g["mods"].append(mod)
-            g["paths"].append(_task_path(task) or "")       # its FaceGen file, whose textures bake's skin choice reads
+            # its FaceGen file, whose textures bake's skin choice reads; not a UBE head's, which has UBE's textures
+            g["paths"].append("" if task[0] == "ube" else _task_path(task) or "")
             g["tris"] = tris if g["tris"] is None else g["tris"]
     return groups, skipped
 
@@ -421,10 +469,38 @@ def run(args):
     g = game_files(src)
     print(tr("Reading NPC records from the plugins."))
     npcs = load_npcs(g, getattr(args, "workers", None))
-    renovatum = renovatum_dir(args, g)
+    renovatum = renovatum_dirs(args, g)
     by_edid = {n.edid.lower(): n for n in npcs.values() if n.edid}
-    plan = [(mod, list(_items(src, g.mods_dir, mod, cfg, npcs, by_edid, renovatum))) for mod in cfg["mods"]]
+    found = []
+
+    def refs():
+        if not found:
+            from .ube import references
+            found.extend(references(g, Path(args.work) / "ube"))
+        return found
+
+    def make_plan():
+        return [(mod, list(_items(src, g.mods_dir, mod, cfg, npcs, by_edid, renovatum, refs))) for mod in cfg["mods"]]
+
+    try:
+        plan = make_plan()
+    except FileNotFoundError as e:                # UBE was taken out, but its heads mod is still there
+        refs = None
+        plan = make_plan()
+        if not any(_task_path(task) for _, items in plan for _, task in items):      # nothing else to learn from
+            raise
+        print(tr("Corpus Renovatum's UBE heads are left out of the corpus: {path} isn't in your load "
+                 "order.").format(path=e))
     key = corpus_fingerprint(cfg, plan, reference_files(cfg, g))
+    if found:                                     # and how UBE's heads are carried back onto HPH+
+        from .fingerprint import digest
+        from .ube import key_part
+        key = digest(key, key_part(found))
+    from_ube = sum(task[0] == "ube" for _, items in plan for _, task in items)
+    if from_ube:
+        print(trn("{n} head is read from Corpus Renovatum's UBE heads, since it has no High Poly Head+ conversion.",
+                  "{n} heads are read from Corpus Renovatum's UBE heads, since they have no High Poly Head+ "
+                  "conversion.", from_ube).format(n=from_ube))
     summary = None if getattr(args, "rebuild_all", False) else _cached(out, key)
     if summary is not None:
         print(tr("The corpus hasn't changed since the last run, so its heads are taken from {folder} as they "
@@ -433,7 +509,7 @@ def run(args):
     else:
         earlier = _recorded_groups(out)
         groups, skipped = collect(g.mods_dir, cfg["mods"], npcs, cfg, workers=getattr(args, "workers", None),
-                                  src=src, renovatum=renovatum)
+                                  src=src, renovatum=renovatum, refs=refs)
         groups_summary = {}
         for name, grp in sorted(groups.items()):
             X = align_group(grp["rows"])

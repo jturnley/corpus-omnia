@@ -27,7 +27,9 @@ def norm(rel):
 BASE_ARCHIVES = ["Skyrim - Meshes0.bsa", "Skyrim - Meshes1.bsa"]
 VORTEX_MANIFEST = "vortex.deployment.json"
 GAME_DATA = "<game>"          # the game's own Data folder, as a root's name
+OVERWRITE = "<overwrite>"     # MO2's overwrite folder
 PLAIN_DATA = "<data>"         # a plain Data folder with no mod manager
+FIXED_ROOTS = {GAME_DATA, PLAIN_DATA, OVERWRITE}     # always read: exclude_mods can't leave them out
 
 
 def plugins_folder(data):
@@ -130,11 +132,12 @@ class VortexDeployment:
     Ordinary lookups touch only the file asked for. The first fall-through indexes every staged mod's files once
     (in threads), so what is picked never depends on which files were asked for first."""
 
-    def __init__(self, data, staging, deployed, exclude_mods=(), names=None):
+    def __init__(self, data, staging, deployed, exclude_mods=(), names=None, exclude_exact=()):
         self.data, self.staging, self.deployed = Path(data), Path(staging), deployed
         self.names = names or {}           # each file's path as Vortex wrote it, so paths keep their case
         excl = [e.lower() for e in exclude_mods]
-        self.left_out = lambda m: any(m.lower().startswith(e) for e in excl)
+        exact = {e.lower() for e in exclude_exact}
+        self.left_out = lambda m: m.lower() in exact or any(m.lower().startswith(e) for e in excl)
         self.winners = sorted(set(deployed.values()), key=str.lower)       # every mod that won a file: enabled
         self._winner_set = {m.lower() for m in self.winners}
         self.ambiguous = []
@@ -257,8 +260,9 @@ class VortexDeployment:
 
 class GameFiles:
     def __init__(self, *, mo2=None, profile=None, data=None, exclude_mods=(), base_archives=False, roots=None,
-                 plugin_names=()):
-        """`roots` (with `plugin_names`) is a fixed set of folders, highest priority first, and the plugins they hold
+                 plugin_names=(), exclude_exact=()):
+        """`exclude_mods`: mods left out, each with every mod whose name starts with it; `exclude_exact`: only the mods
+        named. `roots` (with `plugin_names`) is a fixed set of folders, highest priority first, and the plugins they hold
         in load order: the resource pack builds from stock installs this way, with no MO2 or game folder."""
         self.base_archives = base_archives
         self._bsa_cache = {}
@@ -273,15 +277,15 @@ class GameFiles:
             self.game_data = self.roots[-1][1]
             self.plugins = [(n, self.find_top(n)) for n in plugin_names if self.find_top(n)]
         elif mo2:
-            self._init_mo2(Path(mo2), profile, exclude_mods)
+            self._init_mo2(Path(mo2), profile, exclude_mods, exclude_exact)
         elif data:
-            self._init_data(Path(data), exclude_mods)
+            self._init_data(Path(data), exclude_mods, exclude_exact)
         else:
             raise ValueError("give --mo2, --data or roots")
         self.bsas = self._find_bsas()
 
     # ------------------------------------------------------------------ setup
-    def _init_mo2(self, mo2, profile, exclude_mods):
+    def _init_mo2(self, mo2, profile, exclude_mods, exclude_exact=()):
         ini = (mo2 / "ModOrganizer.ini").read_text(encoding="utf-8", errors="replace")
 
         def setting(key):
@@ -298,27 +302,29 @@ class GameFiles:
         self.mods_dir = mods_dir
         self.profile, self.profiles_dir = profile, prof.parent
         excl = [e.lower() for e in exclude_mods]
+        exact = {e.lower() for e in exclude_exact}
         mods = []
         self.enabled_roots = [("<overwrite>", overwrite)]      # every enabled mod, exclusions or not
         for line in (prof / "modlist.txt").read_text(encoding="utf-8").splitlines():
             if line.startswith("+"):
                 name = line[1:]
                 self.enabled_roots.append((name, mods_dir / name))
-                if not any(name.lower().startswith(e) for e in excl):
+                if name.lower() not in exact and not any(name.lower().startswith(e) for e in excl):
                     mods.append(name)
         # modlist.txt lists the highest priority first; overwrite beats every mod, the game folder loses to all.
         self.roots = [("<overwrite>", overwrite)] + [(m, mods_dir / m) for m in mods] + [(GAME_DATA, self.game_data)]
         self.plugins_txt = prof / "plugins.txt"
         self.plugins = self._load_order(prof / "plugins.txt", prof / "loadorder.txt")
 
-    def _init_data(self, data, exclude_mods=()):
+    def _init_data(self, data, exclude_mods=(), exclude_exact=()):
         if not (data / "Skyrim.esm").is_file():
             raise FileNotFoundError(data / "Skyrim.esm")
         self.game_data = data
         vortex = read_vortex_manifest(data)
         if vortex and vortex[1]:
             self.manager = "vortex"
-            self.vortex = VortexDeployment(data, vortex[0], vortex[1], exclude_mods, vortex[2])
+            self.vortex = VortexDeployment(data, vortex[0], vortex[1], exclude_mods, vortex[2],
+                                           exclude_exact)
             self.mods_dir = vortex[0]
             # Mods that won a file, then the Data folder. Lookups go through self.vortex; these are for listing.
             self.enabled_roots = [(m, vortex[0] / m) for m in self.vortex.winners]
@@ -351,6 +357,7 @@ class GameFiles:
         if loadorder_txt.exists():
             order = [l.strip() for l in loadorder_txt.read_text(encoding="utf-8", errors="replace").splitlines()
                      if l.strip() and not l.startswith("#")]
+            order += listed         # MO2 may save loadorder.txt later than plugins.txt: a plugin just enabled is last
         else:
             order = implicit + listed
         seen = set()
@@ -467,6 +474,27 @@ class GameFiles:
                 if key not in v.deployed and key != norm(VORTEX_MANIFEST):
                     out.setdefault(key, Path(dirpath) / f)
         return out
+
+    def marked_mods(self, markers, staged=False):
+        """generated_outputs, and under Vortex every mod with a marker of its own in the staging folder: outputs of
+        one kind share a marker path, and the deployment names only the mod that won it. `staged`: disabled mods
+        too, which a file left out of the winner can fall through to (VortexDeployment.resolve)."""
+        found = self.generated_outputs(markers)
+        if self.vortex:
+            marks = {m.lower() for m in markers}
+            marks |= {m + VORTEX_PLACEHOLDER for m in marks}         # what a "move" deployment leaves behind
+            try:
+                roots = [(e.name, e.path) for e in os.scandir(self.mods_dir) if e.is_dir()] if staged \
+                    else self.enabled_roots
+            except OSError:
+                roots = self.enabled_roots
+            for name, root in roots:
+                try:
+                    if name not in found and any(e.name.lower() in marks for e in os.scandir(root) if e.is_file()):
+                        found.append(name)
+                except OSError:
+                    pass
+        return found
 
     def generated_outputs(self, markers):
         """Enabled mods (or the Data folder) holding any of these marker files at their root."""

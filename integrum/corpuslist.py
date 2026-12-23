@@ -90,20 +90,21 @@ def installed_mods(g):
     return out
 
 
-def face_counts(renovatum_dir):
+def face_counts(*renovatum_dirs):
     """{mod: number of its heads the corpus step can learn from}, read from Corpus Renovatum's reports in
-    `renovatum_dir`. {} when it has none (no run yet) or they can't be read."""
-    counts = {}
-    if not renovatum_dir:
-        return counts
-    for names, col, kind in LEARNABLE:
-        path = report(renovatum_dir, names)
+    `renovatum_dirs` (its main output and its UBE heads; an NPC converted in both counts once). {} when there are
+    none (no run yet) or they can't be read."""
+    counts, seen = {}, set()
+    for folder, (names, col, kind) in ((d, x) for d in renovatum_dirs if d for x in LEARNABLE):
+        path = report(folder, names)
         if path is None:
             continue
         try:
             with open(path, encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
-                    if row.get("status") == "ok" and row.get(col) == kind and row.get("source"):
+                    if row.get("status") == "ok" and row.get(col) == kind and row.get("source") \
+                            and (row["source"], row.get("file")) not in seen:
+                        seen.add((row["source"], row.get("file")))
                         counts[row["source"]] = counts.get(row["source"], 0) + 1
         except (OSError, UnicodeDecodeError, csv.Error):
             continue
@@ -338,14 +339,14 @@ def run(args, out=print):
     """The command line's "mods": list the mods (--search, --with-faces), or change the corpus list (--add,
     --add-matching, --remove). Returns the exit code."""
     from .i18n import tr, trn
-    from .shared import NoModsFolder, game_files, renovatum_dir, source_key
+    from .shared import NoModsFolder, game_files, renovatum_dirs, source_key
     g = game_files(source_key(args))
     if not g.mods_dir:
         raise NoModsFolder()
     mods = installed_mods(g)
     names = [n for n, _ in mods]
     enabled = {n.lower(): on for n, on in mods}
-    counts = face_counts(renovatum_dir(args, g))
+    counts = face_counts(*renovatum_dirs(args, g))
     path = Path(args.corpus)
     try:
         _, old = read(path)

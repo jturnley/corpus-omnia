@@ -35,10 +35,18 @@ def test_unknown_command():
 
 
 def test_every_command_has_help():
-    for cmd in (["smp"], ["hphp"], ["both"], ["men"], ["morphs"], ["neck"], ["brightness"], ["check"], ["find-game"], ["integrum"],
+    for cmd in (["smp"], ["hphp"], ["both"], ["men"], ["morphs"], ["neck"], ["brightness"], ["oldheads"],
+                ["ube-presets"], ["ube", "presets"], ["ube", "heads"], ["check"], ["find-game"], ["integrum"],
                 ["integrum", "survey"], ["integrum", "bake"]):
         rc, out, _ = run([*cmd, "--help"])
         assert rc == 0 and "usage: corpus-omnia-cli" in out, cmd
+
+
+def test_ube_lists_its_steps():
+    rc, out, _ = run(["ube", "--help"])
+    assert rc == 0 and "corpus-omnia-cli ube" in out and "presets" in out
+    rc, _, err = run(["ube", "bogus"])
+    assert rc == 2 and "bogus" in err
 
 
 def test_wrong_arguments():

@@ -14,6 +14,13 @@ XML_REL = r"SKSE\Plugins\hdtSkinnedMeshConfigs\HP_Head SMP\HP_Head.xml"
 PREDATOR_REF_REL = r"CalienteTools\BodySlide\ShapeData\[Predator] High Poly Head (SMP)\femaleHead.nif"
 HPHP_NIF_REL = r"meshes\HPHP\head\femalehead.nif"
 VANILLA_NIF_REL = r"meshes\actors\character\character assets\femalehead.nif"
+# UBE 2.0's head as [Predator] ships it (over UBE's own): the lip, cheek, nose and throat bones authored on UBE's mesh,
+# and a config of its own for them
+UBE_REF_REL = r"meshes\!UBE\Head\FemaleHead_tangent.nif"
+UBE_XML_REL = r"SKSE\Plugins\hdtSkinnedMeshConfigs\UBE_Head_SMP\UBE_Head_SMP.xml"
+UBE_SHAPE = "00UBE_FemaleHead"         # the head shape UBE_Head_SMP.xml configures
+UBE_MOUTH_REL = r"meshes\!UBE\Mouth\MouthHumanF_tangent.nif"
+UBE_MOUTH_SHAPE = "00UBE_FemaleMouth"   # UBE's mouth head part
 HPHP_TRIS_REL = {"tri": r"meshes\HPHP\head\femalehead.tri",
                  "chargen": r"meshes\HPHP\head\femaleheadchargen.tri",
                  "race": r"meshes\HPHP\head\femaleheadraces.tri"}
@@ -80,8 +87,9 @@ class Topology:
         return float(np.abs(np.asarray(shape.uvs) - self.uvs).sum(axis=1).max())
 
 
-def load_predator(path, xml_rel=XML_REL):
-    """The [Predator] SMP head: HPH topology with SMP helper bones and weights."""
+def load_predator(path, xml_rel=XML_REL, name="HPH"):
+    """The [Predator] SMP head: HPH topology with SMP helper bones and weights (or, as `name` "UBE", UBE's head and
+    its config)."""
     nif = pynifly.NifFile(str(path))
     s = nif.shapes[0]
     weights = s.bone_weights
@@ -89,7 +97,7 @@ def load_predator(path, xml_rel=XML_REL):
     ed = nif.rootNode.get_extra_data(blockname="NiStringExtraData", name=SMP_NAME)
     nodes = [(n.name, n.parent.name, n.transform)
              for nid, n in sorted(nif.node_ids.items()) if nid and type(n) is pynifly.NiNode]
-    return Topology("HPH", s.verts, s.tris, s.uvs, weights, s2b, nodes, ed.string_data if ed else xml_rel)
+    return Topology(name, s.verts, s.tris, s.uvs, weights, s2b, nodes, ed.string_data if ed else xml_rel)
 
 
 # ---------------------------------------------------------------- geometry
@@ -277,6 +285,11 @@ class HPHPlus:
                             for j, b in enumerate(bones)}
         self.topology = Topology("HPH+", self.P, self.tris, self.uvs, self.smp_weights, hph.s2b,
                                  hph.nodes, hph.smp_string)
+        # as a destination head (convert_to_hphp): HPH+ takes [Predator]'s HPH nodes and config, keeps the FaceGen
+        # head's own frame, textures and name, and leaves the mouth alone
+        self.name = "HPH+"
+        self.smp_nodes, self.smp_s2b, self.smp_string = hph.nodes, hph.s2b, hph.smp_string
+        self.own_frame, self.textures, self.head_name, self.mouth = False, {}, None, None
 
     def sculpt(self, head_verts, base_verts):
         """HPH+ vertex positions carrying the NPC's sculpt (offsets from its HPH base)."""
@@ -294,10 +307,143 @@ class HPHPlus:
         return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
+BODY_BONES = {"NPC Head [Head]", "NPC Spine2 [Spn2]", "NPC Neck [Neck]", "NPC L Clavicle [LClv]",
+              "NPC R Clavicle [RClv]"}     # a head's skin bones that aren't physics helpers
+
+
+class EarCarry:
+    """Offsets on one head carried to the ears of UBE's (or back) as one smooth movement. Following the closest point
+    tears UBE's ears open when they are pulled into a point (elves, orcs): its ear is modelled differently, so
+    neighbouring vertices land on the front, the back or the skull behind, which move up to 2 units apart. Here each
+    ear vertex takes a weighted affine fit of how the other head moves around it (moving least squares), which has no
+    jumps and still follows the ear's surface as closely. Blended in over BLEND, from nothing on the cheeks."""
+
+    BLEND = (4.6, 5.4)         # |x| in game units: the heads are 5 half wide in front of the ears, the ears 5.3-6.9
+    RADIUS, RIDGE, POINTS = 0.7, 0.05, 220
+
+    def __init__(self, src, dst):
+        from scipy.spatial import cKDTree
+        src, dst = np.asarray(src, dtype=float), np.asarray(dst, dtype=float)
+        s = np.clip((np.abs(dst[:, 0]) - self.BLEND[0]) / (self.BLEND[1] - self.BLEND[0]), 0, 1)
+        s = s * s * (3 - 2 * s)
+        self.idx = np.flatnonzero(s > 0)
+        self.blend = s[self.idx, None]
+        self.near = np.zeros((len(self.idx), 1), dtype=int)
+        self.w = np.zeros((len(self.idx), 1))
+        if not len(self.idx):
+            return
+        _, first = np.unique(np.round(src, 4), axis=0, return_index=True)     # a seam's double vertices count once
+        k = min(self.POINTS, len(first))
+        d, near = cKDTree(src[first]).query(dst[self.idx], k=[*range(1, k + 1)])
+        self.near = first[near]
+        w = np.exp(-d ** 2 / (2 * np.maximum(self.RADIUS, d[:, :1]) ** 2))
+        B = np.concatenate([np.ones((*w.shape, 1)), src[self.near] - dst[self.idx, None]], axis=2)
+        Bw = np.swapaxes(B * w[..., None], 1, 2)
+        A = Bw @ B
+        A[:, [1, 2, 3], [1, 2, 3]] += self.RIDGE * w.sum(axis=1)[:, None]
+        e = np.zeros((len(A), 4, 1))
+        e[:, 0] = 1
+        self.w = (np.swapaxes(np.linalg.solve(A, e), 1, 2) @ Bw)[:, 0]
+
+    def apply(self, deltas, carried):
+        """`carried` (`deltas`, by the closest point), with the ears' offsets replaced."""
+        D = np.asarray(deltas, dtype=float)
+        out = np.array(carried, dtype=float)
+        ear = np.einsum("ij,ijk->ik", self.w, D[self.near])
+        out[self.idx] += self.blend * (ear - out[self.idx])
+        return out
+
+
+class UBEHead:
+    """UBE 2.0's head as the destination of a conversion, in place of HPH+ (convert_to_hphp): each UBE vertex follows
+    the closest point on the HPH surface for the NPC's sculpt, as HPH+'s do (UBE lies within 0.1 units of HPH at the
+    eyes and lips). Unlike HPH+ it keeps its own UVs, skin textures and skinning (its neck runs into the clavicles,
+    made for UBE's body), its neck edge stays where UBE's body meets it, and the NPC's mouth is replaced by UBE's.
+
+    `ube_nif`: UBE's head mesh as it wins in the load order. [Predator]'s copy carries the lip, cheek, nose and throat
+    bones it simulates (`has_smp`); without physics those bones' weights are folded into the head bone, which they
+    hang from. `mouth_nif`: UBE's mouth mesh. The FaceGen tint (slot 6) stays the NPC's."""
+
+    name = "UBE"
+    own_frame = True
+    NECK_BLEND = 2.0       # the sculpt fades out over this distance up from UBE's neck edge
+
+    def __init__(self, ube_nif, hph: Topology, mouth_nif=None, smp_string=UBE_XML_REL):
+        self._nif = pynifly.NifFile(str(ube_nif))
+        s = self.frame = self._nif.shapes[0]
+        self.hph = hph
+        self.P = np.asarray(s.verts, dtype=float)
+        self.tris, self.uvs = s.tris, s.uvs
+        self.partitions, self.partition_tris = s.partitions, s.partition_tris
+        self.N = np.asarray(s.normals, dtype=float) if s.normals else None
+        self.base_normals = welded_normals(self.P, np.asarray(self.tris))
+        T = np.asarray(hph.tris)
+        tri, self.bary, self.dist = closest_on_mesh(self.P, hph.verts, T,
+                                                    side=side_points(self.P, np.asarray(self.tris)))
+        self.corner = T[tri]
+        self.ears = EarCarry(hph.verts, self.P)
+        w = s.bone_weights
+        self.smp_s2b = {b: s.get_shape_skin_to_bone(b) for b in w}
+        helpers = [b for b in w if b not in BODY_BONES]
+        self.has_smp = bool(helpers)
+        native = {b: dict(vw) for b, vw in w.items() if b not in helpers}
+        head = native.setdefault(HEAD_BONE, {})
+        for b in helpers:
+            for v, wt in w[b]:
+                head[v] = head.get(v, 0.0) + wt
+        self.native_w = {b: sorted(d.items()) for b, d in native.items()}
+        self.native_s2b = {b: self.smp_s2b[b] for b in native}
+        self.smp_weights = w if self.has_smp else None
+        self.smp_nodes = [(n.name, n.parent.name, n.transform) for nid, n in sorted(self._nif.node_ids.items())
+                          if nid and type(n) is pynifly.NiNode]
+        ed = self._nif.rootNode.get_extra_data(blockname="NiStringExtraData", name=SMP_NAME)
+        self.smp_string = ed.string_data if ed and ed.string_data else smp_string
+        self.textures = {i: _read_slot(self._nif, s, i) for i in range(9) if i != 6}
+        self.head_name = UBE_SHAPE
+        self.topology = Topology(self.name, self.P, self.tris, self.uvs, w if self.has_smp else self.native_w,
+                                 self.smp_s2b, self.smp_nodes, self.smp_string)
+        from integrum.bake import neck_edge
+        from scipy.spatial import cKDTree
+        ring = neck_edge(self.P, np.asarray(self.tris))
+        d = cKDTree(self.P[ring]).query(self.P)[0] if len(ring) else np.full(len(self.P), np.inf)
+        f = np.clip(d / self.NECK_BLEND, 0, 1)
+        self.keep = (f * f * (3 - 2 * f))[:, None]          # 0 at the neck edge, 1 from NECK_BLEND up
+        self._mouth_nif = pynifly.NifFile(str(mouth_nif)) if mouth_nif else None
+        self.mouth = self._mouth_nif.shapes[0] if self._mouth_nif else None
+        self.mouth_name = UBE_MOUTH_SHAPE
+
+    def sculpt(self, head_verts, base_verts):
+        """UBE vertex positions carrying the NPC's sculpt (offsets from its HPH base), none at the neck edge."""
+        D = np.asarray(head_verts, dtype=float) - np.asarray(base_verts, dtype=float)
+        return self.P + self.keep * self.transfer(D)
+
+    def transfer(self, deltas):
+        D = np.asarray(deltas, dtype=float)
+        return self.ears.apply(D, self.transfer_from(D, self.corner, self.bary))
+
+    @staticmethod
+    def transfer_from(D, corner, bary):
+        return (D[corner] * bary[..., None]).sum(axis=1)
+
+    def normals(self, verts):
+        base = self.N if self.N is not None else self.base_normals
+        n = base + welded_normals(verts, np.asarray(self.tris)) - self.base_normals
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+    def mouth_verts(self, sculpted):
+        """UBE's mouth moved by how far the UBE head surface nearest each of its vertices moved."""
+        M = np.asarray(self.mouth.verts, dtype=float)
+        T = np.asarray(self.tris)
+        tri, bary, _ = closest_on_mesh(M, self.P, T)
+        return M + self.transfer_from(np.asarray(sculpted, dtype=float) - self.P, T[tri], bary)
+
+
 class VanillaFit:
     """High Poly Head+ fitted to the vanilla female head: each HPH+ vertex follows the
     closest point on the vanilla surface, for the NPC's sculpt. SMP weights still come
     from the HPH fit (HPHPlus), since they belong to HPH+'s own layout."""
+
+    ears = None            # an EarCarry when the destination is UBE's head; other fits are made without __init__
 
     def __init__(self, vanilla_nif, hp: HPHPlus):
         s = pynifly.NifFile(str(vanilla_nif)).shapes[0]
@@ -314,13 +460,19 @@ class VanillaFit:
         self.T, self.HT = T, np.asarray(hp.tris)
         tri, self.bary, self.dist = closest_on_mesh(hp.P, V, T, side=side_points(hp.P, self.HT))
         self.corner = T[tri]
+        if isinstance(hp, UBEHead):
+            self.ears = EarCarry(V, hp.P)
         # the other way: where each vanilla vertex lands on HPH+, for parts that sit on the skin
         t2, self.back_bary, _ = closest_on_mesh(V, hp.P, self.HT, side=side_points(V, T))
         self.back_corner = self.HT[t2]
 
     def sculpt(self, head_verts, base_verts):
         D = np.asarray(head_verts, dtype=float) - np.asarray(base_verts, dtype=float)
-        return self.hp.P + (D[self.corner] * self.bary[..., None]).sum(axis=1)
+        off = (D[self.corner] * self.bary[..., None]).sum(axis=1)
+        if self.ears is not None:
+            off = self.ears.apply(D, off)
+        # UBE's head (UBEHead.keep) takes no sculpt at its neck edge, which meets UBE's body
+        return self.hp.P + getattr(self.hp, "keep", 1.0) * off
 
     def conform(self, pts, head_verts, new_verts, radius=2.0):
         """Move points that sit on or near the vanilla head (brows, hairlines, hair at the
@@ -477,7 +629,8 @@ def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=Non
     """Recreate shape `src` in `dst`, optionally with new geometry and skinning. Keeps block
     type, flags, shader, textures, alpha, skin instance type and partitions. `frame`, a
     shape whose transform and global-to-skin to use instead of src's. `textures`, {slot: path},
-    replaces those texture slots."""
+    replaces those texture slots ("" leaves a slot empty). A shape from a Skyrim LE file (NiTriShape) becomes the BSDynamicTriShape SE FaceGen
+    heads use when `dst` is an SE file: SE misreads the old shape's skinning, which tears the head apart in game."""
     fr = frame or src
     none = pynifly.NODEID_NONE
     bare = src.properties.shaderPropertyID == none
@@ -490,6 +643,9 @@ def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=Non
         setattr(props, f, none)
     props.extraDataCount = 0
     props.propertyCount = 0
+    if props.bufType == pynifly.PynBufferTypes.NiTriShapeBufType and dst.game == "SKYRIMSE" \
+            and src.file.game != "SKYRIMSE":
+        props.bufType = pynifly.PynBufferTypes.BSDynamicTriShapeBufType
     new = dst.createShapeFromData(
         src.name,
         verts if verts is not None else src.verts,
@@ -504,7 +660,7 @@ def copy_shape(dst, src, parent, *, verts=None, tris=None, uvs=None, normals=Non
         new.shader.name = src.shader.name
         new.save_shader_attributes()
         for layer in range(9):
-            t = (textures or {}).get(layer) or _read_slot(src.file, src, layer)
+            t = textures[layer] if textures and layer in textures else _read_slot(src.file, src, layer)
             if t:
                 nifly.setShaderTextureSlot(dst._handle, new._handle, layer, t.encode("utf-8"))
     if src.has_alpha_property:
@@ -569,9 +725,11 @@ def _to_model(t, verts):
 
 
 def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit: "VanillaFit" = None,
-                    rename=None, conform=(), smp_string=None, textures=None):
+                    rename=None, conform=(), smp_string=None, textures=None, mouths=()):
     """Write a copy of FaceGen nif `src_path` with its HPH head (or vanilla head, with
-    `vfit`) replaced by HPH+ (sculpt carried over), with SMP skinning if `smp`.
+    `vfit`) replaced by HPH+ (sculpt carried over), with SMP skinning if `smp`. `hp` is the destination: HPH+
+    (HPHPlus) or UBE's head (UBEHead), which brings its own frame, textures, head shape name and mouth; the shapes
+    named in `mouths` (the NPC's mouth) are replaced by the destination's mouth when it has one.
     `textures`, {slot: path}, replaces those texture slots of the head (skintex.py).
     `rename` renames the head shape (it must match the NPC's head part editor ID);
     shapes named in `conform` are moved with the skin under them. A head whose hair has its own SMP config keeps it
@@ -586,13 +744,13 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
         if type(ed) is not pynifly.NiStringExtraData:
             raise ValueError(f"root has {type(ed).__name__} extra data; not rebuilt")
         root_extra.append((ed.name, ed.string_data))
-    others = [s for n, s in root_extra if n == SMP_NAME and s != hp.hph.smp_string]
+    if hp.name != "HPH+":       # HP_Head.xml configures HPH and HPH+ heads only: another destination drops it
+        root_extra = [(n, v) for n, v in root_extra if not (n == SMP_NAME and v.lower() == XML_REL.lower())]
+    others = [s for n, s in root_extra if n == SMP_NAME and s != hp.smp_string]
     if smp and others and not smp_string:
         raise ValueError(f"already has another SMP config: {others[0]}")
     if smp and smp_string:
         root_extra = [(n, v) for n, v in root_extra if n != SMP_NAME] + [(SMP_NAME, smp_string)]
-    if head.blockname == "NiTriShape":
-        raise ValueError("head is an old-format NiTriShape, which can't be rebuilt")
     dst = pynifly.NifFile()
     dst.initialize("SKYRIMSE", str(dst_path), root_type=type(src.rootNode).__name__, root_name=src.rootNode.name)
     dst.rootNode.flags = src.rootNode.flags
@@ -601,7 +759,7 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
         if nid and type(n) is pynifly.NiNode:
             made[n.name] = dst.add_node(n.name, n.transform, made[n.parent.name])
     if smp:
-        for name, parent, xf in hp.hph.nodes:
+        for name, parent, xf in hp.smp_nodes:
             if name not in made:
                 made[name] = dst.add_node(name, xf, made[parent])
     head_verts, frame = head.verts, None
@@ -614,15 +772,27 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
             raise ValueError(f"head isn't skinned to {HEAD_BONE}; not converted")
         head_verts = ref_x.from_bone(src_x.to_bone(head.verts))
         frame = hp.frame
+    elif hp.own_frame:
+        frame = hp.frame
     sculpted = (vfit or hp).sculpt(head_verts, base_verts)
+    rename = rename or hp.head_name
+    textures = {**(textures or {}), **hp.textures}
+    mouths = {m.lower() for m in mouths} if hp.mouth is not None else set()
+    mouth_done = False
     verts = [tuple(v) for v in sculpted]
     conform = {c.lower() for c in conform}
     normals = [tuple(v) for v in hp.normals(sculpted)] if head.properties.hasNormals else None
+
+    def add_mouth(parent):
+        # named for its head part, not its mesh: the game pairs a FaceGen head's shapes with head parts by name
+        new = copy_shape(dst, hp.mouth, made[parent], verts=[tuple(v) for v in hp.mouth_verts(sculpted)])
+        new.name = hp.mouth_name
+
     for s in src.shapes:
         if s.name == head.name:
             if smp:
-                w, x = hp.smp_weights, hp.hph.s2b
-            elif vfit:
+                w, x = hp.smp_weights, hp.smp_s2b
+            elif vfit or hp.own_frame:
                 w, x = hp.native_w, hp.native_s2b
             else:
                 w, x = hp.native_w, {b: head.get_shape_skin_to_bone(b) for b in hp.native_w}
@@ -631,6 +801,10 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
                              frame=frame, textures=textures)
             if rename:
                 new.name = rename
+        elif s.name.lower() in mouths:
+            if not mouth_done:          # the destination's mouth, moved with its lips
+                add_mouth(s.parent.name)
+                mouth_done = True
         elif vfit and s.name.lower() in conform and _bone_xf(s) is not None:
             sx = _bone_xf(s)
             pts = ref_x.from_bone(sx.to_bone(s.verts))                 # into the head's model space
@@ -638,12 +812,82 @@ def convert_to_hphp(src_path, dst_path, hp: HPHPlus, base_verts, smp: bool, vfit
             copy_shape(dst, s, made[s.parent.name], verts=[tuple(v) for v in sx.from_bone(ref_x.to_bone(moved))])
         else:
             copy_shape(dst, s, made[s.parent.name])
+    if hp.mouth is not None and not mouth_done and not any("mouth" in s.name.lower() for s in src.shapes):
+        add_mouth(head.parent.name)     # a head without a mouth: its NPC's record gets UBE's all the same
     for name, value in root_extra:
         pynifly.NiStringExtraData.New(dst, name=name, string_value=value, parent=dst.rootNode)
-    if smp and not smp_string and hp.hph.smp_string not in [v for n, v in root_extra if n == SMP_NAME]:
-        pynifly.NiStringExtraData.New(dst, name=SMP_NAME, string_value=hp.hph.smp_string, parent=dst.rootNode)
+    if smp and not smp_string and hp.smp_string not in [v for n, v in root_extra if n == SMP_NAME]:
+        pynifly.NiStringExtraData.New(dst, name=SMP_NAME, string_value=hp.smp_string, parent=dst.rootNode)
     dst.save()
     return rename or head.name
+
+
+LE_STREAM, SE_STREAM = 83, 100          # the Bethesda stream versions of Skyrim LE's and SE's NIF files
+
+
+def nif_stream(head):
+    """The Bethesda stream version of a NIF file from its first bytes (128 are enough), or None when the header isn't
+    a Skyrim-era Gamebryo one."""
+    import struct
+    if not head.startswith(b"Gamebryo File Format"):
+        return None
+    i = head.find(b"\n")
+    if i < 0 or len(head) < i + 18:
+        return None
+    version, _endian, user, _blocks = struct.unpack_from("<IBII", head, i + 1)
+    if version != 0x14020007 or user < 10:
+        return None
+    return struct.unpack_from("<I", head, i + 14)[0]
+
+
+def rewrite_se(src_path, dst_path):
+    """Write a FaceGen NIF made for Skyrim LE as a Skyrim SE file, with the same nodes, shapes, vertices, triangles,
+    UVs, skinning, partitions, shaders, textures, alpha and root strings: only the file format and the shapes' block
+    type (BSDynamicTriShape, as SE's own FaceGen heads have) change. Returns the shapes' names. Raises ValueError for
+    what can't be carried over as it is."""
+    src = pynifly.NifFile(str(src_path))
+    if not src.shapes:
+        raise ValueError("no shapes")
+    for s in src.shapes:
+        if s.blockname != "NiTriShape":
+            raise ValueError(f"{s.name} is a {s.blockname}, not a NiTriShape")
+    root_extra = []
+    for ed in src.rootNode.extra_data():
+        if type(ed) is not pynifly.NiStringExtraData:
+            raise ValueError(f"root has {type(ed).__name__} extra data; not rebuilt")
+        root_extra.append((ed.name, ed.string_data))
+    dst = pynifly.NifFile()
+    dst.initialize("SKYRIMSE", str(dst_path), root_type=type(src.rootNode).__name__, root_name=src.rootNode.name)
+    dst.rootNode.flags = src.rootNode.flags
+    made = {src.rootNode.name: dst.rootNode}
+    for nid, n in sorted(src.node_ids.items()):
+        if nid and type(n) is pynifly.NiNode:
+            made[n.name] = dst.add_node(n.name, n.transform, made[n.parent.name])
+    for s in src.shapes:
+        copy_shape(dst, s, made[s.parent.name])
+    for name, value in root_extra:
+        pynifly.NiStringExtraData.New(dst, name=name, string_value=value, parent=dst.rootNode)
+    dst.save()
+    return [s.name for s in src.shapes]
+
+
+def same_shapes(a_path, b_path):
+    """Problems found comparing two FaceGen NIFs' shapes: names, vertices, triangles (in any order), bones and
+    texture slots. An empty list when they agree."""
+    a, b = pynifly.NifFile(str(a_path)), pynifly.NifFile(str(b_path))
+    probs = []
+    if [s.name for s in a.shapes] != [s.name for s in b.shapes]:
+        return ["shapes differ"]
+    for x, y in zip(a.shapes, b.shapes):
+        if len(x.verts) != len(y.verts) or np.abs(np.asarray(x.verts) - np.asarray(y.verts)).max(initial=0) > 1e-4:
+            probs.append(f"{x.name}: vertices moved")
+        if _canon_tris(x.tris) != _canon_tris(y.tris):
+            probs.append(f"{x.name}: triangles differ")
+        if x.bone_names != y.bone_names:
+            probs.append(f"{x.name}: bones differ")
+        if any(_read_slot(a, x, i) != _read_slot(b, y, i) for i in range(9)):
+            probs.append(f"{x.name}: textures differ")
+    return probs
 
 
 def write_hphp_head(hp: HPHPlus, dst_path):
@@ -673,8 +917,8 @@ def verify(path, topo: Topology, smp: bool, smp_string=None):
     if head is None:
         return ["head not found after save"]
     problems = []
-    if topo.name == "HPH+":
-        # the head must sit where HPH+ sits, in the same frame as the skinning expects
+    if topo.name in ("HPH+", "UBE"):
+        # the head must sit where the destination sits, in the same frame as the skinning expects
         off = np.abs(np.asarray(head.verts).mean(axis=0) - topo.verts.mean(axis=0)).max()
         if off > 3 or (_to_model(head.transform, head.verts) is None
                        or np.abs(_xf(head.transform)[:3]).max() > 1e-2):

@@ -72,8 +72,15 @@ class UnreadableHead(Exception):
     """read_head's reason key (corpus.SKIP_TEXT) for a FaceGen head it can't read."""
 
 
-def donor_face(path):
-    """The head vertices (d,) of a FaceGen NIF, as the corpus reads them."""
+def donor_face(path, ube=None):
+    """The head vertices (d,) of a FaceGen NIF, as the corpus reads them; with `ube` (ube.references), of a UBE head,
+    carried onto HPH+."""
+    if ube:
+        from .ube import bridge
+        verts, why = bridge(ube).from_ube(path)
+        if verts is None:
+            raise UnreadableHead(why)
+        return np.asarray(verts, dtype=np.float64).reshape(-1)
     from .facegen import parse_name, read_head
     key = parse_name(path) or ("", 0)
     head, why = read_head(path, *key)
@@ -99,7 +106,7 @@ def _generate_one(task):
     m = _MAPS[at]
     plugin, oid = t["form"].split(":")
     try:
-        donor = donor_face(t["src"]) if m.own_face else None
+        donor = donor_face(t["src"], t.get("ube")) if m.own_face else None
     except UnreadableHead as e:
         from .corpus import SKIP_TEXT
         from .i18n import tr
@@ -146,6 +153,7 @@ def run(args):
     # as the last run made them, so a run for women only, a pilot or one mod's NPCs doesn't delete the others'.
     picked = {t["form"] for t in survey["targets"]}
     held_forms = sorted({t["form"] for t in survey.get("all", []) if "skip" not in t and t.get("form")} - picked)
+    held_ube = sorted({t["form"] for t in survey.get("all", []) if t.get("ube")} & set(held_forms))
     held = [earlier[f] for f in held_forms if f in earlier and same_file(out / earlier[f]["verts"],
                                                                          earlier[f].get("verts_stamp"))]
     maps = {}
@@ -191,6 +199,9 @@ def run(args):
             key = digest("made", GENERATE_VERSION, t["form"], t.get("weight"), t.get("race"), t["mapping"], mdig,
                          style, scale, t.get("src") if donor else None, stamp(t["src"]) if donor else None,
                          None if gaunt is None else array_digest({"gaunt": gaunt}))
+            if donor and t.get("ube"):
+                from .ube import key_part
+                key = digest(key, key_part(t["ube"]))
             entry = {**t, "verts": name, "style": style, "detail": scale, "key": key, "gaunt": gaunt is not None}
             gaunts[t["form"]] = gaunt
         old = prev.get(t["form"])
@@ -217,7 +228,8 @@ def run(args):
         made.append({**entry, "verts_stamp": stamp(out / name), "verts_digest": array_digest({"verts": face})})
     done = [s if isinstance(s, dict) else made[s] for s in slots]
     done = [d for d in done if d is not None]
-    (out / "generate.json").write_text(json.dumps({"targets": done, "held": held, "held_forms": held_forms},
+    (out / "generate.json").write_text(json.dumps({"targets": done, "held": held, "held_forms": held_forms,
+                                                    "held_ube": held_ube},
                                                   indent=1), encoding="utf-8")
     wanted = {d["verts"] for d in done} | {h["verts"] for h in held}
     gone = [f for f in out.glob("*.npy") if f.name not in wanted]

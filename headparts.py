@@ -8,7 +8,7 @@ import zlib
 TRI_TYPES = {0: "race", 1: "tri", 2: "chargen"}
 # HDPT PNAM: the head part's type
 TYPES = {0: "misc", 1: "face", 2: "eyes", 3: "hair", 4: "facialhair", 5: "scar", 6: "eyebrows"}
-FEMALE = 0x04                     # HDPT DATA flag
+MALE, FEMALE = 0x02, 0x04         # HDPT DATA flags; some head parts (UBE's head) set neither
 COMPRESSED = 0x00040000
 DELETED = 0x20
 
@@ -62,7 +62,7 @@ def _hdpt_group(data, pos, end, masters, plugin_name):
         idx = fid >> 24
         owner = masters[idx] if idx < len(masters) else plugin_name
         rec = {"edid": None, "model": None, "tris": {}, "plugin": owner, "from": plugin_name,
-               "key": (owner.lower(), fid & 0xFFFFFF), "type": None, "female": False}
+               "key": (owner.lower(), fid & 0xFFFFFF), "type": None, "female": False, "male": False}
         tri_type = None
         for t, v in _subrecords(body):
             if t == b"EDID":
@@ -76,7 +76,7 @@ def _hdpt_group(data, pos, end, masters, plugin_name):
             elif t == b"PNAM" and len(v) >= 4:
                 rec["type"] = TYPES.get(struct.unpack("<I", v[:4])[0])
             elif t == b"DATA" and v:
-                rec["female"] = bool(v[0] & FEMALE)
+                rec["female"], rec["male"] = bool(v[0] & FEMALE), bool(v[0] & MALE)
         yield (owner.lower(), fid & 0xFFFFFF), rec
 
 

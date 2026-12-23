@@ -226,7 +226,10 @@ def choose(target, skins, npcs):
     target. why: "own skin" (it wears a skin armor of its own, kept), "no match" (the mod has no heads of its race
     and sex), "race skin" (the mod's NPCs wear their race's own skin: nothing changes), "no textures" (none of the
     mod's heads with that skin could be read), "vampire" (a vampire-race NPC keeps its race's skin and head
-    textures: its pale vampire skin goes with the gaunt face) or "skin"."""
+    textures: its pale vampire skin goes with the gaunt face), "ube" (an NPC on UBE's head and body, whose layout those
+    textures aren't made for) or "skin"."""
+    if target.get("ube"):
+        return None, None, "ube"
     race = target.get("race") or ""
     if race != base_race(race):
         return None, None, "vampire"
@@ -301,6 +304,10 @@ def report(why, mod, rsv, ini):
             print(trn("Racial Skin Variance is active and gives it its race's skin and head textures in game.",
                       "Racial Skin Variance is active and gives them their race's skin and head textures in game.",
                       n))
+    n = why.get("ube", 0)
+    if n:
+        print(trn("{n} NPC on UBE's head and body keeps UBE's skin, as that mod's isn't made for UBE.",
+                  "{n} NPCs on UBE's head and body keep UBE's skin, as that mod's isn't made for UBE.", n).format(n=n))
     n = why.get("vampire", 0)
     if n:
         print(trn("{n} NPC of a vampire race keeps its race's skin and head textures.",

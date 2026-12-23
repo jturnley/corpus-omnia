@@ -137,11 +137,13 @@ class OptionRow(QWidget):
             self.switch.setChecked(on)
             self.toggled.emit(on)
 
-    def set_available(self, ok, note=""):
-        """Grey the row out (and switch it off) when it can't be used; `note` says why."""
-        self.switch.setEnabled(ok)
+    def set_available(self, ok, note="", keep=False):
+        """Grey the row out (and switch it off) when it can't be used; `note` says why. `keep`: a row that is on stays
+        on, and can still be switched off, so the choice isn't lost or turned into another one."""
+        keep = keep and self.switch.isChecked()
+        self.switch.setEnabled(ok or keep)
         self.title.setEnabled(ok)
-        if not ok and self.switch.isChecked():
+        if not ok and not keep and self.switch.isChecked():
             self.setChecked(False)
         self.note.setText(note)
         self.note.setVisible(bool(note))
