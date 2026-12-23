@@ -111,7 +111,7 @@ msgid_plural "{n} FaceGen heads couldn't be read or converted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/cli.py:228
+#: hph_male_plus/cli.py:225
 msgid "Reading the load order…"
 msgstr ""
 
@@ -203,7 +203,7 @@ msgstr ""
 msgid "--smp, --vanilla and --only only work together with --facegen."
 msgstr ""
 
-#: hph_male_plus/cli.py:254
+#: hph_male_plus/cli.py:251
 msgid "The male HPH+ head was built but not written (dry run)."
 msgstr ""
 
@@ -217,11 +217,11 @@ msgstr[1] ""
 msgid "The list of every FaceGen head and what happened to it is in {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:295
+#: hph_male_plus/cli.py:292
 msgid "NPCs keep their own heads; run again with --facegen to convert them."
 msgstr ""
 
-#: hph_male_plus/cli.py:304
+#: hph_male_plus/cli.py:303
 msgid "Finished in {time}."
 msgstr ""
 
@@ -279,23 +279,23 @@ msgstr ""
 msgid "The output mod goes to {folder} (--out chooses another folder)."
 msgstr ""
 
-#: hph_male_plus/cli.py:256
+#: hph_male_plus/cli.py:253
 msgid "The male HPH+ head, its morphs and {plugin} were written. The fit's numbers and the files used are in {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:259
+#: hph_male_plus/cli.py:256
 msgid "The written mesh failed its check; see {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:262
+#: hph_male_plus/cli.py:259
 msgid "The written plugin failed its check; see {report}."
 msgstr ""
 
-#: hph_male_plus/cli.py:266
+#: hph_male_plus/cli.py:263
 msgid "{mod} is generated output (PGPatcher), so it was read as if disabled; the original files under it were used."
 msgstr ""
 
-#: hph_male_plus/cli.py:303
+#: hph_male_plus/cli.py:302
 msgid "Then run PGPatcher again, so its output is rebuilt from the converted heads."
 msgstr ""
 
@@ -321,47 +321,47 @@ msgstr[1] ""
 msgid "Corpus Renovatum's source wasn't found at {folder}."
 msgstr ""
 
-#: hph_male_plus/cli.py:245
+#: hph_male_plus/cli.py:242
 msgid "{path} doesn't match HPH male's head ({detail})."
 msgstr ""
 
-#: hph_male_plus/cli.py:249
+#: hph_male_plus/cli.py:246
 msgid "{folder} already holds other files. Choose an empty folder or a previous output folder."
 msgstr ""
 
-#: hph_male_plus/cli.py:288
+#: hph_male_plus/cli.py:285
 msgid "Then enable {plugin}. RaceMenu then offers the head as a face for male characters of every race except Argonians and Khajiit."
 msgstr ""
 
-#: hph_male_plus/cli.py:291
+#: hph_male_plus/cli.py:288
 msgid "To use the head, install {folder} as a mod in your mod manager and enable {plugin}. RaceMenu then offers it as a face for male characters of every race except Argonians and Khajiit."
 msgstr ""
 
-#: hph_male_plus/cli.py:297
+#: hph_male_plus/cli.py:294
 msgid "Place {folder} below High Poly Head and your NPC mods in your mod manager, so its heads win."
 msgstr ""
 
-#: hph_male_plus/cli.py:237
+#: hph_male_plus/cli.py:234
 msgid "{path} isn't in the load order. Install High Poly Head SE and High Poly Head+."
 msgstr ""
 
-#: hph_male_plus/cli.py:240
+#: hph_male_plus/cli.py:237
 msgid "No copy of {path} has the expected layout ({detail})."
 msgstr ""
 
-#: hph_male_plus/cli.py:274
+#: hph_male_plus/cli.py:271
 msgid "--smp needs [Predator] High Poly Head SMP - Lips and Throat (LoversLab, an adult site), but {path} isn't in the load order."
 msgstr ""
 
-#: hph_male_plus/cli.py:278
+#: hph_male_plus/cli.py:275
 msgid "--vanilla needs the game's male head mesh, but {path} wasn't found in the game's archives."
 msgstr ""
 
-#: hph_male_plus/cli.py:300
+#: hph_male_plus/cli.py:299
 msgid "Enable {plugin} and every 'HPHP Male Heads' plugin, after every other plugin."
 msgstr ""
 
-#: hph_male_plus/facegen.py:868
+#: hph_male_plus/facegen.py:869
 msgid "Switching the converted heads' head parts to the male HPH+ head…"
 msgstr ""
 
@@ -369,13 +369,13 @@ msgstr ""
 msgid "MFEE: {file} now points at male HPH+ copies of its morphs."
 msgstr ""
 
-#: hph_male_plus/facegen.py:756
+#: hph_male_plus/facegen.py:757
 msgid "Found {n} other head mesh with male head parts (such as COtR); those heads get physics on their own mesh."
 msgid_plural "Found {n} other head meshes with male head parts (such as COtR); those heads get physics on their own mesh."
 msgstr[0] ""
 msgstr[1] ""
 
-#: hph_male_plus/facegen.py:856
+#: hph_male_plus/facegen.py:857
 msgid "{n} head keeps its hair's own SMP config."
 msgid_plural "{n} heads keep their hair's own SMP config."
 msgstr[0] ""
@@ -385,7 +385,7 @@ msgstr[1] ""
 msgid "MFEE: {path} wasn't found, so the male HPH+ head parts don't get this morph extension."
 msgstr ""
 
-#: hph_male_plus/facegen.py:795
+#: hph_male_plus/facegen.py:796
 msgid "{n} head hasn't changed since the last run, so it's kept as it is."
 msgid_plural "{n} heads haven't changed since the last run, so they're kept as they are."
 msgstr[0] ""

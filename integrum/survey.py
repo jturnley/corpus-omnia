@@ -1,8 +1,10 @@
 """The survey step: NPCs whose face in game is a plain vanilla-style head, so they have no overhaul (SCOPE.md, step 1).
 
-For now a target is an NPC whose winning FaceGen head is Corpus Renovatum's HPH+ conversion of a vanilla-layout head
-(its reports' kind "vanilla"), of an adult on a living race with a mapping. Those heads are already on HPH+ and their
-NPCs already have the HPH+ head part, so a new face changes only vertex positions. Writes work/survey.json.
+A target is an NPC whose winning FaceGen head is Corpus Renovatum's conversion of a vanilla-layout head (its reports'
+kind "vanilla") to HPH+ or to UBE's head, of an adult on a living race with a mapping. Those heads are already on HPH+
+or UBE and their NPCs already have its head part, so a new face changes only vertex positions. Which of the two an NPC
+is on is decided head by head, by whose copy wins, so the person only enables the set they want. A target on UBE's head
+has "ube", the meshes its face is carried across through (ube.py). Writes work/survey.json.
 """
 import csv
 import json
@@ -12,7 +14,7 @@ from pathlib import Path
 from .facegen import parse_name
 from .i18n import noop, tr, trn
 from .records import base_race, is_child, load_npcs
-from .shared import (MEN_REPORTS, WOMEN_REPORTS, NoModsFolder, game_files, hph, renovatum_dir, report, same_file,
+from .shared import (MEN_REPORTS, WOMEN_REPORTS, NoModsFolder, game_files, hph, renovatum_dirs, report, same_file,
                      source_key)
 
 # Generated output that copies FaceGen heads for its own reasons (ParallaxGen's shader patching). It is rebuilt from
@@ -35,22 +37,28 @@ SKIP_TEXT = {
 
 def candidates(output_dir, npcs, mapped_groups, vampires=None):
     """[target dict] for every vanilla-layout head Corpus Renovatum converted, with why it is or isn't a target.
+    `output_dir`: its output folder, or a list of them; "made_in" is the one a head is in, "on_ube" whether it is on
+    UBE's head (an NPC with a head in both folders is listed twice; see pick_winning).
     Vampire-race NPCs (Bethesda sculpted them gaunt) are targets with "vampire": True when `vampires` is True: they get
     their living race's new face, made gaunt (vampires.py). False: they keep their face (skip "vampire race"); None:
     they would be targets, but the gaunt shapes aren't there yet (skip "no vampire look")."""
     out = []
-    for names, col in REPORTS:
-        path = report(output_dir, names)
-        if path is None:
+    dirs = [Path(d) for d in (output_dir if isinstance(output_dir, (list, tuple)) else [output_dir])]
+    for names, _ in REPORTS:
+        if not any(report(d, names) for d in dirs):
             print(tr("{file} isn't in Corpus Renovatum's output; run that side of the tool first.").format(file=names[0]))
+    for folder, (names, col) in ((d, x) for d in dirs for x in REPORTS):
+        path = report(folder, names)
+        if path is None:
             continue
         with open(path, encoding="utf-8", newline="") as f:
             for r in csv.DictReader(f):
-                if r[col] != "vanilla" or r["status"] != "ok" or r.get("target") == "UBE":   # not on HPH+
+                if r[col] != "vanilla" or r["status"] != "ok":
                     continue
                 key = parse_name(r["file"])
                 n = npcs.get(key) if key else None
-                t = {"file": r["file"], "source": r["source"], "form": n.form if n else None}
+                t = {"file": r["file"], "source": r["source"], "form": n.form if n else None,
+                     "made_in": str(folder), "on_ube": r.get("target") == "UBE"}
                 if n is None:
                     t["skip"] = "no record"
                 else:
@@ -70,6 +78,15 @@ def candidates(output_dir, npcs, mapped_groups, vampires=None):
                         t["vampire"] = True
                 out.append(t)
     return out
+
+
+def pick_winning(targets, wins):
+    """`targets` with one entry per FaceGen file: of an NPC with both an HPH+ and a UBE head, the one whose file the
+    game uses (`wins(target)`), else the first."""
+    by_file = {}
+    for t in targets:
+        by_file.setdefault(t["file"].lower(), []).append(t)
+    return [next((t for t in ts if wins(t)), ts[0]) if len(ts) > 1 else ts[0] for ts in by_file.values()]
 
 
 def take(picked, count):
@@ -120,29 +137,44 @@ def run(args):
                                                                      else None)
     gamefiles = hph("gamefiles")
     g = game_files(source_key(args))
-    out_dir = renovatum_dir(args, g)
-    if out_dir is None:
+    out_dirs = renovatum_dirs(args, g)
+    if not out_dirs:
         raise NoModsFolder()
     print(tr("Reading NPC records from the plugins."))
-    targets = candidates(out_dir, load_npcs(g, getattr(args, "workers", None)), mapped, vampires)
+    targets = candidates(out_dirs, load_npcs(g, getattr(args, "workers", None)), mapped, vampires)
     generated = set(g.generated_outputs(GENERATED_MARKERS)) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
     ours = integrum_outputs(g, work) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
+    winning = {}
 
-    def renovatums(win, rel):
-        """The winning head is Corpus Renovatum's: from its output mod (by name), or the same file as its output's
-        copy (Vortex's mod under another name, or a copy in a Data folder with no mod manager)."""
-        return g.origin(win) == out_dir.name or same_file(win, out_dir / rel)
+    def winner(rel):
+        if rel not in winning:
+            winning[rel] = next((p for _, p in g.copies(rel, skip=generated | ours)), None)
+        return winning[rel]
 
+    def wins(t):
+        """The winning head is this one of Corpus Renovatum's: from its output mod (by name), or the same file as its
+        output's copy (Vortex's mod under another name, or a copy in a Data folder with no mod manager)."""
+        win, made = winner(t["file"]), Path(t["made_in"])
+        return win is not None and (g.origin(win) == made.name or same_file(win, made / t["file"]))
+
+    targets = pick_winning(targets, wins)
+    refs = None
     for t in targets:
+        on_ube = t.pop("on_ube")
         if "skip" in t:
             continue
-        win = next((p for _, p in g.copies(t["file"], skip=generated | ours)), None)
-        if win is None or not renovatums(win, t["file"]):
+        win = winner(t["file"])
+        if not wins(t):
             t["skip"] = "another mod's head wins"
             t["winner"] = g.origin(win) if win else None
         else:
             t["mapping"] = mapped[t["group"]]
             t["src"] = str(win)
+            if on_ube:
+                if refs is None:
+                    from .ube import references
+                    refs = references(g, work / "ube")
+                t["ube"] = refs
             top = g.find(t["file"])
             if top is not None and g.origin(top) in generated:
                 t["regenerate"] = g.origin(top)
@@ -161,6 +193,11 @@ def run(args):
     if n:
         print(trn("{n} of them is of a vampire race: it gets a new face of its living race, made gaunt.",
                   "{n} of them are of vampire races: they get new faces of their living races, made gaunt.",
+                  n).format(n=n))
+    n = sum(1 for t in picked if t.get("ube"))
+    if n:
+        print(trn("{n} of them is on UBE's head: its new face is made for High Poly Head+ and carried onto UBE's.",
+                  "{n} of them are on UBE's head: their new faces are made for High Poly Head+ and carried onto UBE's.",
                   n).format(n=n))
     for reason, n in skipped.items():
         print(trn("Not a target, {n} head: {reason}.", "Not targets, {n} heads: {reason}.", n).format(

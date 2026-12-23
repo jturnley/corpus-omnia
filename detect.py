@@ -32,6 +32,9 @@ class Found:
     found: dict = field(default_factory=dict)
     deepfit: str = None
     blocked: str = None
+    blocked_ube: str = None     # the same for a UBE heads run, which may leave Corpus Renovatum's output enabled
+    ube: bool = False           # UBE 2.0's head and mouth, which UBE heads need
+    ube_physics: bool = False   # [Predator]'s physics config for UBE's head
     mods_dir: str = None
     manager: str = None         # gamefiles.GameFiles.manager: "mo2", "vortex" or "data"
     plugins_txt: str = None     # the load order read
@@ -43,6 +46,16 @@ class Found:
     @property
     def physics(self):
         return self.found.get("predator", False)
+
+
+def ube_physics(g):
+    """Whether a UBE run can add physics: what the run itself checks, as UBE 2.0's own copy of its head, which has none
+    of [Predator]'s bones, may win over [Predator]'s."""
+    try:
+        heads.load_pynifly()
+        return bool(tool.ube_reference(g)[0])
+    except Exception:                       # PyNifly or the mesh can't be read: the run says why
+        return False
 
 
 def detect(mo2=None, profile=None, data=None):
@@ -75,8 +88,15 @@ def detect(mo2=None, profile=None, data=None):
     if f["deepfit"]:
         wanted, _ = tool.deepfit_wanted(g, "auto")
         r.deepfit = "all" if wanted else "men"
+    r.ube = bool(g.find(heads.UBE_REF_REL) and g.find(heads.UBE_MOUTH_REL))
+    r.ube_physics = ube_physics(g) if r.ube else False
     try:
-        tool.check_clean(g, others=[outdir.UBE_HEADS_NAME])     # Renovatum doesn't read those: they may stay on
+        # the other set of women's heads isn't read, so it may stay on
+        tool.check_clean(g, others=[outdir.UBE_HEADS_NAME, *tool.left_out(g, "hphp")[0]])
     except tool.GeneratedOutputEnabled as e:
         r.blocked = str(e)
+    try:
+        tool.check_clean(g, [outdir.UBE_HEADS_NAME], [tool.OUTPUT_MOD, *outdir.LEGACY_NAMES, *tool.left_out(g, "ube")[0]])
+    except tool.GeneratedOutputEnabled as e:
+        r.blocked_ube = str(e)
     return r

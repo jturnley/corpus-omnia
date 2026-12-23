@@ -62,10 +62,12 @@ Corpus Renovatum comes with Corpus Omnia: see [its guide](../README.md#installin
 
 1. Run `Corpus Omnia.exe`. If it's installed inside a portable MO2 instance or Skyrim's Data folder, the game setup is filled in for you.
 2. **Corpus Omnia, Settings:** choose Mod Organizer 2 (its folder and profile), Vortex or no mod manager (the game's Data folder; **Find the game** looks for it). The page lists what's installed. With Vortex, deploy first. See "Your game" in the [suite guide](../README.md).
-3. **Corpus Renovatum, Output:** it says if generated output has to be disabled first. Leave the output mod at its default: `<MO2>\mods\Corpus Renovatum Output` with MO2, `Documents\Corpus Omnia\Corpus Renovatum Output` with Vortex or no mod manager (install it in Vortex as an archive, or copy its contents into Data). Women's and men's heads both go into it.
-4. **Women's heads** and **Men's heads:** choose what to do. Options that need a mod you don't have are greyed out, with the reason.
+3. **Corpus Renovatum, Output:** it says if generated output has to be disabled first, and holds the skin and old-format head steps.
+4. **Women's heads** and **Men's heads:** choose what to do. Options that need a mod you don't have are greyed out, with the reason. **Convert to High Poly Head+** is for CBBE, 3BA or UNP bodies; **Convert to UBE head and body** is for UBE 2.0 and has its own output mod (see [corpus_renovatum_ube.md](corpus_renovatum_ube.md)). Each shows its options while it's on. Leave the output mod under High Poly Head+ at its default: `<MO2>\mods\Corpus Renovatum Output` with MO2, `Documents\Corpus Omnia\Corpus Renovatum Output` with Vortex or no mod manager (install it in Vortex as an archive, or copy its contents into Data). Women's and men's heads both go into it; when the women's conversion is off, the Output page shows the folder instead.
 5. **Run:** check the summary and click **Start**. Try **Dry run** first to see what would change. The log shows each step as it starts and counts the heads as they're checked and converted, so you can see it's working. On a large load order a full run can take half an hour (see "How long a run takes").
 6. In your mod manager, enable the output mod and place it **below** (so it wins over) every mod whose heads it replaces. Enable its plugins (`HPHP Male.esp`, and any `HPHP Female Heads - *.esp` and `HPHP Male Heads - *.esp`), and keep them last.
+
+> **Enable only one set of Corpus Renovatum's heads at a time:** `Corpus Renovatum Output` (High Poly Head+) or `Corpus Renovatum UBE Heads`, with its plugins. Both hold heads for the same women, so with both enabled the last one in your mod list overwrites the other's. To use men's heads with the UBE set, make them into an output folder of their own, with the women's High Poly Head+ conversion off (`men --facegen --out <folder>` on the command line), and enable that one beside it.
 
 ### PGPatcher users
 
@@ -160,7 +162,7 @@ The game draws skin by blending each character's skin tone into the skin's colou
 
 Some NPC mods still ship FaceGen heads saved by the Skyrim LE Creation Kit: NIF stream 83, with `NiTriShape` shapes, where SE's own are stream 100 with `BSDynamicTriShape`. SE loads them without complaint but misreads their skinning, so in game the face is torn: the eyes break into shards, and one eye shows through the cheek. PGPatcher (and ParallaxGen) save such a head again with new texture paths but in its old format, so their copy is torn too. Mods named "SE" aren't safe: on a test load order four of Mihail's "SE-AE version" creature packs had 40 such heads, among 163 from 12 mods (Beeing Female NG, Vominheim, Jehanna and Hammet's Dungeon Pack among them).
 
-For UBE's body, converting CBBE 3BA BodySlide presets for it, see [Corpus Translatum](corpus_translatum.md).
+To move women to UBE 2.0's head and body, and convert CBBE 3BA BodySlide presets for it, see the [UBE guide](corpus_renovatum_ube.md).
 
 **Old-format heads** on the Output page (`corpus-omnia-cli oldheads`) finds every winning FaceGen head in the old format and writes it again in SE's format, with nothing else changed.
 
@@ -233,7 +235,7 @@ In `smp` and `both` modes, female NPCs on UBE 2.0's head (11,498 vertices; UBE f
 - [Predator]'s copy of the head must win over UBE 2.0's own (its lip bones are how the tool knows it). When it doesn't, or `UBE_Head_SMP.xml` is missing, the run says so and UBE heads are treated like COtR heads (see above).
 - UBE's head parts are flagged neither male nor female, so the NPC's own record decides: only women's UBE heads get these physics.
 - In `hphp` mode UBE heads are left alone, with that reason in the report.
-- To move heads to UBE's head instead of HPH+, and their NPCs to UBE's races, see [Corpus Translatum](corpus_translatum.md)'s heads step. Its mod, *Corpus Translatum UBE Heads*, is never read as a source here.
+- To move heads to UBE's head instead of HPH+, and their NPCs to UBE's races, see the [UBE guide](corpus_renovatum_ube.md). That step's mod, *Corpus Renovatum UBE Heads*, is never read as a source here.
 
 ## Lip physics
 

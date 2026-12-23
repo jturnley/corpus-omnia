@@ -47,7 +47,7 @@ def test_one_face_per_npc_lets_the_first_source_win():
     npc = {f: SimpleNamespace(form=f, edid=f"N{f}", race="NordRace", female=True) for f in (1, 2, 3)}
     sources = {"New": [1, 2], "Old": [2, 3]}
 
-    def items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
+    def items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None, refs=None):
         for f in sources[mod]:
             yield npc[f], ("head", f"{f}.nif", f)
 
@@ -76,7 +76,7 @@ def test_a_source_can_give_one_sex_only():
     tris = np.array([[0, 1, 2]])
     npc = {f: SimpleNamespace(form=f, edid=f"N{f}", race="NordRace", female=f % 2 == 1) for f in (1, 2, 3, 4)}
 
-    def items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None):
+    def items(src, mods_dir, mod, cfg, npcs, by_edid, renovatum=None, refs=None):
         for f in (1, 2, 3, 4):
             yield npc[f], ("head", f"{mod}{f}.nif", f)
 

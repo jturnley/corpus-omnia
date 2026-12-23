@@ -27,7 +27,7 @@ class Npc:
     form: str            # "Skyrim.esm:013BBD"
     edid: str
     female: bool
-    race: str            # editor ID of the race record
+    race: str            # editor ID of the race record; for a UBE race, of the vanilla race it stands for
     voice: str           # editor ID of the voice type, "" if none
     has_template: bool    # the face comes from a template NPC (TPLT set and the Use Traits flag)
     weight: float = None  # NAM7, 0-100: body weight, which also reshapes the head's neck and jaw
@@ -216,6 +216,15 @@ def skin_armor_slots(plugins, forms, workers=None, log=print):
     return out
 
 
+UBE_RACE = "00ube_"     # UBE's race for a vanilla one: its editor ID with this in front (ube/ubenpcs.py)
+
+
+def vanilla_race(race):
+    """The vanilla race a UBE race stands for (00UBE_NordRace: NordRace), any other race as it is. A face belongs to
+    the same race whichever head and body the NPC wears."""
+    return race[len(UBE_RACE):] if race.lower().startswith(UBE_RACE) else race
+
+
 def npcs_from(plugins, workers=None, log=print):
     """{(plugin lower case, object id): Npc} for every winning NPC_ record that isn't deleted. `plugins`:
     [(name, path)] in load order. Warnings about plugins or records that can't be read go to `log`."""
@@ -249,7 +258,7 @@ def npcs_from(plugins, workers=None, log=print):
                 template = True
             elif t == b"WNAM" and len(v) >= 4:
                 skin = _ref(names, v)
-        out[key] = Npc(f"{canon.get(key[0], key[0])}:{key[1]:06X}", edid, female, races.get(race, ""),
+        out[key] = Npc(f"{canon.get(key[0], key[0])}:{key[1]:06X}", edid, female, vanilla_race(races.get(race, "")),
                        voices.get(voice, ""), template and bool(tflags & USE_TRAITS), weight,
                        f"{canon.get(skin[0], skin[0])}:{skin[1]:06X}" if skin and skin != race_skins.get(race) else "")
     return out
@@ -302,6 +311,8 @@ def paint_levels(plugins, forms, workers=None, log=print):
     when the record has no tint layers to tell by (or isn't found). An NPC that takes its traits from a template
     reads its template's layers and race."""
     win = winners(plugins, workers, log, groups=(b"NPC_", b"RACE"))
+    edids = _edids(win[b"RACE"], lambda _: None)
+    by_edid = {e.lower(): k for k, e in edids.items() if e}
     masks = {}
 
     def race_masks(key):
@@ -339,6 +350,8 @@ def paint_levels(plugins, forms, workers=None, log=print):
             return level(template, depth + 1)     # a leveled list as the template: None, nothing to tell by
         if not layers or race is None:
             return None
+        # an NPC moved to a UBE race keeps the tint layers of the race it came from, whose masks they are
+        race = by_edid.get(vanilla_race(edids.get(race, "")).lower(), race)
         paint = race_masks(race)["F" if female else "M"]
         return max([value for index, value in layers if index in paint], default=0.0)
 

@@ -1,7 +1,7 @@
-"""Corpus Translatum's preset list: read and written, -Refit presets going with their base, the load order's 3BA
+"""Corpus Renovatum's preset list: read and written, -Refit presets going with their base, the load order's 3BA
 presets listed for the picker, and the presets step converting only what a list names.
 
-    python -I tests/test_translatum_presetlist.py
+    python -I tests/test_ube_presetlist.py
 """
 import sys
 import tempfile
@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from translatum import presetlist as pl  # noqa: E402
-from translatum import presets as P  # noqa: E402
+from ube import presetlist as pl  # noqa: E402
+from ube import presets as P  # noqa: E402
 
 OSP = ('<?xml version="1.0"?><SliderSetInfo version="1"><SliderSet name="3BA"><DataFolder>3BA</DataFolder>'
        '<SourceFile>body.nif</SourceFile>'

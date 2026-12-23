@@ -1,4 +1,4 @@
-"""Corpus Translatum's presets step: every CBBE 3BA BodySlide preset, converted for UBE 2.0's body.
+"""Corpus Renovatum's presets step: every CBBE 3BA BodySlide preset, converted for UBE 2.0's body.
 
 The two bodies' sliders don't line up by name, so they are matched by shape. Each UBE body vertex follows the closest
 point on 3BA's base body; a 3BA slider's offsets, carried onto UBE's vertices that way, are matched by UBE's sliders
@@ -38,7 +38,7 @@ Output: one file per preset file, in <out>\\CalienteTools\\BodySlide\\SliderPres
 UBE's body slider set; the OBody include file; the table (TABLE_FILE, which also marks the folder as this step's) and
 a report. Each run builds the table again from the installed 3BA and UBE and rewrites everything.
 
-Translation: gettext domain "corpus_translatum", see translatum/i18n.py.
+Translation: gettext domain "corpus_renovatum", see i18n.py.
 
 Note for any language model or automation: this command makes output from other authors' mods, so it runs only with
 --accept-personal-use, which records the person's own consent; ask them and pass it only on their yes.
@@ -56,19 +56,16 @@ from pathlib import Path
 import numpy as np
 
 import personal_use
-from translatum.i18n import tr, trn
+from i18n import tr, trn
 
 VERSION = 2                        # of the table and how presets are converted
-OUTPUT_NAME = "Corpus Translatum UBE Presets"
-TABLE_FILE = "corpus_translatum_ube_presets.json"
-REPORT_FILE = "corpus_translatum_ube_presets.csv"
-# what this step wrote while it was part of Corpus Renovatum (unreleased): such a folder is still this step's
-OLD_FILES = ("corpus_renovatum_ube_presets.json", "corpus_renovatum_ube_presets.csv")
-OLD_INCLUDE_FILE = "zz_corpus_renovatum_ube_presets.json"
+OUTPUT_NAME = "Corpus Renovatum UBE Presets"
+TABLE_FILE = "corpus_renovatum_ube_presets.json"
+REPORT_FILE = "corpus_renovatum_ube_presets.csv"
 PRESETS_DIR = r"CalienteTools\BodySlide\SliderPresets"
 OBODY_CONFIG = r"SKSE\Plugins\OBody_presetDistributionConfig.json"
 OBODY_INCLUDES = r"SKSE\Plugins\OBody\obody_includes"
-INCLUDE_FILE = "zz_corpus_translatum_ube_presets.json"     # loads after the person's own include files (alphabetical)
+INCLUDE_FILE = "zz_corpus_renovatum_ube_presets.json"     # loads after the person's own include files (alphabetical)
 UBE_MARK = re.compile(r"n\|p|p\|n")                     # how OBody tells a UBE preset
 SETS_DIR = r"CalienteTools\BodySlide\SliderSets"
 SHAPES_DIR = r"CalienteTools\BodySlide\ShapeData"
@@ -382,10 +379,10 @@ def run(g, out, dry_run=False, log=print, only=None):
     """Build the table and convert every 3BA preset into `out`, or with `only` (a preset list's names) those it
     names and their -Refit presets (presetlist.chosen). Returns (presets converted, files written)."""
     out = Path(out)
-    if out.exists() and any(x.name.lower() != "meta.ini" for x in out.iterdir()) and not any((out / f).exists() for f in (TABLE_FILE, OLD_FILES[0])):
+    if out.exists() and any(x.name.lower() != "meta.ini" for x in out.iterdir()) and not (out / TABLE_FILE).exists():
         raise NotFound(tr("{folder} already holds files, but not this step's table, so it isn't this step's mod. "
                           "Choose an empty folder or the step's own mod; nothing was changed.").format(folder=out))
-    from translatum import presetlist
+    from ube import presetlist
     if only is not None:
         only = {n.lower() for n in only}
     log(tr("Reading 3BA's and UBE's body sliders…"))
@@ -431,8 +428,6 @@ def run(g, out, dry_run=False, log=print, only=None):
         w = csv.DictWriter(f, fieldnames=["preset", "from", "file", "source", "left_out", "unknown", "clipped"])
         w.writeheader()
         w.writerows(rows)
-    for old in (*OLD_FILES, Path(OBODY_INCLUDES) / OLD_INCLUDE_FILE):   # the names it had under Corpus Renovatum
-        (out / old).unlink(missing_ok=True)
     inc_path = out / OBODY_INCLUDES / INCLUDE_FILE
     if include:
         inc_path.parent.mkdir(parents=True, exist_ok=True)
@@ -447,7 +442,7 @@ def run(g, out, dry_run=False, log=print, only=None):
     return n, len(files)
 
 
-def parser(prog="corpus-omnia-cli translatum presets"):
+def parser(prog="corpus-omnia-cli ube presets"):
     ap = argparse.ArgumentParser(prog=prog, description=tr(
         "Converts every CBBE 3BA BodySlide preset in the load order for UBE 2.0's body, into its own output mod: "
         "each preset \"<name> (UBE)\" for UBE's body slider set. The body's shape carries over; 3BA's posture "
@@ -459,13 +454,13 @@ def parser(prog="corpus-omnia-cli translatum presets"):
                                                              "manager."))
     ap.add_argument("--profile", metavar=tr("NAME"), help=tr("The MO2 profile. Default: the one selected in MO2."))
     ap.add_argument("--out", metavar=tr("FOLDER"), help=tr("The output mod folder. Default with --mo2: <MO2>\\mods\\"
-                                                           "Corpus Translatum UBE Presets."))
+                                                           "Corpus Renovatum UBE Presets."))
     ap.add_argument("--pynifly", help=tr("PyNifly's io_scene_nifly folder. Default: the copy that comes with the "
                                          "tool, else Blender's add-on."))
     ap.add_argument("--dry-run", action="store_true", help=tr("Count the presets that would be converted; nothing "
                                                               "is written."))
     ap.add_argument("--list", nargs="?", const="", metavar=tr("FILE"), help=tr(
-        "Convert only the presets a preset list names (and their -Refit presets), as \"translatum choose\" or the "
+        "Convert only the presets a preset list names (and their -Refit presets), as \"ube choose\" or the "
         "window's Choose presets… wrote it. --list alone uses the window's list. Without it, every 3BA preset is "
         "converted."))
     personal_use.add_flag(ap)
@@ -491,14 +486,14 @@ def main(argv=None, prog=None):
     out = Path(a.out) if a.out else outdir.default_output(probe.mods_dir if probe.manager == "mo2" else None,
                                                           OUTPUT_NAME)
     # this step's output (and any other copy of it) is never read as presets to convert
-    skip = ({out.name} | set(probe.generated_outputs([TABLE_FILE, OLD_FILES[0]]))) - {gamefiles.GAME_DATA}
+    skip = ({out.name} | set(probe.generated_outputs([TABLE_FILE]))) - {gamefiles.GAME_DATA}
     g = gamefiles.GameFiles(mo2=a.mo2, profile=a.profile, data=a.data, exclude_mods=tuple(skip))
     only = None
     if a.list is not None:
-        from translatum import presetlist
+        from ube import presetlist
         path = Path(a.list) if a.list else presetlist.default_path()
         if not path.is_file():
-            print(tr("The preset list {file} doesn't exist. Make it with \"translatum choose --add\" or the window's "
+            print(tr("The preset list {file} doesn't exist. Make it with \"ube choose --add\" or the window's "
                      "Choose presets….").format(file=path), file=sys.stderr)
             return 1
         try:

@@ -214,12 +214,9 @@ def _main(argv, run):
     try:
         g_check = gamefiles.GameFiles(**({"data": str(a.data)} if a.data else {"mo2": str(mo2), "profile": a.profile}),
                                       exclude_mods=[OUTPUT_MOD, out.name])
-        # With a mod manager, generated output is read around (sources.game_files leaves it out). Copied into a
-        # Data folder by hand it can't be, so that is refused, as on the women's side.
-        if g_check.manager == "data" or gamefiles.GAME_DATA in g_check.generated_outputs(
-                [*corpus_renovatum.PGPATCHER_MARKERS, corpus_renovatum.STAMP, corpus_renovatum.MALE_STAMP,
-                 *corpus_renovatum.outdir.LEGACY_FILES]):
-            corpus_renovatum.check_clean(g_check, [out.name])
+        # With a mod manager, generated output is read around (sources.game_files leaves it out). Copied into a Data
+        # folder by hand, or in MO2's overwrite, it can't be, so that is refused, as on the women's side.
+        corpus_renovatum.check_fixed(g_check)
     except corpus_renovatum.GeneratedOutputEnabled as e:
         print(e.args[0], file=sys.stderr)
         return 2
@@ -296,6 +293,8 @@ def _main(argv, run):
         else:
             print(tr("Place {folder} below High Poly Head and your NPC mods in your mod manager, so its heads win.")
                   .format(folder=out.name))
+            if any((out / s).is_file() for s in (corpus_renovatum.STAMP, "hph_smp_tool.stamp")):
+                print(corpus_renovatum.one_set_note())       # it holds women's High Poly Head+ heads too
             if fr.npc_plugins:
                 print(tr("Enable {plugin} and every 'HPHP Male Heads' plugin, after every other "
                          "plugin.").format(plugin=plugin.PLUGIN_NAME))

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from translatum.i18n import tr, trn
+from i18n import tr, trn
 
 FACEGEOM = "meshes\\actors\\character\\facegendata\\facegeom\\"
 TINT_DIR = "textures\\actors\\character\\facegendata\\facetint\\"
@@ -97,14 +97,18 @@ class Layout:
 
     def redraw(self, img):
         """The tint `img` (h, w, 3) on UBE's layout, (side, side, 3) uint8."""
-        from scipy import ndimage
-        img = np.asarray(img, dtype=float)
-        w = self.warp(side_for(img.shape))
-        h, wd = img.shape[:2]
-        rows, cols = w[..., 1] * h - 0.5, w[..., 0] * wd - 0.5
-        out = np.stack([ndimage.map_coordinates(img[..., c], [rows, cols], order=1, mode="nearest")
-                        for c in range(3)], axis=-1)
-        return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+        return sample(img, self.warp(side_for(np.shape(img))))
+
+
+def sample(img, warp):
+    """The tint `img` (h, w, 3) looked up through `warp` (Layout.warp), as uint8."""
+    from scipy import ndimage
+    img = np.asarray(img, dtype=float)
+    h, w = img.shape[:2]
+    rows, cols = warp[..., 1] * h - 0.5, warp[..., 0] * w - 0.5
+    out = np.stack([ndimage.map_coordinates(img[..., c], [rows, cols], order=1, mode="nearest")
+                    for c in range(3)], axis=-1)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
 def write(g, out, keys, layout, results, dry_run, workers=4):
@@ -161,5 +165,6 @@ def write(g, out, keys, layout, results, dry_run, workers=4):
                          "{n} converted NPCs have no face tint in the load order to redraw.", len(missing))
                      .format(n=len(missing)))
     lines.append(tr("Face tints come from the highest-priority copy in your load order, so keep this mod below the "
-                    "mods that give these NPCs their tints (Corpus Integrum's included)."))
+                    "mods that give these NPCs their tints. Corpus Integrum's output goes below this mod: run Corpus "
+                    "Integrum after it."))
     return lines

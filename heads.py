@@ -311,6 +311,49 @@ BODY_BONES = {"NPC Head [Head]", "NPC Spine2 [Spn2]", "NPC Neck [Neck]", "NPC L 
               "NPC R Clavicle [RClv]"}     # a head's skin bones that aren't physics helpers
 
 
+class EarCarry:
+    """Offsets on one head carried to the ears of UBE's (or back) as one smooth movement. Following the closest point
+    tears UBE's ears open when they are pulled into a point (elves, orcs): its ear is modelled differently, so
+    neighbouring vertices land on the front, the back or the skull behind, which move up to 2 units apart. Here each
+    ear vertex takes a weighted affine fit of how the other head moves around it (moving least squares), which has no
+    jumps and still follows the ear's surface as closely. Blended in over BLEND, from nothing on the cheeks."""
+
+    BLEND = (4.6, 5.4)         # |x| in game units: the heads are 5 half wide in front of the ears, the ears 5.3-6.9
+    RADIUS, RIDGE, POINTS = 0.7, 0.05, 220
+
+    def __init__(self, src, dst):
+        from scipy.spatial import cKDTree
+        src, dst = np.asarray(src, dtype=float), np.asarray(dst, dtype=float)
+        s = np.clip((np.abs(dst[:, 0]) - self.BLEND[0]) / (self.BLEND[1] - self.BLEND[0]), 0, 1)
+        s = s * s * (3 - 2 * s)
+        self.idx = np.flatnonzero(s > 0)
+        self.blend = s[self.idx, None]
+        self.near = np.zeros((len(self.idx), 1), dtype=int)
+        self.w = np.zeros((len(self.idx), 1))
+        if not len(self.idx):
+            return
+        _, first = np.unique(np.round(src, 4), axis=0, return_index=True)     # a seam's double vertices count once
+        k = min(self.POINTS, len(first))
+        d, near = cKDTree(src[first]).query(dst[self.idx], k=[*range(1, k + 1)])
+        self.near = first[near]
+        w = np.exp(-d ** 2 / (2 * np.maximum(self.RADIUS, d[:, :1]) ** 2))
+        B = np.concatenate([np.ones((*w.shape, 1)), src[self.near] - dst[self.idx, None]], axis=2)
+        Bw = np.swapaxes(B * w[..., None], 1, 2)
+        A = Bw @ B
+        A[:, [1, 2, 3], [1, 2, 3]] += self.RIDGE * w.sum(axis=1)[:, None]
+        e = np.zeros((len(A), 4, 1))
+        e[:, 0] = 1
+        self.w = (np.swapaxes(np.linalg.solve(A, e), 1, 2) @ Bw)[:, 0]
+
+    def apply(self, deltas, carried):
+        """`carried` (`deltas`, by the closest point), with the ears' offsets replaced."""
+        D = np.asarray(deltas, dtype=float)
+        out = np.array(carried, dtype=float)
+        ear = np.einsum("ij,ijk->ik", self.w, D[self.near])
+        out[self.idx] += self.blend * (ear - out[self.idx])
+        return out
+
+
 class UBEHead:
     """UBE 2.0's head as the destination of a conversion, in place of HPH+ (convert_to_hphp): each UBE vertex follows
     the closest point on the HPH surface for the NPC's sculpt, as HPH+'s do (UBE lies within 0.1 units of HPH at the
@@ -338,6 +381,7 @@ class UBEHead:
         tri, self.bary, self.dist = closest_on_mesh(self.P, hph.verts, T,
                                                     side=side_points(self.P, np.asarray(self.tris)))
         self.corner = T[tri]
+        self.ears = EarCarry(hph.verts, self.P)
         w = s.bone_weights
         self.smp_s2b = {b: s.get_shape_skin_to_bone(b) for b in w}
         helpers = [b for b in w if b not in BODY_BONES]
@@ -371,10 +415,11 @@ class UBEHead:
     def sculpt(self, head_verts, base_verts):
         """UBE vertex positions carrying the NPC's sculpt (offsets from its HPH base), none at the neck edge."""
         D = np.asarray(head_verts, dtype=float) - np.asarray(base_verts, dtype=float)
-        return self.P + self.keep * self.transfer_from(D, self.corner, self.bary)
+        return self.P + self.keep * self.transfer(D)
 
     def transfer(self, deltas):
-        return self.transfer_from(np.asarray(deltas, dtype=float), self.corner, self.bary)
+        D = np.asarray(deltas, dtype=float)
+        return self.ears.apply(D, self.transfer_from(D, self.corner, self.bary))
 
     @staticmethod
     def transfer_from(D, corner, bary):
@@ -398,6 +443,8 @@ class VanillaFit:
     closest point on the vanilla surface, for the NPC's sculpt. SMP weights still come
     from the HPH fit (HPHPlus), since they belong to HPH+'s own layout."""
 
+    ears = None            # an EarCarry when the destination is UBE's head; other fits are made without __init__
+
     def __init__(self, vanilla_nif, hp: HPHPlus):
         s = pynifly.NifFile(str(vanilla_nif)).shapes[0]
         self.hp = hp
@@ -413,14 +460,19 @@ class VanillaFit:
         self.T, self.HT = T, np.asarray(hp.tris)
         tri, self.bary, self.dist = closest_on_mesh(hp.P, V, T, side=side_points(hp.P, self.HT))
         self.corner = T[tri]
+        if isinstance(hp, UBEHead):
+            self.ears = EarCarry(V, hp.P)
         # the other way: where each vanilla vertex lands on HPH+, for parts that sit on the skin
         t2, self.back_bary, _ = closest_on_mesh(V, hp.P, self.HT, side=side_points(V, T))
         self.back_corner = self.HT[t2]
 
     def sculpt(self, head_verts, base_verts):
         D = np.asarray(head_verts, dtype=float) - np.asarray(base_verts, dtype=float)
+        off = (D[self.corner] * self.bary[..., None]).sum(axis=1)
+        if self.ears is not None:
+            off = self.ears.apply(D, off)
         # UBE's head (UBEHead.keep) takes no sculpt at its neck edge, which meets UBE's body
-        return self.hp.P + getattr(self.hp, "keep", 1.0) * (D[self.corner] * self.bary[..., None]).sum(axis=1)
+        return self.hp.P + getattr(self.hp, "keep", 1.0) * off
 
     def conform(self, pts, head_verts, new_verts, radius=2.0):
         """Move points that sit on or near the vanilla head (brows, hairlines, hair at the

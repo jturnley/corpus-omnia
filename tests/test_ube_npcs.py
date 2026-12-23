@@ -1,7 +1,7 @@
-"""Corpus Translatum's UBE NPC overrides (phase 3): the UBE twin of each race, and an NPC record rewritten with UBE's
+"""Corpus Renovatum's UBE NPC overrides (phase 3): the UBE twin of each race, and an NPC record rewritten with UBE's
 race, face and mouth head parts and no skin of its own, every FormID numbered by the output plugin's masters.
 
-    python -I tests/test_translatum_ubenpcs.py
+    python -I tests/test_ube_npcs.py
 """
 import struct
 import sys
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import npcs  # noqa: E402
 from headparts import _subrecords  # noqa: E402
-from translatum import ubenpcs  # noqa: E402
+from ube import ubenpcs  # noqa: E402
 
 SKYRIM, UBE = "Skyrim.esm", "UBE_AllRace.esp"
 NORD, NORD_V, KHAJIIT = (SKYRIM.lower(), 0x13746), (SKYRIM.lower(), 0x88794), (SKYRIM.lower(), 0x13745)
@@ -81,7 +81,7 @@ def test_the_override_sets_ubes_race_and_head_parts_and_drops_the_skin():
     assert types.index(b"PNAM") > types.index(b"DNAM") and types[-2:] == [b"HCLF", b"QNAM"]
     with tempfile.TemporaryDirectory() as d:                         # and it writes as a plugin that reads back
         path = Path(d) / "UBE NPCs - Mod.esp"
-        npcs.write_plugin(path, masters, [(p["winner"]["header"], body)], author="Corpus Translatum")
+        npcs.write_plugin(path, masters, [(p["winner"]["header"], body)], author="Corpus Renovatum")
         got_masters, recs = npcs._npc_records(path)
         assert got_masters == masters and recs[0][2] == body
 
@@ -119,7 +119,7 @@ def test_heads_whose_npc_cant_move_are_not_converted():
 
 def test_the_heads_step_runs_renovatum_with_ube_as_the_destination():
     import corpus_renovatum as reno
-    from translatum import ubeheads
+    from ube import ubeheads
     seen, real = [], reno.main
     reno.main = lambda argv, **kw: seen.append((argv, kw))
     try:
@@ -129,7 +129,7 @@ def test_the_heads_step_runs_renovatum_with_ube_as_the_destination():
     (argv, kw), = seen
     assert rc == 0 and argv[0] == "both" and argv[1:3] == ["--mo2", "M"]
     assert "--vanilla" in argv and argv[argv.index("--only") + 1] == "AI" and "--accept-personal-use" in argv
-    assert kw["target"] == "ube" and kw["out_name"] == "Corpus Translatum UBE Heads"
+    assert kw["target"] == "ube" and kw["out_name"] == "Corpus Renovatum UBE Heads"
     try:
         reno.parse_args(["hphp", "--mo2", "M", "--target", "ube"])       # no longer a Renovatum option
         raise AssertionError("--target was accepted")

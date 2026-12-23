@@ -1,6 +1,6 @@
 """NPC records: find the winning record behind a FaceGen head, and write override plugins
-that give converted NPCs High Poly Head+'s head part (or, for Corpus Translatum's UBE heads, UBE's head parts and
-race: see translatum/ubenpcs.py).
+that give converted NPCs High Poly Head+'s head part (or, for the UBE heads, UBE's head parts and
+race: see ube/ubenpcs.py).
 
 A vanilla head part (FemaleHeadNord and friends) points at the vanilla head mesh and TRIs,
 shared by every NPC on that head and by the player, so it can't be switched by replacing

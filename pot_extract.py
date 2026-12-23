@@ -1,10 +1,9 @@
 """Rewrite the translation templates from every tr("..."), trn("...", "...", n) and noop("...") call:
 
     locale/corpus_omnia.pot         the window: its Corpus Omnia, Settings and tool tabs (domain "corpus_omnia")
-    locale/corpus_renovatum.pot     Corpus Renovatum's women's heads (domain "corpus_renovatum")
+    locale/corpus_renovatum.pot     Corpus Renovatum's women's heads, skins and UBE steps (domain "corpus_renovatum")
     locale/hph_male_plus.pot        Corpus Renovatum's men's heads (domain "hph_male_plus")
     locale/corpus_integrum.pot      Corpus Integrum (domain "corpus_integrum")
-    locale/corpus_translatum.pot    Corpus Translatum (domain "corpus_translatum")
 
     python -I pot_extract.py
 """
@@ -13,15 +12,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 _INTEGRUM = [ROOT / "corpus_integrum.py"]
-_TRANSLATUM = [ROOT / "corpus_translatum.py"]
 _OMNIA = ("gui.py", "omnia_cli.py", "corpus_omnia_cli.py")
 DOMAINS = {
     "corpus_omnia": [ROOT / n for n in _OMNIA] + sorted((ROOT / "ui").glob("*.py")),
     "corpus_renovatum": [p for p in sorted(ROOT.glob("*.py")) if p.name not in _OMNIA
-                         and p not in _INTEGRUM + _TRANSLATUM],
+                         and p not in _INTEGRUM] + sorted((ROOT / "ube").glob("*.py")),
     "hph_male_plus": sorted((ROOT / "hph_male_plus").glob("*.py")),
     "corpus_integrum": _INTEGRUM + sorted((ROOT / "integrum").glob("*.py")),
-    "corpus_translatum": _TRANSLATUM + sorted((ROOT / "translatum").glob("*.py")),
 }
 
 

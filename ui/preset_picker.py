@@ -1,5 +1,5 @@
-"""Corpus Translatum's preset picker: every CBBE 3BA BodySlide preset in the load order in a list with a search box,
-ticked to put it in the preset list (translatum/presetlist.py), like Corpus Integrum's mod picker.
+"""The UBE preset picker: every CBBE 3BA BodySlide preset in the load order in a list with a search box,
+ticked to put it in the preset list (ube/presetlist.py), like Corpus Integrum's mod picker.
 
 Each row shows the preset's mod and file and how many -Refit presets go with it. Presets the list already names are
 ticked (matched without regard to case); names it holds that aren't installed stay in it, shown as not installed.

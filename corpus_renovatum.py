@@ -266,9 +266,9 @@ def check_target(out, target):
     else:
         return
     if there != target:
-        raise ToolError((tr("{folder} is for Corpus Renovatum's heads, so UBE heads can't go there: they would "
+        raise ToolError((tr("{folder} is for High Poly Head+ heads, so UBE heads can't go there: they would "
                             "replace them. Choose another folder.") if target == "ube" else
-                         tr("{folder} is for Corpus Translatum's UBE heads, so Corpus Renovatum's can't go there: "
+                         tr("{folder} is for UBE heads, so High Poly Head+ heads can't go there: "
                             "they would replace them. Choose another folder.")).format(folder=out))
 
 
@@ -295,10 +295,30 @@ class GeneratedOutputEnabled(ToolError):
 PGPATCHER_MARKERS = ["ParallaxGen_Diff.json", "PGPatcher_UpdateCache.bin", "PGPatcher.esp", "ParallaxGen.esp"]
 
 
+def _holds(root, name):
+    """Whether a mod folder holds the file `name`, or what a Vortex "move" deployment leaves in its place."""
+    return (Path(root) / name).is_file() or (Path(root) / (name + gamefiles.VORTEX_PLACEHOLDER)).is_file()
+
+
+def _on_ube(g, name, root):
+    """Whether this output's stamp says its heads are on UBE's head; None without a stamp."""
+    if not _holds(root, STAMP):
+        return None
+    p = Path(root) / STAMP
+    if not p.is_file():                     # moved into the Data folder when it was deployed
+        p = Path(g.game_data) / STAMP
+        if g.vortex and g.vortex.deployed.get(STAMP.lower(), "").lower() != name.lower():
+            return False
+    try:
+        return UBE_STAMP.strip() in p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
 def own_outputs(g, names=()):
     """Enabled mods holding this tool's earlier output: found by the stamp file it writes at the output's root,
     or by name (the default output mod, or the --out folder's name) in case the stamp was removed."""
-    found = g.generated_outputs([STAMP, MALE_STAMP, *outdir.LEGACY_FILES])
+    found = g.marked_mods([STAMP, MALE_STAMP, *outdir.LEGACY_FILES])
     want = {n.lower() for n in (OUTPUT_MOD, *outdir.LEGACY_NAMES, *names) if n}
     for name, _ in g.enabled_roots:
         if name.lower() in want and name not in found:
@@ -306,25 +326,80 @@ def own_outputs(g, names=()):
     return found
 
 
+INTEGRUM_MARKER = "CorpusIntegrum.json"      # at the root of Corpus Integrum's output (integrum.bake.MARKER)
+
+
+ALL_MARKERS = [*PGPATCHER_MARKERS, STAMP, MALE_STAMP, *outdir.LEGACY_FILES, INTEGRUM_MARKER]
+
+
+def left_out(g, target):
+    """(the enabled mods holding the other set of women's heads, those holding Corpus Integrum's faces): a run for
+    `target` reads neither, whatever they are called, so they may stay enabled. An output of men's heads only counts
+    as the other set for UBE, which never replaces them. Files in MO2's overwrite or copied into a Data folder by hand
+    can't be left out, so aren't listed (check_clean refuses them)."""
+    other, integrum = [], g.marked_mods([INTEGRUM_MARKER])
+    for name, root in g.enabled_roots:
+        on_ube = _on_ube(g, name, root)
+        if target == "ube":
+            is_other = not on_ube and (on_ube is False
+                                       or any(_holds(root, m) for m in (MALE_STAMP, *outdir.LEGACY_FILES)))
+        else:
+            is_other = bool(on_ube)
+        if is_other:
+            other.append(name)
+    fixed = gamefiles.FIXED_ROOTS
+    return [n for n in other if n not in fixed], [n for n in integrum if n not in fixed]
+
+
+def one_set_note():
+    """Said wherever both sets of women's heads can be made or enabled."""
+    return tr("Enable only one set of Corpus Renovatum's heads at a time: “{main}” or “{ube}”. Both hold heads for the "
+              "same women, so with both enabled the last one in your mod list overwrites the other's. To use men's "
+              "heads with “{ube}”, make them into an output folder of their own, with the women's High Poly Head+ "
+              "conversion off, and enable that one beside it.").format(main=OUTPUT_MOD, ube=outdir.UBE_HEADS_NAME)
+
+
+def check_fixed(g):
+    """Refuse generated heads where no mod manager can switch them off, copied into the Data folder by hand or in MO2's
+    overwrite: a run would read them instead of the original heads. The men's side calls this too."""
+    pg, own, integrum = ([n for n in g.generated_outputs(m) if n in gamefiles.FIXED_ROOTS] for m in (
+        PGPATCHER_MARKERS, [STAMP, MALE_STAMP, *outdir.LEGACY_FILES], [INTEGRUM_MARKER]))
+    found = pg + own + integrum
+    if not found:
+        return
+    what = ", ".join(([tr("PGPatcher's output")] if pg else []) + ([tr("this tool's earlier output")] if own else [])
+                     + ([tr("Corpus Integrum's faces")] if integrum else []))
+    if gamefiles.OVERWRITE in found:
+        raise GeneratedOutputEnabled(
+            tr("MO2's overwrite folder holds generated heads: {what}. It can't be switched off, so this tool would "
+               "read them instead of the original heads. In MO2, right-click Overwrite, choose “Move content to "
+               "Mod…” or “Create Mod…”, disable that mod, then run this tool again.").format(what=what))
+    lines = [tr("Your Data folder holds generated heads, copied into it by hand: {what}. They can't be switched off "
+                "there, so this tool would read them instead of the original heads.").format(what=what)]
+    if pg or own:
+        lines.append(tr("In the folder beside that output named '... - Data files it replaces', the list 'files to "
+                        "delete from Data.txt' names every file it put into the Data folder: delete those, copy the "
+                        "folder's other files back into Data, then run this tool again."))
+    if integrum:
+        lines.append(tr("Corpus Integrum's: delete from Data every file its output folder holds ({marker} included), "
+                        "put the heads they replaced back (from your backup, or from the mods they came from), then "
+                        "run this tool again. Copy Corpus Integrum's output in again after running it once "
+                        "more.").format(marker=INTEGRUM_MARKER))
+    raise GeneratedOutputEnabled("\n\n".join(lines))
+
+
 def check_clean(g, out_names=(), others=()):
     """Like PGPatcher refusing to run with DynDOLOD/TexGen output enabled: heads must be generated from the
     original meshes, with PGPatcher run afterwards over the result. This tool's own earlier output must be
     disabled too, so nothing is built on what it generated last time. `others`: the names of the other women's
-    output (Corpus Renovatum's for a UBE run, Corpus Translatum's UBE heads otherwise), which this run leaves out of
+    output (the main output for a UBE run, the UBE heads' otherwise), which this run leaves out of
     what it reads, so it may stay enabled."""
+    check_fixed(g)
     pg = g.generated_outputs(PGPATCHER_MARKERS)
     skip = {n.lower() for n in others}
     own = [n for n in own_outputs(g, out_names) if n.lower() not in skip]
     if not pg and not own:
         return
-    if g.manager == "data" or gamefiles.GAME_DATA in pg + own:     # output copied into the Data folder by hand
-        raise GeneratedOutputEnabled(
-            tr("Your Data folder holds generated heads, copied into it by hand: {what}. They can't be switched off "
-               "there, so this tool would read them instead of the original heads. In the folder beside that output "
-               "named '... - Data files it replaces', the list 'files to delete from Data.txt' names every file it "
-               "put into the Data folder: delete those, copy the folder's other files back into Data, then run this "
-               "tool again.").format(what=", ".join(([tr("PGPatcher's output")] if pg else []) +
-                                               ([tr("this tool's earlier output")] if own else []))))
     lines = []
     if pg:
         lines.append(tr("PGPatcher's output is enabled: {mods}.").format(mods=", ".join(f"'{n}'" for n in pg)))
@@ -402,7 +477,7 @@ def require(g, rel, mod):
 
 def main(argv=None, target="hphp", out_name=OUTPUT_MOD, prog=None):
     """Runs the women's side. `target`: the head converted heads get, "hphp" (High Poly Head+), or "ube" (UBE 2.0's
-    head, with each NPC moved to UBE's race), which only Corpus Translatum's heads step asks for, writing into its
+    head, with each NPC moved to UBE's race), which only the UBE heads step (ube/ubeheads.py) asks for, writing into its
     own mod (`out_name`). Raises ToolError with the reason when it can't run."""
     a = parse_args(argv, prog)
     a.target = target
@@ -411,7 +486,7 @@ def main(argv=None, target="hphp", out_name=OUTPUT_MOD, prog=None):
     if not a.out and not a.mo2:             # as the window does: Documents\Corpus Omnia, to install from there
         a.out = str(outdir.default_output(None, out_name))
         print(tr("The output mod goes to {folder} (--out chooses another folder).").format(folder=a.out))
-    # neither tool's women's heads are read back as sources: Renovatum's own and Translatum's UBE heads
+    # neither women's output is read back as a source: the main one and the UBE heads'
     excl = ([OUTPUT_MOD, outdir.UBE_HEADS_NAME, out_name, *outdir.LEGACY_NAMES] + ([Path(a.out).name] if a.out else [])
             + a.exclude)
     a.vanilla = a.vanilla and a.mode != "smp"
@@ -420,8 +495,18 @@ def main(argv=None, target="hphp", out_name=OUTPUT_MOD, prog=None):
     out = Path(a.out).resolve() if a.out else g.mods_dir / out_name
     if a.morphs_only:
         return morphs_only(a, g, out)
+    other, integrum = left_out(g, a.target)
     check_clean(g, [out.name],
-                [OUTPUT_MOD, *outdir.LEGACY_NAMES] if a.target == "ube" else [outdir.UBE_HEADS_NAME])
+                [*other, *([OUTPUT_MOD, *outdir.LEGACY_NAMES] if a.target == "ube" else [outdir.UBE_HEADS_NAME])])
+    # Every mod with generated heads, by its whole name: "UBE" mustn't take "UBE NPC Replacer" with it. With Vortex the
+    # disabled ones too, as a file whose winner is left out may fall through to theirs.
+    exact = [*other, *integrum, *g.marked_mods(ALL_MARKERS, staged=True)]
+    if exact:
+        g = gamefiles.GameFiles(mo2=a.mo2, profile=a.profile, data=a.data, exclude_mods=excl, exclude_exact=exact,
+                                base_archives=a.vanilla)
+    if integrum:
+        print(tr("Corpus Integrum's faces ({mods}) are left out: heads are made from the originals under them. Run "
+                 "Corpus Integrum again afterwards.").format(mods=", ".join(f"'{n}'" for n in integrum)))
     try:
         pyn_dir = heads.load_pynifly(a.pynifly)
     except FileNotFoundError as e:
@@ -865,7 +950,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
             vanilla &= set(van)
         ube_npcs = {}
         if to_ube:              # each converted head's NPC moves to UBE's race: no race, no UBE head
-            from translatum import ubenpcs
+            from ube import ubenpcs
             ube_npcs = ubenpcs.plan(g, info, action, reason,
                                     [k for k, v in action.items() if v and v.startswith("hphp")], hp_recs,
                                     _facegen_npc)
@@ -966,7 +1051,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     if to_ube:
         done = [k for k in ube_npcs if action.get(k) and results.get(k, ("ok" if a.dry_run else "",))[0] == "ok"]
         say(ubenpcs.write(g, out, ube_npcs, done, results, a.dry_run))
-        from translatum import ubetints
+        from ube import ubetints
         if done and not a.dry_run:
             print(tr("Redrawing the converted NPCs' face tints for UBE's layout…"))
         say(ubetints.write(g, out, done, ubetints.Layout.of(W["dest"], W["hph"]), results, a.dry_run, a.workers))
@@ -1013,7 +1098,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
         rows.append({"file": k, "source": origin[k], "head_shape": r.get("head") or "", "kind": r.get("kind") or "",
                      "action": act or "", "status": status, "detail": detail or reason.get(k, ""),
                      "uv_diff": r.get("uv", ""),
-                     # the head a converted head got (Corpus Integrum learns only from HPH+ conversions)
+                     # the head a converted head got (Corpus Integrum reads both, see integrum/ube.py)
                      "target": ("UBE" if to_ube else "HPH+") if act and act.startswith("hphp") else ""})
     report = out / "corpus_renovatum_report.csv"
     with open(report, "w", newline="", encoding="utf-8") as f:
@@ -1042,6 +1127,7 @@ def run(a, g, out, predator, xml_src, hphp_nif, source, origin, pyn_dir, t0, van
     elif g.manager == "data":
         say_data_install(out, g.game_data)
     if not a.dry_run:
+        print(one_set_note())
         print(tr("If you use PGPatcher, enable its output again and re-run it, so it patches the new heads."))
     if g.ambiguous:
         print(trn("With Vortex, {n} file that a left-out mod deployed is also in several other mods, and no "

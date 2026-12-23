@@ -67,7 +67,9 @@ first.
   Children, Khajiit, Argonians, elders, other layouts (COtR and the rest) and NPCs already on UBE are left alone, and
   the report gives each one its reason. A head part group (heads sharing files) still converts all together or not
   at all.
-- The men's side is unchanged. UBE's male head (`00UBE_MaleHead`) is for UBE's male body and is a later question.
+- Men are left out, by decision (2026-12-23); they stay on High Poly Head+. UBE 2.0 has no male shape of its own: its
+  male head part (`00UBE_MaleHead`) uses the female head's mesh, its male body is built from the female body's, and its
+  Nord race gives men the female skeleton and animations.
 
 ### Per head (the FaceGen NIF)
 
@@ -113,31 +115,30 @@ also means a group of heads sharing a head part doesn't have to convert together
 
 ## Phases
 
-Phases 1 and 2 were built in Corpus Renovatum. Since phase 3 the UBE heads are Corpus Translatum's heads step
-(`corpus-omnia-cli translatum heads`, `translatum/ubeheads.py`): it runs Renovatum's head conversion with UBE as the
-destination (Renovatum's `main(target="ube")`, no longer a Renovatum option) into its own mod,
-*Corpus Translatum UBE Heads*, which neither tool reads back as a source.
+Since phase 3 the UBE heads are a step of their own (`corpus-omnia-cli ube heads`, `ube/ubeheads.py`): it runs the
+women's head conversion with UBE as the destination (`corpus_renovatum.main(target="ube")`, not an option of `hphp` or
+`both`) into its own mod, *Corpus Renovatum UBE Heads*, which no women's run reads back as a source.
 
 1. **UBE heads that already exist (small). Built 2026-12-21.** Psyna and any UBE follower get physics from [Predator]'s own UBE head
    and `UBE_Head_SMP.xml` instead of the fitted HPH weights. This replaces the branch's current fit for UBE and keeps
    its "no sex flag" fix for other layouts.
-2. **The destination core. Built 2026-12-21** (`heads.UBEHead`; then Renovatum's `--target ube`, now Translatum's heads step). `heads.Destination`, UBE head building, mouth swap and textures, tested on a handful of
+2. **The destination core. Built 2026-12-21** (`heads.UBEHead`; then `--target ube`, now the `ube heads` step). `heads.Destination`, UBE head building, mouth swap and textures, tested on a handful of
    NPCs with `--only`. The output NIFs are checked in NifSkope or Outfit Studio, not yet in game.
-3. **Race and head part plugins. Built 2026-12-21** (`translatum/ubenpcs.py`). Decided: races change, and every
+3. **Race and head part plugins. Built 2026-12-21** (`ube/ubenpcs.py`). Decided: races change, and every
    eligible woman moves (no choice by mod). Each converted NPC gets an override, one ESL plugin per plugin that owns
    the winning record ("UBE NPCs - <plugin>.esp"): race set to its `00UBE_` twin (found by editor ID), face and mouth
    head parts replaced by `00UBE_FemaleHead` and `00UBE_FemaleMouth`, and its own skin (WNAM) taken out so it wears
    the UBE race's. A head whose NPC can't move (no UBE twin race, not female, template looks, no record) isn't
    converted. Checked offline on the test load order (Aela: AI Overhaul.esp's record onto `00UBE_NordRace`); not
    yet in game.
-4. **Tints. Built 2026-12-21** (`translatum/ubetints.py`). Measured first: the game's head and HPH share one tint
+4. **Tints. Built 2026-12-21** (`ube/ubetints.py`). Measured first: the game's head and HPH share one tint
    layout (median 0.0009 of the UV square apart where their surfaces meet), so one map serves HPH and vanilla NPCs.
    UBE's layout is its own, and about 260 of its triangles cross a seam of HPH's, so the map is made pixel by pixel,
    not per triangle: each pixel of UBE's layout is a point on UBE's surface (rasterized with Integrum's
    `render.rasterize`), the nearest point on HPH's surface gives its UV in the old layout, and the NPC's tint is
    sampled there. Pixels outside UBE's islands take the nearest island pixel, so mips don't bleed. The map is made
    once per size (about 2 s at 512); each tint is then a lookup and a DXT1 encode, about 0.3 s. Written over the
-   NPC's tint path in the UBE heads' mod, from the winning copy (Integrum's when enabled). Checked offline on 40
+   NPC's tint path in the UBE heads' mod, from the winning copy (leaving out Integrum's output). Checked offline on 40
    NPCs (makeup, tattoos, war paint, handprints land on UBE's face); not yet in game.
 5. **In-game check** with DevBench on a few NPCs: neck seam, eyes, expressions, physics, armour. Also lashes: every
    UBE race but the vampires has 00UBE_HumanFemaleLashes as a default part, which converted heads don't contain; check
