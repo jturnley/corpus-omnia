@@ -8,6 +8,7 @@ import numpy as np
 from .i18n import tr, trn
 from .render import render, sheet
 from .shared import hph
+from .ube import on_target
 
 SKIP_IN_RENDER = ("hair",)      # long hair hides the face; hairlines (scalp) are kept
 
@@ -88,7 +89,7 @@ def check_one(task):
         return {"form": r["form"], "problems": [r["error"]]}, []
     dst = Path(out_dir) / r["file"]
     a, b = _shapes_in_head_frame(r["src"]), _shapes_in_head_frame(dst)
-    problems = compare(r["src"], dst, np.load(verts_path), a, b, r.get("lid_fix", 0.0))
+    problems = compare(r["src"], dst, on_target(r, np.load(verts_path)), a, b, r.get("lid_fix", 0.0))
     entry = {"form": r["form"], "edid": r.get("edid"), "problems": problems,
              "head_move": r["head_move"], "parts": r["parts"]}
     before, after = _merged(a), _merged(b)

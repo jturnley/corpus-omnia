@@ -1,5 +1,6 @@
 """NPC records: find the winning record behind a FaceGen head, and write override plugins
-that give converted NPCs High Poly Head+'s head part.
+that give converted NPCs High Poly Head+'s head part (or, for the UBE heads, UBE's head parts and
+race: see ube/ubenpcs.py).
 
 A vanilla head part (FemaleHeadNord and friends) points at the vanilla head mesh and TRIs,
 shared by every NPC on that head and by the player, so it can't be switched by replacing
@@ -126,14 +127,12 @@ def decode(w):
             info["traits_flag"] = bool(tf & USE_TRAITS)
         elif t == b"RNAM" and len(v) == 4:
             fid = struct.unpack("<I", v)[0]
-            idx = fid >> 24
-            info["race"] = ((names[idx] if idx < len(names) else "?").lower(), fid & 0xFFFFFF)
+            info["race"] = (names[min(fid >> 24, len(names) - 1)].lower(), fid & 0xFFFFFF)
         elif t == b"TPLT":
             info["template"] = True
         elif t == b"PNAM" and len(v) == 4:
             fid = struct.unpack("<I", v)[0]
-            idx = fid >> 24
-            owner = names[idx] if idx < len(names) else "?"
+            owner = names[min(fid >> 24, len(names) - 1)]       # past the masters: the plugin itself
             info["head_parts"].append((owner.lower(), fid & 0xFFFFFF))
     info["traits"] = info.get("traits_flag", False) and info.get("template", False)
     return body, info
@@ -162,24 +161,69 @@ def _iter_raw(body):
         pos += 6 + size
 
 
+def _female_defaults(body, names):
+    """The head parts a RACE record gives women who list none of that type: [(defining plugin lower, object id)]."""
+    sex, out = None, []
+    for t, v in _subrecords(body):
+        if t in (b"MNAM", b"FNAM") and not v:       # empty: which sex the data after it is for
+            sex = t
+        elif t == b"HEAD" and sex == b"FNAM" and len(v) == 4:
+            fid = struct.unpack("<I", v)[0]
+            out.append((names[min(fid >> 24, len(names) - 1)].lower(), fid & 0xFFFFFF))
+    return out
+
+
+def load_races(plugins, defaults=None):
+    """{(defining plugin lower, object id): (editor id, defining plugin's name)} of every race, as the winning
+    records name them. `defaults`, a dict, gets each race's default female head parts (_female_defaults)."""
+    out = {}
+    for name, path in plugins:
+        masters, recs = _npc_records(path, b"RACE")
+        for fid, hdr, body in recs:
+            idx = fid >> 24
+            owner = masters[idx] if idx < len(masters) else name
+            if struct.unpack_from("<I", hdr, 8)[0] & COMPRESSED:
+                body = zlib.decompress(body[4:])
+            edid = next((_zstr(v) for t, v in _subrecords(body) if t == b"EDID"), None)
+            key = (owner.lower(), fid & 0xFFFFFF)
+            if edid or key not in out:
+                out[key] = (edid or (out.get(key) or ("", ""))[0], owner)
+            if defaults is not None:
+                defaults[key] = _female_defaults(body, masters + [name])
+    return out
+
+
 def swap_face(body, w, is_face, new_part):
     """Body with every Face head part removed from PNAM and `new_part` (a FormID in the
     output plugin's numbering) added where the head part list sits."""
+    return rewrite(body, w, is_face, [new_part])
+
+
+def rewrite(body, w, drop_part, new_parts, race=None, drop=()):
+    """Body with every head part `drop_part` says yes to (given its (defining plugin lower, object id)) removed from
+    PNAM and `new_parts` (FormIDs in the output plugin's numbering) added where the head part list sits; with `race`
+    (a FormID in the same numbering) as its race (RNAM); and without the subrecords whose types are in `drop`."""
     names = w["masters"] + [w["plugin"]]
     out, placed = [], False
-    new = b"PNAM" + struct.pack("<HI", 4, new_part)
+    new = b"".join(b"PNAM" + struct.pack("<HI", 4, p) for p in new_parts)
     last_dnam = None
     for typ, raw in _iter_raw(body):
+        if typ in drop:
+            continue
+        if typ == b"RNAM" and race is not None and len(raw) == 10:
+            out.append(b"RNAM" + struct.pack("<HI", 4, race))
+            continue
         if typ == b"PNAM" and len(raw) == 10:
             fid = struct.unpack_from("<I", raw, 6)[0]
-            idx = fid >> 24
-            owner = names[idx] if idx < len(names) else "?"
-            if is_face((owner.lower(), fid & 0xFFFFFF)):
+            # An index past the masters means the plugin itself, whatever its number; the output has more masters,
+            # so the part gets that plugin's own index there.
+            idx = min(fid >> 24, len(names) - 1)
+            if drop_part((names[idx].lower(), fid & 0xFFFFFF)):
                 continue
             if not placed:
                 out.append(new)
                 placed = True
-            out.append(raw)
+            out.append(raw[:6] + struct.pack("<I", (idx << 24) | (fid & 0xFFFFFF)))
             continue
         if not placed and typ in _AFTER_PNAM:
             out.append(new)

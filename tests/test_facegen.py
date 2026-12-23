@@ -2,6 +2,7 @@
 
     python -I tests/test_facegen.py
 """
+import os
 import sys
 import tempfile
 import types
@@ -37,11 +38,13 @@ class _G:
         return raw.decode("utf-8") if raw is not None else ""
 
 
-def _fake_tool(kids=(), orphans=()):
+def _fake_tool(kids=(), orphans=(), women=()):
     headparts = types.SimpleNamespace(mesh_path=_mesh_path)
+    heads = types.SimpleNamespace(CotrFit=types.SimpleNamespace(MAX_HEAD_GAP=3.0))
     hst = types.SimpleNamespace(child_heads=lambda g, info, action: (
-        {k: "child" for k in kids if k in action}, {k: "orphan" for k in orphans if k in action}))
-    return lambda: (None, headparts, None, hst)
+        {k: "child" for k in kids if k in action}, {k: "orphan" for k in orphans if k in action}),
+        wrong_sex_heads=lambda g, keys, female: {k: "not male" for k in keys if (k in women) != female})
+    return lambda: (None, headparts, heads, hst)
 
 
 def _rec(model, tri, chargen, plugin="High Poly Head.esm"):
@@ -96,11 +99,143 @@ def test_orphans_dont_block_but_children_do():
     assert plan.reason["o.nif"] == facegen.SKIP_CHILD and plan.reason["a.nif"] == facegen.SKIP_GROUP
 
 
+def _layout_plan(info, layouts, **fake):
+    old = facegen._tool
+    facegen._tool = _fake_tool(**fake)
+    try:
+        return facegen.plan_heads(_G(), info, RECS, M_HEAD, lambda s: None, layouts=layouts)
+    finally:
+        facegen._tool = old
+
+
+def test_a_head_part_with_no_sex_flag_goes_by_its_npc():
+    # UBE's head part is flagged neither male nor female: the NPC says whose head it is
+    layouts = {"layout 11498": {"female": set(), "male": set(), "either": {"00ube_femalehead"}}}
+    info = {"m.nif": _info("00UBE_FemaleHead", kind="layout 11498"),
+            "w.nif": _info("00UBE_FemaleHead", kind="layout 11498")}
+    plan = _layout_plan(info, layouts, women=["w.nif"])
+    assert plan.action["m.nif"] is True and plan.cotr == {"m.nif": "layout 11498"}
+    assert plan.reason["w.nif"] == facegen.SKIP_WOMAN_LAYOUT
+    # a layout without the "either" set (an older caller) still leaves a part it doesn't know alone
+    plan = _layout_plan(info, {"layout 11498": {"female": set(), "male": set()}})
+    assert plan.reason["m.nif"] == facegen.SKIP_WOMAN_LAYOUT
+
+
+def test_head_part_sex_from_its_flags():
+    import corpus_renovatum as cr
+    assert cr.part_sex_of({"female": True, "male": False}) == "female"
+    assert cr.part_sex_of({"female": False, "male": True}) == "male"
+    assert cr.part_sex_of({"female": False, "male": False}) == "either"
+    assert cr.part_sex_of({"female": True, "male": True}) == "either"
+    assert cr.part_sex_of({"female": False}) == "male"         # a record read before "male" was kept
+
+
+def test_wrong_sex_heads_reads_the_npcs_winning_record():
+    import corpus_renovatum as cr
+    old = cr.npcs.load_winners, cr.npcs.decode
+    rec = {("psyna.esp", 0x806): "w", ("ube.esp", 0x900): "m"}
+    cr.npcs.load_winners = lambda plugins, wanted: {n: rec[n] for n in wanted if n in rec}
+    cr.npcs.decode = lambda w: (b"", {"female": w == "w"})
+    try:
+        keys = [r"meshes\actors\character\facegendata\facegeom\Psyna.esp\00000806.nif",
+                r"meshes\actors\character\facegendata\facegeom\UBE.esp\00000900.nif",
+                r"meshes\actors\character\facegendata\facegeom\Gone.esp\00000800.nif"]
+        assert cr.wrong_sex_heads(_G(), keys, True) == {keys[1]: "the NPC isn't female"}
+        assert cr.wrong_sex_heads(_G(), keys, False) == {keys[0]: "the NPC isn't male"}
+    finally:
+        cr.npcs.load_winners, cr.npcs.decode = old
+
+
 def test_a_head_using_another_shape_name_blocks():
     # a FaceGen file that carries the Nord head part's shape but isn't an HPH male head (another layout)
     info = {"a.nif": _info("00KLH_MaleHeadNord"), "x.nif": _info(None, shapes=["00KLH_MaleHeadNord"])}
     plan = _plan(info)
     assert plan.reason["x.nif"] == facegen.SKIP_NOT_HPH and plan.reason["a.nif"] == facegen.SKIP_GROUP
+
+
+HAIR_SMP = r"meshes\actors\character\character assets\hair\smp\nord01m.xml"
+
+
+def _hair_plan(info, hair_check, **fake):
+    old = facegen._tool
+    facegen._tool = _fake_tool(**fake)
+    try:
+        return facegen.plan_heads(_G(), info, RECS, M_HEAD, lambda s: None, hair_check=hair_check)
+    finally:
+        facegen._tool = old
+
+
+def test_a_head_keeps_its_hairs_smp_config():
+    info = {"a.nif": _info("00KLH_MaleHeadNord", smp=[HAIR_SMP]), "b.nif": _info("00KLH_MaleHeadBreton")}
+    plan = _hair_plan(info, lambda rel: None)
+    assert plan.action == {"a.nif": True, "b.nif": True}
+    assert plan.hair == {"a.nif": HAIR_SMP}
+    # without a hair check (as before), any SMP config leaves the head alone, and its group with it
+    plan = _plan(info)
+    assert plan.reason["a.nif"] == facegen.SKIP_SMP and plan.reason["b.nif"] == facegen.SKIP_GROUP
+    assert plan.hair == {}
+
+
+def test_a_hair_config_that_cant_be_kept_blocks():
+    info = {"a.nif": _info("00KLH_MaleHeadNord", smp=[HAIR_SMP]), "b.nif": _info("00KLH_MaleHeadBreton"),
+            "c.nif": _info("00KLH_MaleHeadArgonian", smp=[HAIR_SMP, r"meshes\other.xml"])}
+    plan = _hair_plan(info, lambda rel: f"{rel} (no)")
+    assert plan.reason["a.nif"] == facegen.SKIP_SMP and plan.detail["a.nif"] == f"{HAIR_SMP} (no)"
+    assert plan.reason["b.nif"] == facegen.SKIP_GROUP
+    plan = _hair_plan(info, lambda rel: None)
+    assert plan.reason["c.nif"] == facegen.SKIP_SMP and plan.detail["c.nif"].startswith("more than one")
+    assert plan.hair == {"a.nif": HAIR_SMP}
+
+
+HEAD_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<system>
+\t<bone name="Lip"/>
+\t<per-vertex-shape name="MaleHead"><tag>HighPolyHead</tag></per-vertex-shape>
+</system>
+"""
+
+
+def _hair_xml(shape):
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<system>
+\t<bone-default><mass>0.1</mass></bone-default>
+\t<bone name="Hair B1"/>
+\t<per-triangle-shape name="{shape}"><tag>hair</tag></per-triangle-shape>
+</system>
+"""
+
+
+def test_hair_checker():
+    import corpus_renovatum
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "head.xml").write_text(HEAD_XML, encoding="utf-8")
+        (d / "hair.xml").write_text(_hair_xml("HairMaleNord01"), encoding="utf-8")
+        (d / "bad.xml").write_text(_hair_xml("00KLH_MaleHeadNord"), encoding="utf-8")
+        (d / "lip.xml").write_text(_hair_xml("HairX").replace("Hair B1", "Lip"), encoding="utf-8")
+        g = _G({"hair.xml": d / "hair.xml", "bad.xml": d / "bad.xml", "lip.xml": d / "lip.xml"})
+        info = {"a.nif": _info("00KLH_MaleHeadNord")}
+        recs = {"00klh_maleheadnord": {**RECS["00klh_maleheadnord"], "type": "face"}}
+        old = facegen._tool
+        facegen._tool = lambda: (None, None, None, corpus_renovatum)
+        try:
+            for head_xml in (None, d / "head.xml"):         # without and with physics
+                check = facegen._hair_checker(g, info, recs, head_xml)
+                assert check("hair.xml") is None
+                assert "configures a head shape" in check("bad.xml")
+                assert "isn't in the load order" in check("gone.xml")
+            # with physics, a hair simulating one of HP_Head's bones can't share its file; on its own it can stay
+            assert facegen._hair_checker(g, info, recs, d / "head.xml")("lip.xml")
+            assert facegen._hair_checker(g, info, recs)("lip.xml") is None
+        finally:
+            facegen._tool = old
+
+
+def test_male_merged_configs_go_apart_from_the_womens():
+    import corpus_renovatum
+    a = corpus_renovatum.merged_pointer(HAIR_SMP, facegen.HAIR_DIR)
+    assert a.startswith(facegen.HAIR_DIR + "\\") and facegen.HAIR_DIR != corpus_renovatum.HAIR_DIR
+    assert os.path.basename(a) == os.path.basename(corpus_renovatum.merged_pointer(HAIR_SMP))
 
 
 def test_morphs_ini_merge_keeps_existing_lines():

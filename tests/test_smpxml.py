@@ -209,6 +209,32 @@ def test_odd_hair_file_names_still_make_valid_xml():
     ET.fromstring(re.sub(r"<\?xml[^>]*>", "", text).replace('xmlns="FSMP-Validator"', ""))
 
 
+def test_patch_clones_another_configs_head_shape():
+    # UBE_Head_SMP.xml configures 00UBE_FemaleHead; a follower's UBE head with another shape name gets a copy of it
+    src = """<system>
+	<per-vertex-shape name="00UBE_FemaleHead">		<!-- NPCs/follower -->
+		<weight-threshold bone="Upper Lip Center">0.01</weight-threshold>
+	</per-vertex-shape>
+
+</system>
+"""
+    with tempfile.TemporaryDirectory() as d:
+        a, b = Path(d) / "UBE_Head_SMP.xml", Path(d) / "out.xml"
+        a.write_text(src, encoding="utf-8")
+        added, handed, _ = smpxml.patch(a, b, ["00UBE_FemaleHead", "MyFollowerHead"], template="00UBE_FemaleHead")
+        text = b.read_text(encoding="utf-8")
+        try:
+            smpxml.patch(a, Path(d) / "x.xml", ["X"])     # the default template, FemaleHead, isn't in it
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("patch should refuse a config without its template shape")
+    assert added == ["MyFollowerHead"] and handed == []
+    assert text.count('<per-vertex-shape name="MyFollowerHead">') == 1
+    assert text.count('<per-vertex-shape name="00UBE_FemaleHead">') == 1
+    assert text.count('bone="Upper Lip Center"') == 2
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

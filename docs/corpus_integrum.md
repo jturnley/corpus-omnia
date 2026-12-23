@@ -27,7 +27,7 @@ open the **Corpus Integrum** tab:
    only in its plain `[[mod]]` entries: comments, settings, folder and pack entries, pools and related races stay as
    they are. `corpus_integrum.example.toml` explains the list's settings. Then a work folder (one per corpus list; it grows to several gigabytes) and the output mod (`<MO2>\mods\Corpus Integrum Output` with MO2,
    `Documents\Corpus Omnia\Corpus Integrum Output` otherwise). Corpus Renovatum's output folder is filled in from
-   the Corpus Renovatum tab's Output page; change it only if its heads are somewhere else.
+   the Corpus Renovatum tab (its Women's heads page, or its Output page with Convert to High Poly Head+ off); change it only if its heads are somewhere else.
 2. **Steps:** the first run needs every step. Later, run only the steps from the one you changed. Choose how many NPCs
    (20 for a pilot), the style (`blend`, or one face mod's name) and the style strength: how far each NPC's own
    face is redrawn in the corpus's style (1 as the mapping learned it, 0 only the corpus's average change).
@@ -35,6 +35,26 @@ open the **Corpus Integrum** tab:
 
 Corpus Integrum reads Corpus Renovatum's output (`Corpus Renovatum Output`, or `HPHP_Tool_Output` from the HPH SMP Head
 Tool 2.x; with Vortex, the mod holding its marker file whatever its name), so run Corpus Renovatum first.
+
+**High Poly Head+ and UBE.** Corpus Integrum works with either set of Corpus Renovatum's heads, with nothing to choose:
+`Corpus Renovatum UBE Heads` is found by itself (`--ube-heads` names another folder), and each NPC gets the new face on
+the head it wears in your game, whichever set wins. Faces are always made on High Poly Head+, so it must stay installed
+and enabled for UBE too, and a new face is then carried onto UBE's head. Enable only one set of Corpus Renovatum's heads
+at a time, or the last one in your mod list overwrites the other's.
+
+- The corpus, model and mapping are the same for both, so after switching sets run only survey, generate, bake and
+  check. With only UBE heads made, the corpus is learned from those.
+- An NPC on UBE keeps UBE's skin textures and neck edge, and `--skin` leaves her alone: a skin made for the game's
+  layout doesn't fit UBE's. Her face tint is made as for everyone else, then redrawn on UBE's layout.
+- NPCs on UBE's races count as their vanilla race (00UBE_NordRace as NordRace), vampires included.
+- Include NPCs on the game's own female head (`--vanilla`) in the UBE run: those are the NPCs that get new faces.
+- UBE is for women only. Men get new faces on High Poly Head+, while the mod with Corpus Renovatum's men's heads is
+  enabled. To have them beside the UBE set, make them into an output folder of their own; once that mod
+  is enabled it is found by itself.
+- After switching sets, run every NPC: heads of NPCs that `--sex`, `--source` or `--count` leaves out are taken out of
+  the output when they were made for the other set.
+- Corpus Renovatum leaves Corpus Integrum's output out of what it reads, so it can stay enabled when you run Corpus
+  Renovatum again; run Corpus Integrum after it. A UBE result hasn't been checked in game yet.
 
 The corpus list names face mods as MO2 or Vortex names them (Vortex: the folder name in its staging folder). With no
 mod manager there are no mod folders to tell them apart, and Corpus Renovatum's report can't say which mod a head

@@ -128,8 +128,14 @@ def make_tint(own, donor, size, socket=None):
     bd, bo = background(donor), background(own)
     img = donor / np.maximum(bd, 1.0) * bo
     if socket is not None:
-        m = np.asarray(socket, dtype=np.float64)[..., None]
-        img = img * (1 - m) + bo * SOCKET_SHADE * m
+        return shade_sockets(img, bo, socket)
+    return np.clip(np.rint(img), 0, 255).astype(np.uint8)
+
+
+def shade_sockets(img, skin, socket):
+    """`img` as uint8 with the skin tone `skin` darkened to SOCKET_SHADE where `socket` (socket_mask) is set."""
+    m = np.asarray(socket, dtype=np.float64)[..., None]
+    img = np.asarray(img, dtype=np.float64) * (1 - m) + skin * SOCKET_SHADE * m
     return np.clip(np.rint(img), 0, 255).astype(np.uint8)
 
 
@@ -191,11 +197,12 @@ def record_kind(level):
     return None if level is None else (PAINTED if level >= PAINT_LAYER else PLAIN)
 
 
-def write_tint(form, own_path, pools, dst, socket=None, kind=None):
+def write_tint(form, own_path, pools, dst, socket=None, kind=None, redraw=None):
     """Write the new tint for NPC `form` to `dst`, from a donor of its own tint's kind (`pools`: {kind: [(form,
     path)]}, as donor_pools gives one race and sex), its eye sockets shaded dark (`socket`: (uvs, tris,
     weights) of the baked head, from bake's eye_sockets; None leaves them the donor's). `kind`: its kind as its record
-    gives it (record_kind); None reads it from its own tint's image (own_kind). Returns (size, donor path,
+    gives it (record_kind); None reads it from its own tint's image (own_kind). `redraw`: for a head with a layout of
+    its own (UBE's), turns the finished tint into that layout, before its sockets are shaded by its own UVs. Returns (size, donor path,
     kind), or (None, None, kind) when there is no donor of that kind: the NPC keeps its own tint."""
     own = read_image(Path(own_path))
     k = kind or own_kind(own)
@@ -204,7 +211,13 @@ def write_tint(form, own_path, pools, dst, socket=None, kind=None):
     _, donor_path = pick(pools[k], form)
     donor = read_image(Path(donor_path))
     size = tint_size(donor.shape)
-    img = make_tint(own, donor, size, socket_mask(*socket, size) if socket is not None else None)
+    mask = socket_mask(*socket, size) if socket is not None else None
+    if redraw is None:
+        img = make_tint(own, donor, size, mask)
+    else:
+        img = redraw(make_tint(own, donor, size))
+        if mask is not None:
+            img = shade_sockets(img, background(np.asarray(own, dtype=np.float64)), mask)
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".tmp")
