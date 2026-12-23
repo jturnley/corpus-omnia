@@ -149,6 +149,35 @@ def test_ube_head_takes_the_sculpt_but_not_at_its_neck():
     assert np.allclose(m[0], [4.0, 0.3, 0.0], atol=1e-6)               # the mouth follows its lips
 
 
+def test_fits_made_without_init_still_sculpt():
+    # the men's vanilla fit and Corpus Integrum's vanilla and COtR fits are made with VanillaFit.__new__
+    fit = heads.VanillaFit.__new__(heads.VanillaFit)
+    verts, tris = _grid()
+    fit.hp = type("Hp", (), {"P": np.asarray(verts, dtype=float)})()
+    fit.corner = np.arange(len(verts))[:, None].repeat(3, 1)
+    fit.bary = np.full((len(verts), 3), 1 / 3)
+    assert np.allclose(fit.sculpt(np.asarray(verts) + 1.0, verts), np.asarray(verts) + 1.0)
+
+
+def test_ears_move_as_one_smooth_shape():
+    # two sheets 0.2 apart at an ear: the front one is pulled up 2 units more than the back one's neighbour would be
+    y, z = [a.ravel() for a in np.meshgrid(np.linspace(-1, 1, 21), np.linspace(-1, 1, 21))]
+    src = np.concatenate([np.stack([np.full(441, x), y, z], 1) for x in (6.0, 6.2)])
+    rng = np.random.default_rng(0)
+    dst = np.concatenate([src[rng.permutation(882)[:300]] + [0.1, 0, 0], [[0.0, 0, 0], [-4.0, 0, 0]]])
+    c = heads.EarCarry(src, dst)
+    assert c.idx.tolist() == list(range(300))                          # nothing but the ears
+    kept = np.full((302, 3), 7.0)
+    affine = lambda p: 0.1 + 0.05 * p                                   # noqa: E731
+    assert np.abs(c.apply(affine(src), kept)[:300] - affine(dst[:300])).max() < 0.03
+    assert np.allclose(c.apply(np.ones_like(src), kept)[:300], 1.0) and np.allclose(c.apply(affine(src), kept)[300:], 7)
+    torn = np.zeros_like(src)
+    torn[:441, 2] = 2.0                                                 # the sheets part: the ear between doesn't
+    got = c.apply(torn, kept)[:300, 2]
+    assert got.std() < 0.3, got.std()
+    assert len(heads.EarCarry(src, np.zeros((3, 3))).idx) == 0
+
+
 if __name__ == "__main__":          # runnable without pytest
     for name, f in list(globals().items()):
         if name.startswith("test_") and callable(f):

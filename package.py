@@ -3,7 +3,7 @@
   Corpus Omnia/Corpus Omnia.exe                 <- the window
   Corpus Omnia/corpus-omnia-cli.exe                 <- the command line (every tool and check, in a terminal)
   Corpus Omnia/README.md                        <- the suite's guide
-  Corpus Omnia/docs/corpus_renovatum.md, docs/corpus_integrum.md, docs/corpus_translatum.md
+  Corpus Omnia/docs/corpus_renovatum.md, docs/corpus_integrum.md, docs/corpus_renovatum_ube.md
   Corpus Omnia/corpus_integrum.example.toml     <- how to write Corpus Integrum's corpus list
   Corpus Omnia/CHANGELOG.md
   Corpus Omnia/LICENSE                          <- GPLv3
@@ -45,7 +45,7 @@ def main():
         z.write(EXE, f"{NAME}/{NAME}.exe")
         z.write(CLI, f"{NAME}/corpus-omnia-cli.exe")
         z.write(os.path.join(HERE, "README.md"), f"{NAME}/README.md")
-        for f in ("corpus_renovatum.md", "corpus_integrum.md", "corpus_translatum.md"):
+        for f in ("corpus_renovatum.md", "corpus_integrum.md", "corpus_renovatum_ube.md"):
             z.write(os.path.join(HERE, "docs", f), f"{NAME}/docs/{f}")
         z.write(os.path.join(HERE, "corpus_integrum.example.toml"), f"{NAME}/corpus_integrum.example.toml")
         z.write(os.path.join(HERE, "CHANGELOG.md"), f"{NAME}/CHANGELOG.md")

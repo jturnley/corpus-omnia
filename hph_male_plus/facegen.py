@@ -673,7 +673,8 @@ def convert_all(mo2, profile, out, res, *, workers=None, only=None, dry_run=Fals
     generated = g.generated
     src = {"data": str(data)} if data else {"mo2": str(mo2), "profile": profile}
     g_all = gamefiles.GameFiles(**src,
-                                exclude_mods=[*sources.EXCLUDE_DEFAULT, out.name] + list(generated))
+                                exclude_mods=[*sources.EXCLUDE_DEFAULT, out.name],
+                                exclude_exact=g.left_out)
     m_head = res.m_head
     pyn_dir = heads.load_pynifly(pynifly_path(pynifly))
     predator = xml_src = None

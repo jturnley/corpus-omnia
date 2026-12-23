@@ -1,7 +1,7 @@
-"""Corpus Translatum's UBE face tints (phase 4): an NPC's tint redrawn from the game's (and HPH's) layout onto UBE's,
+"""Corpus Renovatum's UBE face tints (phase 4): an NPC's tint redrawn from the game's (and HPH's) layout onto UBE's,
 through the surface point each pixel of UBE's layout lies on.
 
-    python -I tests/test_translatum_ubetints.py
+    python -I tests/test_ube_tints.py
 """
 import sys
 import tempfile
@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from translatum import ubetints  # noqa: E402
+from ube import ubetints  # noqa: E402
 
 KEY = r"meshes\actors\character\facegendata\facegeom\skyrim.esm\0001a696.nif"
 

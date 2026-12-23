@@ -278,7 +278,7 @@ def test_corpus_is_kept_while_nothing_it_is_made_from_changes():
         b = Path(task[1]).read_bytes()
         return np.tile(np.arange(4.0)[:, None], (1, 3)) * len(b) + np.arange(3.0), tris
 
-    saved = {k: getattr(cp, k) for k in ("read_item", "game_files", "load_npcs", "renovatum_dir", "source_key")}
+    saved = {k: getattr(cp, k) for k in ("read_item", "game_files", "load_npcs", "renovatum_dirs", "source_key")}
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
         mods = root / "mods"
@@ -295,7 +295,7 @@ def test_corpus_is_kept_while_nothing_it_is_made_from_changes():
         cp.read_item = fake_read
         cp.game_files = lambda key: SimpleNamespace(mods_dir=str(mods), find=lambda p: None)
         cp.load_npcs = lambda g, workers=None: npcs
-        cp.renovatum_dir = lambda args, g: None
+        cp.renovatum_dirs = lambda args, g: []
         cp.source_key = lambda args: ("data", "D", None)
         try:
             args = SimpleNamespace(corpus=lst, work=root / "work", workers=1, rebuild_all=False)

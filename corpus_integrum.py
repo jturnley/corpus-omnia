@@ -52,6 +52,9 @@ def parser():
         s.add_argument("--renovatum", type=Path, help=tr(
             "Corpus Renovatum's output folder, whose reports and heads are read. The default is the mod named "
             "Corpus Renovatum Output (or HPHP_Tool_Output) in the mods folder, which only MO2 and Vortex have."))
+        s.add_argument("--ube-heads", type=Path, help=tr(
+            "Corpus Renovatum's UBE heads mod (Corpus Renovatum UBE Heads). The default is found in the mods folder. "
+            "NPCs whose head comes from it get their new face on UBE's head."))
         s.add_argument("--work", type=Path, default=default_work(), help=tr(
             "The folder for intermediate files. The default is %LOCALAPPDATA%\\Corpus Omnia\\Corpus Integrum work, "
             "which the window uses too.").replace("%", "%%"))
@@ -118,6 +121,9 @@ def parser():
     m.add_argument("--renovatum", type=Path, help=tr(
         "Corpus Renovatum's output folder, whose reports give the face counts. The default is found in the mods "
         "folder."))
+    m.add_argument("--ube-heads", type=Path, help=tr(
+        "Corpus Renovatum's UBE heads mod, whose report gives face counts too. The default is found in the mods "
+        "folder."))
     m.add_argument("--corpus", type=Path, default=Path("corpus.toml"), help=tr(
         "The corpus list to show or change; --add makes it when it doesn't exist."))
     m.add_argument("--search", metavar=tr("TEXT"), help=tr("Only list mods whose name contains this text."))
@@ -169,6 +175,14 @@ def main(argv=None):
         print(tr("This step reads mods by name, which needs Mod Organizer 2 or Vortex. With no mod manager, give "
                  "Corpus Renovatum's output folder with --renovatum, and list only face mods made on the vanilla "
                  "head, each as a folder (kind = \"folder\" with its path)."), file=sys.stderr)
+        return 3
+    except FileNotFoundError as e:
+        rel = str(e)
+        if not rel.lower().startswith("meshes\\"):          # a head mesh the steps look up in the load order by this path
+            raise
+        print(tr("This step needs {path}, which wasn't found in your load order. Corpus Integrum makes every face on "
+                 "High Poly Head+ first, UBE's too, so High Poly Head+ has to be installed and enabled, and for UBE "
+                 "heads UBE 2.0 and High Poly Head as well.").format(path=rel), file=sys.stderr)
         return 3
     except pipeline.NotBuilt as e:
         print(tr("The {step} step isn't built yet. It is part of milestone {milestone} in SCOPE.md.").format(

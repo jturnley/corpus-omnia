@@ -5,7 +5,7 @@ A list is a small TOML file, one [[preset]] table per chosen preset, its name ex
     [[preset]]
     name = "Bombshell"
 
-The window's Choose presets… and "corpus-omnia-cli translatum choose" write it; "translatum presets --list" converts
+The window's Choose presets… and "corpus-omnia-cli ube choose" write it; "ube presets --list" converts
 only what it names (without --list, every 3BA preset). Names are matched without regard to case. A -Refit preset
 ("<Base>-Refit Push") isn't listed on its own: it goes with its base preset, since OBody pairs them by name. The
 additive "Female-Refit…" presets have no base and are listed like any other. Names the list holds that aren't
@@ -18,13 +18,13 @@ import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from translatum import presets as P
-from translatum.i18n import tr, trn
+from ube import presets as P
+from i18n import tr, trn
 
 HEADER = """\
-# Corpus Translatum's preset list: the CBBE 3BA BodySlide presets its presets step converts for UBE 2.0's body.
+# Corpus Renovatum's UBE preset list: the CBBE 3BA BodySlide presets to convert for UBE 2.0's body.
 # Each [[preset]] names one, exactly as BodySlide shows it; its -Refit presets go with it. Written by Corpus Omnia's
-# Choose presets... and by "corpus-omnia-cli translatum choose"; edit it by hand if you like.
+# Choose presets... and by "corpus-omnia-cli ube choose"; edit it by hand if you like.
 """
 
 
@@ -32,10 +32,30 @@ class BadList(ValueError):
     """The list can't be read; the message says why."""
 
 
+def _home():
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Corpus Omnia"
+
+
+def old_path():
+    """Where the list was kept before the UBE steps became Corpus Renovatum's; see default_path."""
+    return _home() / "Corpus Translatum" / "presets.toml"
+
+
 def default_path():
-    """Where the window and "translatum choose" keep the list unless told otherwise."""
-    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    return base / "Corpus Omnia" / "Corpus Translatum" / "presets.toml"
+    """Where the window and "ube choose" keep the list unless told otherwise. A list still at old_path() is moved
+    here, once: a list already here is never replaced."""
+    path, old = _home() / "Corpus Renovatum" / "ube_presets.toml", old_path()
+    if not path.exists() and old.is_file():
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            os.rename(old, path)
+        except OSError:
+            return path if path.exists() else old
+        try:
+            old.parent.rmdir()                  # only when nothing else is in it
+        except OSError:
+            pass
+    return path
 
 
 def read(path):
@@ -133,7 +153,7 @@ def available(g):
 
 
 def run(args, out=print):
-    """"translatum choose": list the presets, or add and remove them in the list. Returns the exit code."""
+    """"ube choose": list the presets, or add and remove them in the list. Returns the exit code."""
     import gamefiles
     path = Path(args.list) if args.list else default_path()
     try:
@@ -194,11 +214,11 @@ def run(args, out=print):
     return 0
 
 
-def parser(prog="corpus-omnia-cli translatum choose"):
+def parser(prog="corpus-omnia-cli ube choose"):
     import argparse
     ap = argparse.ArgumentParser(prog=prog, description=tr(
         "Lists the CBBE 3BA BodySlide presets in your load order, ticked when the preset list names them, or adds "
-        "and removes them in the list. \"translatum presets --list\" then converts only those. Makes nothing else, so "
+        "and removes them in the list. \"ube presets --list\" then converts only those. Makes nothing else, so "
         "it needs no --accept-personal-use."))
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--mo2", metavar=tr("FOLDER"), help=tr("The Mod Organizer 2 folder, the one that holds "
@@ -207,8 +227,8 @@ def parser(prog="corpus-omnia-cli translatum choose"):
                                                              "manager."))
     ap.add_argument("--profile", metavar=tr("NAME"), help=tr("The MO2 profile. Default: the one selected in MO2."))
     ap.add_argument("--list", metavar=tr("FILE"), help=tr(
-        "The preset list to show or change. Default: the window's, %LOCALAPPDATA%\\Corpus Omnia\\Corpus Translatum\\"
-        "presets.toml.").replace("%", "%%"))
+        "The preset list to show or change. Default: the window's, %LOCALAPPDATA%\\Corpus Omnia\\Corpus Renovatum\\"
+        "ube_presets.toml.").replace("%", "%%"))
     ap.add_argument("--search", metavar=tr("TEXT"), help=tr("Only list presets whose name or mod contains this "
                                                             "text."))
     ap.add_argument("--add", nargs="+", default=[], metavar=tr("PRESET"), help=tr(

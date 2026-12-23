@@ -1,12 +1,11 @@
-"""Corpus Translatum's heads step: women's heads on High Poly Head (and, with --vanilla, on the game's own head) moved
+"""Corpus Renovatum's UBE heads step: women's heads on High Poly Head (and, with --vanilla, on the game's own head) moved
 to UBE 2.0's head, and their NPCs to UBE's races (docs/corpus_renovatum_ube_scope.md).
 
-The head conversion is Corpus Renovatum's: the same classification, the same fit of each NPC's sculpt (heads.UBEHead
-instead of HPH+), physics from [Predator]'s UBE head, incremental reruns and report. This step runs it with UBE as the
-destination, into its own mod (outdir.UBE_HEADS_NAME), and the race and head part override plugins come from
-ubenpcs.py. Renovatum's own runs never read this mod's heads, and this step never reads Renovatum's output: both
-start from the original heads. This mod loads after Corpus Renovatum's, so an NPC moved to UBE wears UBE's head even
-where Renovatum gave her HPH+.
+The head conversion is corpus_renovatum.py's: the same classification, the same fit of each NPC's sculpt
+(heads.UBEHead instead of HPH+), physics from [Predator]'s UBE head, incremental reruns and report. This step runs it
+with UBE as the destination, into its own mod (outdir.UBE_HEADS_NAME), and the race and head part override plugins
+come from ubenpcs.py. The other women's runs never read this mod's heads, and this step never reads the main output:
+both start from the original heads. The person enables one of the two sets at a time (corpus_renovatum.one_set_note).
 
 Each converted NPC's face tint is redrawn on UBE's UV layout (ubetints.py). Still to come (the scope's phases 5 and
 6): a check in game, and the skin steps learning UBE's textures.
@@ -20,12 +19,12 @@ import sys
 
 import outdir
 import personal_use
-from translatum.i18n import tr
+from i18n import tr
 
 OUTPUT_NAME = outdir.UBE_HEADS_NAME
 
 
-def parser(prog="corpus-omnia-cli translatum heads"):
+def parser(prog="corpus-omnia-cli ube heads"):
     ap = argparse.ArgumentParser(prog=prog, description=tr(
         "Moves women's heads built on High Poly Head to UBE 2.0's head, carrying each NPC's face over, and moves "
         "the NPCs to UBE's races with UBE's head parts, through override plugins, into its own mod, with their face "
@@ -75,13 +74,18 @@ def renovatum_args(a):
     return out
 
 
-def main(argv=None, prog=None):
+def convert(argv=None, prog=None):
+    """The step itself. Raises Corpus Renovatum's ToolErrors, which the window shows by kind (ui/worker.py)."""
     a = (parser(prog) if prog else parser()).parse_args(argv)
     personal_use.require(a)
     import corpus_renovatum as reno
+    reno.main(renovatum_args(a), target="ube", out_name=OUTPUT_NAME, prog=prog or "corpus-omnia-cli ube heads")
+
+
+def main(argv=None, prog=None):
+    import corpus_renovatum as reno
     try:
-        reno.main(renovatum_args(a), target="ube", out_name=OUTPUT_NAME,
-                  prog=prog or "corpus-omnia-cli translatum heads")
+        convert(argv, prog)
     except reno.ToolError as e:
         print(tr("ERROR: {message}").format(message=e), file=sys.stderr)
         return 1

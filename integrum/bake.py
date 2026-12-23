@@ -23,6 +23,7 @@ skinning; the same root extra data, so HPH+'s SMP setup stays), with only vertex
 Head parts live in the head bone's space; they are brought into the head's frame through the skin-to-bone
 transforms first, as Corpus Renovatum does. Each generated NPC also gets a FaceGen tint in the corpus's style, on its
 own skin tone, at the path the NIF names (tints.py); --tints own leaves the tints as whatever wins.
+An NPC on UBE's head gets the same face carried onto it, and its tint redrawn on UBE's layout (ube.py).
 """
 import json
 from collections import Counter
@@ -33,7 +34,7 @@ import numpy as np
 from .geometry import Surface, lift_clear
 from .i18n import tr, trn
 from . import skin
-from .shared import hph
+from .shared import hph, is_ube_output
 
 CONFORM_RADIUS = 2.0
 RIGID_RADIUS = 4.0
@@ -318,19 +319,21 @@ def bake_one(src, dst, new_verts, textures=None):
 
 def _bake_task(task):
     """One head for run(); runs in a worker. Returns the bake.json entry. `tint`: (the NPC's own tint, its race and
-    sex's donor pools, where the new one goes, its path in the output folder, its kind as its record gives it or None)
-    or None."""
+    sex's donor pools, where the new one goes, its path in the output folder, its kind as its record gives it or None,
+    ube.Warps for an NPC on UBE's head or None) or None."""
     t, src, dst, verts, textures, tint = task
     try:
         if src is None:
             raise FileNotFoundError(t["file"])
-        info = bake_one(Path(src), Path(dst), np.load(verts), textures)
+        from .ube import on_target
+        info = bake_one(Path(src), Path(dst), on_target(t, np.load(verts)), textures)
         socket = info.pop("_socket", None)                 # arrays for the tint, not for bake.json
         if tint:                                   # a tint that fails leaves the NPC its own; the head stands
             from .tints import write_tint
-            own, pools, tdst, rel, kind = tint
+            own, pools, tdst, rel, kind, warps = tint
             try:
-                size, donor, kind = write_tint(t["form"], own, pools, tdst, socket, kind)
+                size, donor, kind = write_tint(t["form"], own, pools, tdst, socket, kind,
+                                               warps.redraw if warps else None)
             except Exception as e:  # noqa: BLE001 (report and go on)
                 info["tint_error"] = str(e)
             else:
@@ -446,11 +449,13 @@ TINTS_CORPUS, TINTS_OWN = "corpus", "own"
 UNREADABLE = "unreadable"
 
 
-def _tint_plan(work, g, out_mod, workers=None, forms=()):
+def _tint_plan(work, g, out_mod, workers=None, forms=(), ube=None, ube_mods=()):
     """What bake needs to give NPCs corpus-style tints (tints.py): the donor pools, the corpus's installed NPCs (they
     keep their tint), pack NPCs' own pack tints, the base game's archives, the mods to leave out when finding an
     NPC's own tint (Integrum's outputs, as survey finds them, and the folder this bake writes to) and how strongly
-    each of the NPCs `forms` is painted, from its record's tint layers (records.paint_levels)."""
+    each of the NPCs `forms` is painted, from its record's tint layers (records.paint_levels). `ube`: the meshes the
+    targets on UBE's head are bridged through, None without any. `ube_mods`: the UBE heads' mods, whose tints are
+    redrawn copies on UBE's layout, so an NPC's own tint is the one under them."""
     from . import tints
     from .corpus import SETTINGS, load_config
     from .survey import integrum_outputs
@@ -472,7 +477,9 @@ def _tint_plan(work, g, out_mod, workers=None, forms=()):
     found = {grp: [x for x in v if x[1] not in unreadable] for grp, v in found.items()}
     pack_own = {f: p for f, p in pack_own.items() if p not in unreadable}
     pools = tints.donor_pools(found, settings.get("related") or {}, kinds)
-    skip = set(integrum_outputs(g, work))
+    from .shared import hph as tool
+    gamefiles = tool("gamefiles")                 # a Data folder's own files can't be passed over: they are the game's
+    skip = (set(integrum_outputs(g, work)) | set(ube_mods)) - {gamefiles.GAME_DATA, gamefiles.PLAIN_DATA}
     if mods_dir and Path(out_mod).parent.resolve() == Path(mods_dir).resolve():
         skip.add(Path(out_mod).name)
     ids = {}
@@ -481,7 +488,11 @@ def _tint_plan(work, g, out_mod, workers=None, forms=()):
     from .records import paint_levels
     plugins = getattr(g, "plugins", None) or []
     paint = paint_levels(plugins, sorted(set(forms)), workers) if plugins and forms else {}
-    return {"pools": pools, "ids": ids, "corpus": installed, "pack_own": pack_own, "g": g, "paint": paint,
+    warps = None
+    if ube:
+        from .ube import Warps
+        warps = Warps(work / "tints", ube)
+    return {"pools": pools, "ids": ids, "warps": warps, "corpus": installed, "pack_own": pack_own, "g": g, "paint": paint,
             "skip": tuple(sorted(skip)), "base": tints.base_archives(g), "unreadable": len(unreadable)}
 
 
@@ -541,7 +552,24 @@ def _tint_for(t, plan, out_mod):
     kind = tints.record_kind(plan.get("paint", {}).get(t["form"]))      # None: its own tint's image tells
     key = [tints.TINT_VERSION, tints.MAX_SIZE, tints.MIN_SIZE, tints.PAINT_SETTINGS, tints.SOCKET_SETTINGS,
            [SOCKET_RES, SOCKET_DEPTH, SOCKET_FACING], _content_id(own), pool_id, [tints.PAINT_LAYER, kind]]
-    return "made", (own, pool, str(Path(out_mod) / rel), rel, kind), key
+    warps = plan.get("warps") if t.get("ube") else None
+    if warps:
+        key.append(["ube", warps.name])
+    return "made", (own, pool, str(Path(out_mod) / rel), rel, kind, warps), key
+
+
+def _tint_sizes(parts):
+    """The sizes the tints of these task parts (_tint_for) will have, from their donors' headers."""
+    from PIL import Image
+    from .tints import tint_size
+    out = set()
+    for p in {x for part in parts for v in part[1].values() for _, x in v}:
+        try:
+            with Image.open(p) as im:
+                out.add(tint_size(im.size[::-1]))
+        except (OSError, ValueError, NotImplementedError):
+            continue                              # that NPC's tint says why, if it is the one drawn
+    return out
 
 
 def _tint_kept(tdst, o, pending):
@@ -695,6 +723,17 @@ def run(args):
     held_forms = set(gen.get("held_forms", [])) - {t["form"] for t in gen["targets"]}
     held = [r for r in old.values() if r.get("form") in held_forms and "error" not in r
             and (out_mod / r["file"]).is_file()]
+    # ...but not when they were made for the other set of Corpus Renovatum's women's heads: such a head doesn't fit
+    # the race and head parts its NPC has now, so it goes and Corpus Renovatum's shows until a run includes them.
+    on_ube = set(gen.get("held_ube", []))
+    switched = [r for r in held if bool(r.get("ube")) != (r["form"] in on_ube)]
+    held = [r for r in held if bool(r.get("ube")) == (r["form"] in on_ube)]
+    if switched:
+        print(trn("{n} head made earlier, of an NPC this run leaves out, is for the other set of Corpus Renovatum's "
+                  "heads, so it is taken out. Run survey, generate and bake for every NPC to make it for this set.",
+                  "{n} heads made earlier, of NPCs this run leaves out, are for the other set of Corpus Renovatum's "
+                  "heads, so they are taken out. Run survey, generate and bake for every NPC to make them for this "
+                  "set.", len(switched)).format(n=len(switched)))
     g = None
     choice = (getattr(args, "skin", None) or skin.OWN).strip()
     if choice.lower() in (skin.OWN, skin.LARGEST):
@@ -708,9 +747,11 @@ def run(args):
     if tint_mode == TINTS_CORPUS:
         g = g or _game(args)
         tint_plan = _tint_plan(work, g, out_mod, getattr(args, "workers", None),
-                               [t["form"] for t in gen["targets"]])
+                               [t["form"] for t in gen["targets"]],
+                               next((t["ube"] for t in gen["targets"] if t.get("ube")), None),
+                               [n for n, root in getattr(g, "enabled_roots", []) if is_ube_output(root)])
     tint_why = Counter()
-    slots, tasks, kept = [], [], 0
+    slots, tasks, kept, bridged = [], [], 0, {}
     for t in gen["targets"]:
         if not t.get("src") and g is None:       # the game's files only when a target doesn't name its head
             g = _game(args)
@@ -731,6 +772,11 @@ def run(args):
             tint_why[why_t] += 1
         key = digest("bake", BAKE_VERSION, vd, str(src) if src else None, stamp(src) if src else None,
                      [skin.SKIN_VERSION, sorted(textures.items())] if textures else None, tint_key)
+        if t.get("ube"):                          # and the heads its face is carried across through
+            from .ube import key_part
+            at = tuple(t["ube"])
+            bridged[at] = bridged.get(at) or key_part(t["ube"])
+            key = digest(key, bridged[at])
         o = old.get(norm(dst))
         tdst = Path(tint[2]) if tint else None
         if (not rebuild and src and o and "error" not in o and o.get("key") == key and norm(dst) not in pending
@@ -741,6 +787,10 @@ def run(args):
         else:
             slots.append(len(tasks))
             tasks.append(((t, str(src) if src else None, str(dst), str(verts), textures, tint), key, dst, o))
+    sizes = _tint_sizes(task[5] for task, _, _, _ in tasks if task[5] and task[5][5])
+    if sizes:
+        print(tr("Reading UBE's tint layout."))
+        tint_plan["warps"].prepare(sizes)         # once, here, rather than in every worker
     marked = is_ours(out_mod, prev)
     out_mod.mkdir(parents=True, exist_ok=True)
     if marked:
@@ -754,11 +804,14 @@ def run(args):
     (work / PENDING).write_text(json.dumps({**still, **written, norm(ini_path): stamp(ini_path)}), encoding="utf-8")
     made = pmap(_bake_task, [task for task, _, _, _ in tasks], getattr(args, "workers", None),
                 progress=tr("Baking heads"))
+    other_set = set()
     for r, (task, key, dst, o) in zip(made, tasks):
         if "error" not in r:
             r["key"], r["out_stamp"] = key, stamp(dst)
             if r.get("tint_file"):
                 r["tint_stamp"] = stamp(out_mod / r["tint_file"])
+        elif o and bool(o.get("ube")) != bool(task[0].get("ube")):
+            other_set.add(norm(dst))             # its earlier head is for the set that was switched off: it goes
         else:
             if o and dst.is_file() and _owned(dst, o, prev_time, pending, pending_time):
                 r["out_stamp"] = stamp(dst)      # its earlier head is still there: tracked, so it can go later
@@ -767,7 +820,7 @@ def run(args):
                                                           pending, pending_time):
                 r["tint_file"], r["tint_stamp"] = o["tint_file"], stamp(tp)    # and its tint, likewise
     results = [s if isinstance(s, dict) else made[s] for s in slots]
-    current = {norm(out_mod / t["file"]) for t in gen["targets"]}
+    current = {norm(out_mod / t["file"]) for t in gen["targets"]} - other_set
     current |= {norm(out_mod / r["file"]) for r in held}
     current |= {norm(out_mod / r["tint_file"]) for r in results + held if r.get("tint_file")}
     delete, changed = _leftovers(prev, out_mod, current, prev_time, pending, pending_time)

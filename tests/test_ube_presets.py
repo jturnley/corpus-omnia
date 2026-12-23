@@ -1,8 +1,8 @@
-"""Corpus Translatum's presets step: BodySlide's slider data read and written, the 3BA-to-UBE table built from two
+"""Corpus Renovatum's presets step: BodySlide's slider data read and written, the 3BA-to-UBE table built from two
 bodies' sliders, and presets converted with it as BodySlide and OBody apply them, named and marked so that OBody takes
 them as UBE presets.
 
-    python -I tests/test_translatum_presets.py
+    python -I tests/test_ube_presets.py
 """
 import sys
 import xml.etree.ElementTree as ET
@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from translatum import presets as bp  # noqa: E402
+from ube import presets as bp  # noqa: E402
 
 
 def _grid(n=14, y=0.0):
@@ -153,9 +153,9 @@ def test_only_3ba_presets_are_converted_and_written_for_ube():
         ("Tummy", "small", "3"), ("Tummy", "big", "40"), ("Hips", "big", "-10")}
 
 
-def test_a_folder_written_under_corpus_renovatum_is_taken_over():
-    """The step wrote other file names while it was part of Corpus Renovatum: such a folder is still the step's, and
-    its old table, report and OBody include file go, so OBody doesn't read the rules twice."""
+def test_only_the_steps_own_folder_is_written_again():
+    """A folder with the step's table is its own: the next run rewrites it, and an OBody include file with nothing left
+    to say goes. Any other folder that holds files is refused."""
     import tempfile
     saved = {n: getattr(bp, n) for n in ("load_body", "build_table", "find_presets", "read_obody_rules")}
     bp.load_body, bp.build_table = (lambda g, which: None), (lambda ba, ube: {"ba_defaults": {}})
@@ -163,14 +163,14 @@ def test_a_folder_written_under_corpus_renovatum_is_taken_over():
     try:
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
-            old_inc = out / bp.OBODY_INCLUDES / bp.OLD_INCLUDE_FILE
-            old_inc.parent.mkdir(parents=True)
-            for f in (out / bp.OLD_FILES[0], out / bp.OLD_FILES[1], old_inc):
+            inc = out / bp.OBODY_INCLUDES / bp.INCLUDE_FILE
+            inc.parent.mkdir(parents=True)
+            for f in (out / bp.TABLE_FILE, inc):
                 f.write_text("{}", encoding="utf-8")
             bp.run(None, out, log=lambda *a: None)
             assert (out / bp.TABLE_FILE).is_file() and (out / bp.REPORT_FILE).is_file()
-            assert not any((out / f).exists() for f in bp.OLD_FILES) and not old_inc.exists()
-        with tempfile.TemporaryDirectory() as d:          # someone else's folder is still refused
+            assert not inc.exists()
+        with tempfile.TemporaryDirectory() as d:          # someone else's folder
             (Path(d) / "other.txt").write_text("x", encoding="utf-8")
             try:
                 bp.run(None, d, log=lambda *a: None)

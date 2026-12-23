@@ -22,7 +22,7 @@ As with Corpus Renovatum's vanilla heads (npcs.py), there is one ESL-flagged plu
 record, named PLUGIN_PREFIX + that plugin, with that plugin's masters in the same order so every copied FormID keeps its
 meaning, followed by the plugins UBE's race and head parts come from.
 
-Translation: gettext domain "corpus_translatum", see translatum/i18n.py; Corpus Renovatum's run prints what it
+Translation: gettext domain "corpus_renovatum", see i18n.py; Corpus Renovatum's run prints what it
 returns.
 """
 import os
@@ -31,7 +31,7 @@ from collections import defaultdict
 
 import heads
 import npcs
-from translatum.i18n import tr, trn
+from i18n import tr, trn
 
 PLUGIN_PREFIX = "UBE NPCs - "
 RACE_PREFIX = "00ube_"            # UBE's race for a vanilla race: its editor ID with this in front
@@ -150,7 +150,7 @@ def write(g, out, plans, done, results, dry_run):
         for k in keys:
             races[plans[k]["race_name"]] += 1
         if not dry_run:
-            npcs.write_plugin(out / name, masters, recs, author="Corpus Translatum",
+            npcs.write_plugin(out / name, masters, recs, author="Corpus Renovatum",
                               strings=npcs.strings_for(g, w0, [b for _, b in recs]))
             for k in keys:
                 note = f"race {plans[k]['race_name']} and UBE's head parts set by {name}"
@@ -172,7 +172,6 @@ def write(g, out, plans, done, results, dry_run):
                "names them.", odd).format(n=odd)] if odd else []
     return [line.format(n=total),
             tr("By race: {races}.").format(races=", ".join(f"{r} {n}" for r, n in sorted(races.items()))), *odd,
-            trn("{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin, Corpus "
-                "Renovatum's included.",
-                "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other plugin, "
-                "Corpus Renovatum's included.", len(by_plugin)).format(n=len(by_plugin), prefix=PLUGIN_PREFIX)]
+            trn("{n} override plugin is named \"{prefix}<plugin>.esp\". Enable it after every other plugin.",
+                "{n} override plugins are named \"{prefix}<plugin>.esp\". Enable them all, after every other "
+                "plugin.", len(by_plugin)).format(n=len(by_plugin), prefix=PLUGIN_PREFIX)]

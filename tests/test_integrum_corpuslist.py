@@ -131,12 +131,14 @@ def test_face_counts_from_the_reports():
     assert corpuslist.face_counts(None) == {}
 
 
-def test_face_counts_leave_out_heads_converted_to_ube():
-    # Corpus Translatum's heads step gives HPH heads UBE's head: those aren't HPH+ heads to learn from
+def test_face_counts_take_ube_heads_too_each_npc_once():
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "corpus_renovatum_report.csv").write_text(
-            "file,source,kind,status,target\na,NITHI,HPH,ok,HPH+\nb,NITHI,HPH,ok,UBE\n", encoding="utf-8")
-        assert corpuslist.face_counts(d) == {"NITHI": 1}
+            "file,source,kind,status,target\na,NITHI,HPH,ok,HPH+\nb,NITHI,HPH,ok,HPH+\n", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as u:
+            (Path(u) / "corpus_renovatum_report.csv").write_text(
+                "file,source,kind,status,target\nb,NITHI,HPH,ok,UBE\nc,NITHI,HPH,ok,UBE\n", encoding="utf-8")
+            assert corpuslist.face_counts(d, "") == {"NITHI": 2} and corpuslist.face_counts(d, u) == {"NITHI": 3}
 
 
 def test_mods_command():

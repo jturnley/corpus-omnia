@@ -337,6 +337,22 @@ def test_eye_sockets_are_shaded_dark_on_the_own_skin_tone():
     pit = (X.ravel() ** 2 + Z.ravel() ** 2 < 0.5)
     assert w[pit].mean() > 0.5 and w[~pit & (np.abs(Y.ravel()) < 1e-9) & (X.ravel() ** 2 + Z.ravel() ** 2 > 2.0)].max() == 0
 
+def test_a_data_folder_is_never_passed_over_for_its_ube_heads():
+    from integrum import bake as bk, tints as T
+    from integrum.shared import hph
+    gf = hph("gamefiles")
+    real = (T.corpus_tints, bk._donor_kinds)
+    with tempfile.TemporaryDirectory() as d:
+        g = SimpleNamespace(mods_dir=None, enabled_roots=[(gf.PLAIN_DATA, Path(d))],
+                            generated_outputs=lambda m: [gf.PLAIN_DATA])
+        T.corpus_tints, bk._donor_kinds = (lambda *a: ({}, set(), {})), (lambda *a: {})
+        try:
+            plan = bk._tint_plan(Path(d), g, Path(d) / "out", ube_mods=[gf.PLAIN_DATA, "My UBE"])
+        finally:
+            T.corpus_tints, bk._donor_kinds = real
+    assert plan["skip"] == ("My UBE",), plan["skip"]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

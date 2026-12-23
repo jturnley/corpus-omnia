@@ -37,7 +37,7 @@ def default_output(mods_dir, name):
     return Path(mods_dir) / name if mods_dir else documents() / "Corpus Omnia" / name
 
 DEFAULT_NAME = "Corpus Renovatum Output"
-UBE_HEADS_NAME = "Corpus Translatum UBE Heads"   # Corpus Translatum's heads step: Renovatum's code, its own mod
+UBE_HEADS_NAME = "Corpus Renovatum UBE Heads"    # the UBE heads step (ube/ubeheads.py): a mod of its own
 LEGACY_NAMES = ("HPHP_Tool_Output",                                # 2.x
                 "HPH_SMP_Head_Output", "HPH_Male_Plus_Output")     # the two outputs before 2.0.0
 MARKERS = {"women": "corpus_renovatum.stamp", "men": "hph_male_plus_output.txt"}
